@@ -1,0 +1,95 @@
+import { HandPalm } from '@phosphor-icons/react'
+import { useState } from 'react'
+import type { CatalogInfo, Clarification } from '../api'
+import { ENERGY_OPTION_HELP, OP_LABEL, metricLabel } from '../labels'
+import { Builder, type FormRequest } from './Builder'
+import { Button, Panel, cx } from '../ui'
+
+/** One card per open question. Nothing is defaulted: the run waits until every question is answered. */
+export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, error }: {
+  text: string; clarifications: Clarification[]; catalog: CatalogInfo | null
+  onSubmit: (answers: Record<string, unknown>) => void; busy: boolean; error: string
+}) {
+  const [answers, setAnswers] = useState<Record<string, unknown>>({})
+  const formQ = clarifications.find((c) => c.field === 'form')
+  const others = clarifications.filter((c) => c.field !== 'form')
+  const complete = others.every((_, i) => answers[String(clarifications.indexOf(others[i]))] !== undefined && answers[String(clarifications.indexOf(others[i]))] !== '')
+
+  return (
+    <Panel className="enter grid gap-5 border-2 border-sens-line p-6" data-testid="clarify">
+      <header className="flex items-start gap-3">
+        <HandPalm size={28} weight="fill" className="shrink-0 text-sens" />
+        <div className="grid gap-1">
+          <h2 className="text-xl font-semibold">A question before anything runs</h2>
+          <p className="text-[15px] text-ink-2">Part of your request has more than one valid reading. ProcessGuard does not pick one for you.</p>
+        </div>
+      </header>
+
+      {others.map((c) => {
+        const idx = String(clarifications.indexOf(c))
+        const isThreshold = c.field.startsWith('threshold:')
+        return (
+          <fieldset key={idx} className="grid gap-3 rounded-[var(--radius-control)] border border-line p-4" data-testid="clarify-question">
+            <legend className="px-1 text-[15px] font-semibold">{c.question}</legend>
+            {c.source_span && <p className="text-sm text-muted">About your words: <q className="font-medium text-ink">{c.source_span}</q></p>}
+            {isThreshold ? (
+              <label className="grid max-w-[360px] gap-2">
+                <span className="text-sm font-medium">
+                  {metricLabel(c.pending?.metric)} {OP_LABEL[c.pending?.operator || '<='] || ''} how many days?
+                </span>
+                <input
+                  data-testid="clarify-number"
+                  inputMode="decimal"
+                  className="num h-10 rounded-[var(--radius-control)] border border-line-strong px-3 focus:border-accent focus:outline-none"
+                  onChange={(e) => setAnswers({ ...answers, [idx]: e.target.value === '' || !Number.isFinite(Number(e.target.value)) ? undefined : Number(e.target.value) })}
+                />
+              </label>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-3" role="radiogroup">
+                {c.options.map((o) => {
+                  const help = ENERGY_OPTION_HELP[o]
+                  const on = answers[idx] === o
+                  return (
+                    <button
+                      key={o}
+                      role="radio"
+                      aria-checked={on}
+                      data-testid={`option-${o}`}
+                      onClick={() => setAnswers({ ...answers, [idx]: o })}
+                      className={cx(
+                        'grid gap-1 rounded-[var(--radius-control)] border p-3 text-left transition-colors',
+                        on ? 'border-accent bg-accent-soft' : 'border-line-strong hover:border-ink-2',
+                      )}
+                    >
+                      <span className="text-[15px] font-semibold">{help?.title || metricLabel(o)}</span>
+                      <span className="text-[13px] text-ink-2">{help?.body || <span className="num">{o}</span>}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </fieldset>
+        )
+      })}
+
+      {others.length > 0 && (
+        <div className="flex items-center gap-3">
+          <Button onClick={() => onSubmit(answers)} disabled={!complete || busy} data-testid="clarify-submit">Answer and continue</Button>
+          {error && <span role="alert" className="text-sm font-medium text-fail">{error}</span>}
+        </div>
+      )}
+
+      {formQ && (
+        <div className="grid gap-4 rounded-[var(--radius-control)] border border-line p-4" data-testid="clarify-form">
+          <p className="text-[15px]">
+            <b>{formQ.question}</b>
+            {formQ.source_span && <> The part not understood: <q className="font-medium">{formQ.source_span}</q>.</>}
+          </p>
+          <p className="text-sm text-muted">Set the limits explicitly below. Your original words stay attached to this analysis: <q>{text}</q></p>
+          <Builder catalog={catalog} submitLabel="Use these limits" busy={busy} onSubmit={(f: FormRequest) => onSubmit({ form: f })} />
+          {error && <span role="alert" className="text-sm font-medium text-fail">{error}</span>}
+        </div>
+      )}
+    </Panel>
+  )
+}

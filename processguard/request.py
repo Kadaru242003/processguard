@@ -1,0 +1,111 @@
+"""Validated analysis request (M1: structured input only; the natural-language interpreter is M2)."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from .catalog import DEFAULT_CONFIG, Catalog
+from .metrics import METRICS, UnsupportedMetricError
+
+OPERATORS = ("<=", "<", ">=", ">")
+UNSUPPORTED_CODES = ("UNSIMULATED_SETTING", "CLOSED_LOOP", "REAL_PLANT_SAFETY", "COMPLIANCE",
+                     "OTHER_PLANT_OR_INFLUENT", "SENSOR_DIAGNOSIS", "OPTIMIZATION", "OUT_OF_DOMAIN")
+
+
+class RequestValidationError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Constraint:
+    metric: str
+    operator: str
+    value: float
+
+    def text(self) -> str:
+        m = METRICS[self.metric]
+        unit = f" {m.unit}" if m.unit else ""
+        return f"{self.metric} {self.operator} {self.value:g}{unit}"
+
+
+@dataclass(frozen=True)
+class Objective:
+    metric: str
+    direction: str = "minimize"
+
+
+@dataclass(frozen=True)
+class Unsupported:
+    code: str
+    source_span: str
+
+
+@dataclass(frozen=True)
+class AnalysisRequest:
+    constraints: tuple[Constraint, ...] = ()
+    objective: Objective | None = None
+    scenario_ids: tuple[str, ...] | None = None
+    config_id: str = DEFAULT_CONFIG
+    priority_order: tuple[str, ...] = ()
+    unsupported: tuple[Unsupported, ...] = ()
+    text: str = ""
+    extra_metrics: tuple[str, ...] = field(default_factory=tuple)
+    comparison_requested: bool = False
+
+    def validated(self, cat: Catalog) -> "AnalysisRequest":
+        cat.config(self.config_id)
+        sids = tuple(self.scenario_ids) if self.scenario_ids else tuple(cat.scenarios)
+        for s in sids:
+            cat.scenario(s)  # raises UnsupportedScenarioError for anything not precomputed
+        if len(set(sids)) != len(sids):
+            raise RequestValidationError("duplicate scenario ids")
+        span = cat.evaluation_window["span_d"]
+        bounds: dict[str, list[float]] = {}
+        for c in self.constraints:
+            if c.metric not in METRICS:
+                raise UnsupportedMetricError(c.metric)
+            m = METRICS[c.metric]
+            if m.direction is None:
+                raise RequestValidationError(f"{c.metric} cannot be used as a constraint")
+            if c.operator not in OPERATORS:
+                raise RequestValidationError(f"operator {c.operator!r}")
+            if not isinstance(c.value, (int, float)) or isinstance(c.value, bool) or not math.isfinite(c.value):
+                raise RequestValidationError("constraint value must be a finite number")
+            if m.kind == "violation_days" and not (0 <= c.value <= span):
+                raise RequestValidationError(f"violation days must be within [0, {span}]")
+            if m.kind == "violation_pct" and not (0 <= c.value <= 100):
+                raise RequestValidationError("percentage must be within [0, 100]")
+            if m.kind not in ("violation_days", "violation_pct", "violation_events") and c.value <= 0:
+                raise RequestValidationError(f"{c.metric} threshold must be > 0")
+            lo, hi = bounds.setdefault(c.metric, [-math.inf, math.inf])
+            if c.operator in ("<=", "<"):
+                bounds[c.metric][1] = min(hi, c.value)
+            else:
+                bounds[c.metric][0] = max(lo, c.value)
+        for mid, (lo, hi) in bounds.items():
+            if lo > hi:
+                raise RequestValidationError(f"contradictory constraints on {mid}")
+        if self.objective is not None:
+            if self.objective.metric not in METRICS:
+                raise UnsupportedMetricError(self.objective.metric)
+            if METRICS[self.objective.metric].direction is None:
+                raise RequestValidationError(f"{self.objective.metric} cannot be an objective")
+            if self.objective.direction != "minimize":
+                raise RequestValidationError("only minimize objectives are supported for lower-is-better metrics")
+        for p in self.priority_order:
+            if p not in METRICS:
+                raise UnsupportedMetricError(p)
+        for u in self.unsupported:
+            if u.code not in UNSUPPORTED_CODES:
+                raise RequestValidationError(f"unknown unsupported code {u.code}")
+        for x in self.extra_metrics:
+            if x not in METRICS:
+                raise UnsupportedMetricError(x)
+        return AnalysisRequest(tuple(self.constraints), self.objective, sids, self.config_id,
+                               tuple(self.priority_order), tuple(self.unsupported), self.text,
+                               tuple(self.extra_metrics), self.comparison_requested)
+
+    @property
+    def only_unsupported(self) -> bool:
+        return bool(self.unsupported) and not self.constraints and self.objective is None and not self.extra_metrics \
+            and not self.comparison_requested

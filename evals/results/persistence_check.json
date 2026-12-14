@@ -1,0 +1,295 @@
+{
+  "started": "2026-12-14T02:32:49-0500",
+  "steps": {
+    "0_created": {
+      "persistence": {
+        "mode": "durable",
+        "reasons": [],
+        "data_dir": "/data",
+        "boots": 1
+      },
+      "listed": [
+        "an_3684e484af014c2d",
+        "an_651248ff98384cbd",
+        "an_e85f858d4d094df9"
+      ],
+      "n_listed_total": 3,
+      "analyses": {
+        "an_651248ff98384cbd": {
+          "state": "COMPLETED",
+          "outcome": "INFEASIBLE",
+          "n_events": 56,
+          "seqs_contiguous": true,
+          "events_sha256": "12fc6bd7ecb539f283735334860556b04fc8624d1fd87b7cb57f505467e4938b",
+          "n_claims": 51,
+          "claims_sha256": "d4f6651ac60d8729a65cb924da4e86e12da13af34cdfeafc686587eae90df0b9"
+        },
+        "an_3684e484af014c2d": {
+          "state": "COMPLETED",
+          "outcome": "FEASIBLE_UNIQUE",
+          "n_events": 56,
+          "seqs_contiguous": true,
+          "events_sha256": "bb99d25daf717959d6111fb6416078095242ea0de4932b0b25d4ccbaabc453a2",
+          "n_claims": 53,
+          "claims_sha256": "9ba848f56003c94e9d69ea850c3e54479182572fb0d25105ca7f3d37f1626ef9"
+        },
+        "an_e85f858d4d094df9": {
+          "state": "REJECTED_UNSUPPORTED",
+          "outcome": "NOT_ANSWERABLE",
+          "n_events": 16,
+          "seqs_contiguous": true,
+          "events_sha256": "2a347f0d9c5ca7fd10548a0a9b09a1c002dfa8bf391b45eea8761485687f6512",
+          "n_claims": 0,
+          "claims_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    "1_restart": {
+      "persistence": {
+        "mode": "durable",
+        "reasons": [],
+        "data_dir": "/data",
+        "boots": 2
+      },
+      "listed": [
+        "an_3684e484af014c2d",
+        "an_651248ff98384cbd",
+        "an_e85f858d4d094df9"
+      ],
+      "n_listed_total": 3,
+      "analyses": {
+        "an_651248ff98384cbd": {
+          "state": "COMPLETED",
+          "outcome": "INFEASIBLE",
+          "n_events": 56,
+          "seqs_contiguous": true,
+          "events_sha256": "12fc6bd7ecb539f283735334860556b04fc8624d1fd87b7cb57f505467e4938b",
+          "n_claims": 51,
+          "claims_sha256": "d4f6651ac60d8729a65cb924da4e86e12da13af34cdfeafc686587eae90df0b9"
+        },
+        "an_3684e484af014c2d": {
+          "state": "COMPLETED",
+          "outcome": "FEASIBLE_UNIQUE",
+          "n_events": 56,
+          "seqs_contiguous": true,
+          "events_sha256": "bb99d25daf717959d6111fb6416078095242ea0de4932b0b25d4ccbaabc453a2",
+          "n_claims": 53,
+          "claims_sha256": "9ba848f56003c94e9d69ea850c3e54479182572fb0d25105ca7f3d37f1626ef9"
+        },
+        "an_e85f858d4d094df9": {
+          "state": "REJECTED_UNSUPPORTED",
+          "outcome": "NOT_ANSWERABLE",
+          "n_events": 16,
+          "seqs_contiguous": true,
+          "events_sha256": "2a347f0d9c5ca7fd10548a0a9b09a1c002dfa8bf391b45eea8761485687f6512",
+          "n_claims": 0,
+          "claims_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      },
+      "container_id": "4116368082d2",
+      "state_outcome_claims_identical": true,
+      "original_events_identical": true,
+      "appended_events": [],
+      "appended_replays_match_stored_claims": true
+    },
+    "2_stop_start": {
+      "persistence": {
+        "mode": "durable",
+        "reasons": [],
+        "data_dir": "/data",
+        "boots": 3
+      },
+      "listed": [
+        "an_3684e484af014c2d",
+        "an_651248ff98384cbd",
+        "an_e85f858d4d094df9"
+      ],
+      "n_listed_total": 3,
+      "analyses": {
+        "an_651248ff98384cbd": {
+          "state": "COMPLETED",
+          "outcome": "INFEASIBLE",
+          "n_events": 57,
+          "seqs_contiguous": true,
+          "events_sha256": "3604bc2153ac933bcc785d503e710e1507e5f9c78cf5eb07c27d3131bfe73864",
+          "n_claims": 51,
+          "claims_sha256": "d4f6651ac60d8729a65cb924da4e86e12da13af34cdfeafc686587eae90df0b9"
+        },
+        "an_3684e484af014c2d": {
+          "state": "COMPLETED",
+          "outcome": "FEASIBLE_UNIQUE",
+          "n_events": 57,
+          "seqs_contiguous": true,
+          "events_sha256": "cd6708861e4a0ca5ac73788858b1750c79e3c0de3485c523f951c78a719b1cd0",
+          "n_claims": 53,
+          "claims_sha256": "9ba848f56003c94e9d69ea850c3e54479182572fb0d25105ca7f3d37f1626ef9"
+        },
+        "an_e85f858d4d094df9": {
+          "state": "REJECTED_UNSUPPORTED",
+          "outcome": "NOT_ANSWERABLE",
+          "n_events": 16,
+          "seqs_contiguous": true,
+          "events_sha256": "2a347f0d9c5ca7fd10548a0a9b09a1c002dfa8bf391b45eea8761485687f6512",
+          "n_claims": 0,
+          "claims_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      },
+      "container_id": "4116368082d2",
+      "state_outcome_claims_identical": true,
+      "original_events_identical": true,
+      "appended_events": [
+        "replay.verified"
+      ],
+      "appended_replays_match_stored_claims": true
+    },
+    "3_down_up_recreate": {
+      "persistence": {
+        "mode": "durable",
+        "reasons": [],
+        "data_dir": "/data",
+        "boots": 4
+      },
+      "listed": [
+        "an_3684e484af014c2d",
+        "an_651248ff98384cbd",
+        "an_e85f858d4d094df9"
+      ],
+      "n_listed_total": 3,
+      "analyses": {
+        "an_651248ff98384cbd": {
+          "state": "COMPLETED",
+          "outcome": "INFEASIBLE",
+          "n_events": 58,
+          "seqs_contiguous": true,
+          "events_sha256": "0dc18120a90087f618f6f24cab7e99298268016c1b4353663600aacaf30339b3",
+          "n_claims": 51,
+          "claims_sha256": "d4f6651ac60d8729a65cb924da4e86e12da13af34cdfeafc686587eae90df0b9"
+        },
+        "an_3684e484af014c2d": {
+          "state": "COMPLETED",
+          "outcome": "FEASIBLE_UNIQUE",
+          "n_events": 58,
+          "seqs_contiguous": true,
+          "events_sha256": "bb3c9f5110f949a03148c03147646c16210d9e0d098fbc554561a24da36ee51c",
+          "n_claims": 53,
+          "claims_sha256": "9ba848f56003c94e9d69ea850c3e54479182572fb0d25105ca7f3d37f1626ef9"
+        },
+        "an_e85f858d4d094df9": {
+          "state": "REJECTED_UNSUPPORTED",
+          "outcome": "NOT_ANSWERABLE",
+          "n_events": 16,
+          "seqs_contiguous": true,
+          "events_sha256": "2a347f0d9c5ca7fd10548a0a9b09a1c002dfa8bf391b45eea8761485687f6512",
+          "n_claims": 0,
+          "claims_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      },
+      "container_id": "0d7400686b55",
+      "state_outcome_claims_identical": true,
+      "original_events_identical": true,
+      "appended_events": [
+        "replay.verified"
+      ],
+      "appended_replays_match_stored_claims": true
+    }
+  },
+  "published_ports": "8000/tcp -> 127.0.0.1:8000",
+  "ephemeral_control": {
+    "persistence_first": {
+      "mode": "ephemeral",
+      "reasons": [
+        "PG_DATA_DIR is not a mount point"
+      ],
+      "data_dir": "/data",
+      "boots": 1
+    },
+    "created": "an_1b4bdb4dec074d06",
+    "listed_before": 1,
+    "persistence_after_recreate": {
+      "mode": "ephemeral",
+      "reasons": [
+        "PG_DATA_DIR is not a mount point"
+      ],
+      "data_dir": "/data",
+      "boots": 1
+    },
+    "listed_after_recreate": 0
+  },
+  "checks": {
+    "durable_reported_initially": true,
+    "published_on_loopback_only": true,
+    "all_created_listed_after_every_step": true,
+    "state_outcome_claims_identical_after_every_step": true,
+    "original_events_identical_after_every_step": true,
+    "only_replay_verified_events_appended": true,
+    "event_seqs_contiguous": true,
+    "durable_after_every_step": true,
+    "boot_count_increments": true,
+    "container_recreated_on_down_up": true,
+    "ephemeral_reported_without_volume": true,
+    "ephemeral_history_lost_on_recreate": true
+  },
+  "all_pass": true,
+  "commands": [
+    {
+      "cmd": "docker compose up -d --build",
+      "rc": 0
+    },
+    {
+      "cmd": "docker port processguard",
+      "rc": 0
+    },
+    {
+      "cmd": "docker compose restart",
+      "rc": 0
+    },
+    {
+      "cmd": "docker ps --filter name=^processguard$ --format {{.ID}}",
+      "rc": 0
+    },
+    {
+      "cmd": "docker compose stop",
+      "rc": 0
+    },
+    {
+      "cmd": "docker compose start",
+      "rc": 0
+    },
+    {
+      "cmd": "docker ps --filter name=^processguard$ --format {{.ID}}",
+      "rc": 0
+    },
+    {
+      "cmd": "docker compose down",
+      "rc": 0
+    },
+    {
+      "cmd": "docker compose up -d",
+      "rc": 0
+    },
+    {
+      "cmd": "docker ps --filter name=^processguard$ --format {{.ID}}",
+      "rc": 0
+    },
+    {
+      "cmd": "docker rm -f pg-ephemeral-check",
+      "rc": 0
+    },
+    {
+      "cmd": "docker run -d --name pg-ephemeral-check -p 127.0.0.1:8001:8000 processguard:m3",
+      "rc": 0
+    },
+    {
+      "cmd": "docker rm -f pg-ephemeral-check",
+      "rc": 0
+    },
+    {
+      "cmd": "docker run -d --name pg-ephemeral-check -p 127.0.0.1:8001:8000 processguard:m3",
+      "rc": 0
+    },
+    {
+      "cmd": "docker rm -f pg-ephemeral-check",
+      "rc": 0
+    }
+  ]
+}

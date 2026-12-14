@@ -1,0 +1,112 @@
+import { ClockCounterClockwise, Database, SealCheck } from '@phosphor-icons/react'
+import { useCallback, useEffect, useState } from 'react'
+import { api, type CatalogInfo, type Health } from './api'
+import { AnalysisPage } from './pages/Analysis'
+import { HistoryPage } from './pages/History'
+import { HomePage } from './pages/Home'
+import { cx, shortHash } from './ui'
+
+export type Nav = (path: string) => void
+
+function usePath(): [string, Nav] {
+  const [path, setPath] = useState(window.location.pathname)
+  useEffect(() => {
+    const on = () => setPath(window.location.pathname)
+    window.addEventListener('popstate', on)
+    return () => window.removeEventListener('popstate', on)
+  }, [])
+  const nav = useCallback((p: string) => {
+    window.history.pushState({}, '', p)
+    setPath(p)
+    window.scrollTo({ top: 0 })
+  }, [])
+  return [path, nav]
+}
+
+export default function App() {
+  const [path, nav] = usePath()
+  const [health, setHealth] = useState<Health | null>(null)
+  const [catalog, setCatalog] = useState<CatalogInfo | null>(null)
+  const [apiDown, setApiDown] = useState(false)
+
+  useEffect(() => {
+    api.health().then(setHealth).catch(() => setApiDown(true))
+    api.catalog().then(setCatalog).catch(() => setApiDown(true))
+  }, [])
+
+  const m = path.match(/^\/a\/(an_[0-9a-f]{16})$/)
+  return (
+    <div className="min-h-[100dvh]">
+      <TopBar health={health} nav={nav} path={path} />
+      {health?.test_label && (
+        <div className="border-b border-sens-line bg-sens-soft px-6 py-2 text-sm font-semibold text-sens">
+          {health.test_label}: responses are deliberately faulty for testing.
+        </div>
+      )}
+      {apiDown && (
+        <div role="alert" className="mx-auto mt-6 max-w-[1400px] px-6">
+          <div className="rounded-[var(--radius-panel)] border border-fail-line bg-fail-soft px-4 py-3 text-fail">
+            The ProcessGuard API is not reachable. Start it with <span className="num">python3.11 -m processguard.server.api</span>.
+          </div>
+        </div>
+      )}
+      <main className="mx-auto max-w-[1400px] px-6 pb-16">
+        {m ? (
+          <AnalysisPage key={m[1]} id={m[1]} catalog={catalog} nav={nav} />
+        ) : path === '/history' ? (
+          <HistoryPage nav={nav} health={health} />
+        ) : (
+          <HomePage nav={nav} catalog={catalog} />
+        )}
+      </main>
+    </div>
+  )
+}
+
+function TopBar({ health, nav, path }: { health: Health | null; nav: Nav; path: string }) {
+  const durable = health?.persistence.mode === 'durable'
+  return (
+    <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-6">
+        <button onClick={() => nav('/')} className="flex items-center gap-2.5" aria-label="ProcessGuard home">
+          <span className="grid size-8 place-items-center rounded-[var(--radius-control)] bg-accent text-white">
+            <SealCheck size={20} weight="bold" />
+          </span>
+          <span className="text-[17px] font-semibold tracking-tight">ProcessGuard</span>
+        </button>
+        <span className="hidden text-sm text-muted lg:block">Aeration scenario screening with verified claims</span>
+        <div className="ml-auto flex items-center gap-2 text-[13px]">
+          {health && (
+            <>
+              <span
+                className="hidden items-center gap-1.5 rounded-full border border-line px-3 py-1 text-ink-2 md:inline-flex"
+                title="No real language model is used in this build. Interpretation and explanation are deterministic."
+              >
+                Model: <b className="font-semibold">deterministic mock</b>
+              </span>
+              <span
+                data-testid="storage-mode"
+                title={health.persistence.reasons.join('; ') || 'Data directory is a mounted volume with a consistent instance marker.'}
+                className={cx(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1',
+                  durable ? 'border-pass-line bg-pass-soft text-pass' : 'border-sens-line bg-sens-soft text-sens',
+                )}
+              >
+                <Database size={14} weight="bold" /> Storage: <b className="font-semibold">{health.persistence.mode}</b>
+              </span>
+              <span className="hidden rounded-full border border-line px-3 py-1 text-ink-2 xl:inline-flex" title="SHA-256 of the evidence catalog content">
+                Catalog <span className="num ml-1">{shortHash(health.catalog.content_sha256)}</span>
+              </span>
+            </>
+          )}
+          <button
+            onClick={() => nav('/history')}
+            className={cx('inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-1.5 font-medium hover:bg-sunken', path === '/history' && 'bg-sunken')}
+          >
+            <ClockCounterClockwise size={16} /> History
+          </button>
+        </div>
+      </div>
+    </header>
+  )
+}

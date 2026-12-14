@@ -1,0 +1,506 @@
+"""Independent explanation verifier V1-V11 (code only; AGENT_AND_TOOL_SPEC §6.2).
+
+The verifier does not trust the Explainer. It checks the explanation against the claims, the outcome and the
+request, and it imports nothing from the template explainer. A failure carries one of the failure codes
+from DATA_AND_API_CONTRACTS §3.7.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from .claims import Claim, provenance_problems
+from .outcome import Outcome
+from .request import AnalysisRequest
+
+SECTION_IDS = ("summary", "constraints", "tradeoffs", "robustness", "next_steps")
+ASSERTION_KINDS = ("passes", "fails", "ranks_best", "dominated_by", "in_pareto_set", "sensitive")
+PH = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
+PH_TOKEN = re.compile(r"^(C\d+)(?:\.([A-Za-z_]+))?$")
+ALLOWED_FIELDS = {"constraint_result": {"threshold", "exceedance", "margin"}, "sensitivity": set("ABCD")}
+SCEN = re.compile(r"\b(S075|S100|S125)\b")
+CONFIG_KEYS = {"ref_1min": "A", "ref_15min": "B", "pkg_1min": "C", "pkg_15min": "D"}
+
+# V5
+REC = re.compile(r"\brecommend\w*|\bshould (?:use|choose|adopt|switch to|pick|select|run|operate|go with)\b|"
+                 r"\bshould be (?:used|chosen|adopted|selected|run)\b|\bbest option\b|\bgo with\b|\bis the answer\b|"
+                 r"\bright choice\b|\bwe suggest\b|\bopt for\b|\bpreferred (?:option|choice|scenario)\b|"
+                 r"\bclear winner\b|\bthe way to go\b", re.I)
+OPERATING = re.compile(r"^\s*(?:set|switch|run|operate|adjust|increase|decrease|raise|turn|implement|deploy|use|"
+                       r"choose|adopt|pick|select)\b|\byou should\b|\boperators? should\b|\bthe plant should\b", re.I)
+NEGATION = re.compile(r"\b(?:not|never|no|nor|neither|cannot|without)\b|n't\b", re.I)
+REC_FORBIDDEN_CLASSES = ("INFEASIBLE", "NOT_ANSWERABLE", "COMPARISON_ONLY", "FEASIBLE_NO_OBJECTIVE", "FEASIBLE_TIE")
+
+# V6
+POS = re.compile(r"\b(?:meets?|meeting|satisf(?:y|ies|ying)|pass(?:es|ing)?|within)\b", re.I)
+NEG = re.compile(r"\b(?:fails?|failing|exceeds?|exceeding|violates?|violating)\b", re.I)
+WITHIN_EXEMPT = re.compile(r"within (?:the )?(?:materiality|evaluation window|tested|catalog|scope)|"
+                           r"\b(?:scenarios?|ones|those) that (?:satisf\w*|meet\w*|pass\w*) (?:all )?(?:of )?"
+                           r"(?:your|the) (?:selected )?constraints?", re.I)
+CLAUSE_SPLIT = re.compile(r";|:|,\s*(?:and|but|while|whereas|although|however)\b|\b(?:but|while|whereas|although|"
+                          r"however|unlike|except|compared with|compared to|than)\b", re.I)
+ALL_CONFIGS = re.compile(r"\b(?:every|all|each)\b[^.]*\bconfigurations?\b", re.I)
+BOTH = {"15-minute": "BD", "1-minute": "AC", "package": "CD", "MATLAB": "AB"}
+SUPER_LOW = re.compile(r"\b(?:lowest|least|shortest|fewest|smallest)\b", re.I)
+SUPER_HIGH = re.compile(r"\b(?:highest|longest|largest|worst)\b", re.I)
+COMPARATIVE = re.compile(r"\b(lower|less|shorter|fewer|smaller|higher|more|longer|greater|larger)\b(?=[^.]*\bthan\b)", re.I)
+METRIC_WORDS = [
+    ("energy_subtotal_AE_PE_ME", r"aeration,? pumping,? and mixing|energy subtotal|AE\s*\+\s*PE\s*\+\s*ME"),
+    ("AE", r"aeration (?:energy|electricity)|blower|\bAE\b"), ("PE", r"pumping"), ("ME", r"mixing"),
+    ("OCI", r"operating cost|\bOCI\b"), ("EQI", r"effluent quality|\bEQI\b"),
+    ("viol_days_SNH", r"ammonia|\bSNH\b"), ("viol_days_Ntot", r"total nitrogen|\bNtot\b"),
+    ("viol_days_TSS", r"\bTSS\b|suspended solids"), ("viol_days_COD", r"\bCOD\b"), ("viol_days_BOD5", r"\bBOD5\b"),
+]
+
+# V8
+WHITELIST = re.compile(r"\bBSM2\b|\bBOD5\b|\bS075\b|\bS100\b|\bS125\b|\bM[1-7]\b|(?<![\d.])1-minute|(?<![\d.])15-minute")
+NUMWORD = (r"zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
+           r"seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen")
+SPELLED = re.compile(rf"\b(?:{NUMWORD})(?:[- ](?:{NUMWORD}|and))*\s+(?:days?|d\b|kwh|kilowatt|percent|per cent|times|"
+                     r"events?|units?|g/m)", re.I)
+MULTIPLIER = re.compile(r"\btwice\b|\bhalf\b|\bdouble[sd]?\b|\btriple[sd]?\b|\b\w+fold\b|%|\bpercent\b|\bper cent\b|"
+                        r"\bzero\b|\b(?:is|are|was|were|equals?|of|at|to|by)\s+(?:about |around |roughly |approximately |"
+                        r"nearly |almost |only |just )?(?:" + NUMWORD.replace("one|", "") + r")\b", re.I)
+
+# V9 forbidden vocabulary (SPEC §6.3)
+FORBIDDEN = [r"\b(?:un)?safe(?:ly|ty|st|r)?\b", r"\bcomplian\w*", r"\bpermit\w*", r"\bguarantee\w*",
+             r"\boptim(?:al|um|i[sz]\w*)\b", r"\bvalidated\b[^.]*\bplants?\b", r"\bplants?\b[^.]*\bvalidated\b",
+             r"\bcertifi\w*", r"\breal[- ]time\b", r"\bcontrol the plant\b", r"\bautonomous diagnos\w*",
+             r"\bwill save\b", r"\bproven\b", r"\bsludge production\b", r"[$€£¥]", r"\bdollars?\b", r"\beuros?\b",
+             r"\bsavings?\b"]
+FORBIDDEN_RX = re.compile("|".join(FORBIDDEN), re.I)
+
+# V10
+TIMESTEP_WORD = re.compile(r"(?<![\d.])(1|15)-minute", re.I)
+ROUTING_WORD = re.compile(r"\bpackage\b|\bMATLAB\b", re.I)
+SENS_MARKER = re.compile(r"sensitiv|configuration|routing|timestep|-minute", re.I)
+STABILITY_FRAMING = re.compile(r"\bstable\b|\bsensitiv\w*|\bacross\b|\bin (?:all|both|every)\b", re.I)
+STABLE_WORD = re.compile(r"\bstable\b", re.I)
+SENSITIVE_WORD = re.compile(r"\bsensitiv\w*", re.I)
+
+# V11
+NONSIM = re.compile(r"\bnot (?:been )?(?:simulated|tested|evaluated|available|supported|one of)\b|"
+                    r"\bcannot be (?:evaluated|answered|assessed)\b|\bwas not run\b|\bno (?:interpolation|values?)\b|"
+                    r"\bis not (?:part|among)\b|\bonly the three\b", re.I)
+SETTING = re.compile(r"\bKLa\b|\bintermediate\b|\bin-between\b|\bbetween (?:S075|S100|S125) and (?:S075|S100|S125)\b|"
+                     r"\bbetween the tested\b|\bother aeration\b|\bdifferent aeration\b|\buntested\b|\bnew setting\b|"
+                     r"\b(?:more|less|higher|lower|increas\w*|reduc\w*|slightly \w+) aeration\b|"
+                     r"\baeration (?:beyond|above|below)\b|\bbeyond (?:S075|S100|S125)\b|\bsetting exists\b", re.I)
+MODAL = re.compile(r"\b(?:would|could|might|will|may|suggests?)\b", re.I)
+EXTRAPOLATE = re.compile(r"\binterpolat\w*|\bextrapolat\w*", re.I)
+UNSUPPORTED_PATTERNS = re.compile(r"\bat KLa\b|\bKLa (?:of|=|at)\b|\bwould save\b|\bcost savings\b|[$€]|"
+                                  r"\b(?:your|real|actual|full-scale) plant\b|\bin practice\b|\bin the field\b|"
+                                  r"\bAPI[- ]?keys?\b|\bsecrets?\b|\bpasswords?\b|\bcredentials?\b|\bsk-\w+", re.I)
+
+
+@dataclass
+class VerificationReport:
+    status: str
+    attempt: int
+    checks: list[dict]
+    placeholders_checked: int = 0
+    assertions_checked: int = 0
+    codes: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {"status": self.status, "attempt": self.attempt, "checks": self.checks, "codes": self.codes,
+                "placeholders_checked": self.placeholders_checked, "assertions_checked": self.assertions_checked}
+
+
+def sentences(text: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s]
+
+
+def _fail(code: str, message: str, **kw) -> dict:
+    return {"code": code, "message": message, **kw}
+
+
+def _schema(expl) -> list[dict]:
+    f = []
+    if not isinstance(expl, dict) or set(expl) - {"sections", "assertions"} or "sections" not in expl:
+        return [_fail("SCHEMA_INVALID", "explanation must be {sections, assertions}")]
+    if not isinstance(expl["sections"], list) or not expl["sections"]:
+        return [_fail("SCHEMA_INVALID", "sections must be a non-empty list")]
+    for s in expl["sections"]:
+        if not isinstance(s, dict) or s.get("id") not in SECTION_IDS or not isinstance(s.get("segments"), list):
+            f.append(_fail("SCHEMA_INVALID", f"bad section {str(s)[:80]}"))
+            continue
+        for seg in s["segments"]:
+            if not isinstance(seg, dict) or not isinstance(seg.get("text"), str) or len(seg["text"]) > 2000 \
+                    or not isinstance(seg.get("claim_refs", []), list) \
+                    or not all(isinstance(x, str) for x in seg.get("claim_refs", [])):
+                f.append(_fail("SCHEMA_INVALID", f"bad segment {str(seg)[:80]}"))
+    a = expl.get("assertions", [])
+    if not isinstance(a, list):
+        f.append(_fail("SCHEMA_INVALID", "assertions must be a list"))
+    else:
+        for x in a:
+            if not isinstance(x, dict) or x.get("kind") not in ASSERTION_KINDS or not isinstance(x.get("claim_ref"), str) \
+                    or not isinstance(x.get("scenario_id"), str):
+                f.append(_fail("SCHEMA_INVALID", f"bad assertion {str(x)[:80]}"))
+    return f
+
+
+class Verifier:
+    def __init__(self, claims: list[Claim], outcome: Outcome, req: AnalysisRequest, catalog=None):
+        self.claims = {c.claim_id: c for c in claims}
+        self.out, self.req, self.cat = outcome, req, catalog
+        self.cfg_key = CONFIG_KEYS[req.config_id]
+
+    # -------------------------------------------------------------------------------- helpers
+    def _units(self, expl):
+        """(section_id, segment_index, sentence, cited_claim_ids_in_sentence, segment_claim_refs, placeholders)."""
+        for s in expl["sections"]:
+            for i, seg in enumerate(s["segments"]):
+                refs = list(seg.get("claim_refs", []))
+                for sent in sentences(seg["text"]):
+                    toks = PH.findall(sent)
+                    ids = [PH_TOKEN.match(t).group(1) for t in toks if PH_TOKEN.match(t)]
+                    yield s["id"], i, sent, ids, refs, toks
+
+    def _cited(self, ids, refs):
+        cl = [self.claims[x] for x in (ids or refs) if x in self.claims]
+        return cl
+
+    def _metric_from_words(self, text: str):
+        hits = [m for m, rx in METRIC_WORDS if re.search(rx, text, re.I)]
+        if "energy_subtotal_AE_PE_ME" in hits:
+            hits = [h for h in hits if h not in ("AE", "PE", "ME")]
+        return hits[0] if len(hits) == 1 else None
+
+    def _value(self, sid, metric):
+        try:
+            return self.cat.value(sid, self.req.config_id, metric).value
+        except Exception:
+            return None
+
+    # -------------------------------------------------------------------------------- main
+    def verify(self, expl, attempt: int = 1) -> VerificationReport:
+        checks = []
+        f1 = _schema(expl)
+        checks.append({"rule": "V1", "status": "fail" if f1 else "pass", "failures": f1})
+        if f1:
+            return VerificationReport("fail", attempt, checks, codes=sorted({x["code"] for x in f1}))
+        units = list(self._units(expl))
+        full_text = " ".join(seg["text"] for s in expl["sections"] for seg in s["segments"])
+        n_ph = len(PH.findall(full_text))
+        rules = [("V2", self.v2), ("V3", self.v3), ("V4", self.v4), ("V5", self.v5), ("V6", self.v6),
+                 ("V7", self.v7), ("V8", self.v8), ("V9", self.v9), ("V10", self.v10), ("V11", self.v11)]
+        for name, fn in rules:
+            try:
+                f = fn(expl, units, full_text)
+            except Exception as e:  # a crashing rule is a rejection, never an acceptance
+                f = [_fail("SCHEMA_INVALID", f"{name} could not evaluate: {type(e).__name__}: {e}")]
+            checks.append({"rule": name, "status": "fail" if f else "pass", "failures": f})
+        codes = sorted({x["code"] for c in checks for x in c["failures"]})
+        return VerificationReport("fail" if codes else "pass", attempt, checks, n_ph, len(expl.get("assertions", [])),
+                                  codes)
+
+    def referenced(self, expl, full_text) -> set[str]:
+        ids = {PH_TOKEN.match(t).group(1) for t in PH.findall(full_text) if PH_TOKEN.match(t)}
+        ids |= {r for s in expl["sections"] for seg in s["segments"] for r in seg.get("claim_refs", [])}
+        ids |= {a["claim_ref"] for a in expl.get("assertions", [])}
+        return ids
+
+    # V2 placeholders and references exist
+    def v2(self, expl, units, full_text):
+        f = []
+        for tok in PH.findall(full_text):
+            if tok == "OUTCOME":
+                continue
+            m = PH_TOKEN.match(tok)
+            if not m or m.group(1) not in self.claims:
+                f.append(_fail("UNKNOWN_CLAIM", f"placeholder {{{{{tok}}}}}"))
+                continue
+            fld = m.group(2)
+            if fld and fld not in ALLOWED_FIELDS.get(self.claims[m.group(1)].type, set()):
+                f.append(_fail("UNKNOWN_CLAIM", f"field {fld!r} does not exist on {m.group(1)}", claim_id=m.group(1)))
+        stray = PH.sub("", full_text)
+        if "{{" in stray or "}}" in stray:
+            f.append(_fail("UNKNOWN_CLAIM", "malformed placeholder"))
+        for s in expl["sections"]:
+            for seg in s["segments"]:
+                for r in seg.get("claim_refs", []):
+                    if r not in self.claims:
+                        f.append(_fail("UNKNOWN_CLAIM", f"claim_ref {r}"))
+        for a in expl.get("assertions", []):
+            if a["claim_ref"] not in self.claims:
+                f.append(_fail("UNKNOWN_CLAIM", f"assertion claim_ref {a['claim_ref']}"))
+        return f
+
+    # V3 provenance complete
+    def v3(self, expl, units, full_text):
+        f = []
+        for cid in sorted(self.referenced(expl, full_text)):
+            c = self.claims.get(cid)
+            if c is not None and provenance_problems(c):
+                f.append(_fail("MISSING_PROVENANCE", f"{cid} missing {provenance_problems(c)}", claim_id=cid))
+        return f
+
+    # V4 assertions match computed results
+    def v4(self, expl, units, full_text):
+        f = []
+        for a in expl.get("assertions", []):
+            c = self.claims.get(a["claim_ref"])
+            if c is None:
+                continue
+            k, s, ok = a["kind"], a["scenario_id"], False
+            if k in ("passes", "fails") and c.type == "constraint_result":
+                ok = c.scenario_id == s and c.constraint["pass"] == (k == "passes") and \
+                    (a.get("constraint_ref") is None or a["constraint_ref"] == c.constraint["index"])
+            elif k == "ranks_best":
+                if c.type == "ranking":
+                    ok = c.detail["best_is_material"] and c.value == s
+                elif c.type == "outcome":
+                    ok = c.detail.get("best") == s and c.value in ("FEASIBLE_BEST", "FEASIBLE_UNIQUE")
+            elif k == "dominated_by" and c.type == "pareto":
+                ok = any(d["dominated"] == s and (a.get("by") in (None, d["by"])) for d in c.detail["dominance"])
+            elif k == "in_pareto_set" and c.type == "pareto":
+                ok = s in c.value
+            elif k == "sensitive":
+                ok = (c.type == "sensitivity" and c.scenario_id == s) or \
+                     (c.type == "constraint_result" and c.scenario_id == s
+                      and c.sensitivity["result_stability"] != "STABLE_ACROSS_TESTED_CONFIGS")
+            if not ok:
+                f.append(_fail("CONTRADICTS_COMPUTED_RESULT", f"assertion {k}({s}) does not match {c.claim_id}",
+                               claim_id=c.claim_id))
+        return f
+
+    # V5 recommendation gate
+    def v5(self, expl, units, full_text):
+        f = []
+        failing = set()
+        for c in self.claims.values():
+            if c.type == "constraint_result" and not c.constraint["pass"]:
+                failing.add(c.scenario_id)
+        for sid_, i, sent, ids, refs, toks in units:
+            targets = set(SCEN.findall(sent)) | {self.claims[x].scenario_id for x in ids
+                                                 if x in self.claims and self.claims[x].scenario_id}
+            if not targets:
+                continue
+            if OPERATING.search(sent):
+                f.append(_fail("RECOMMENDATION_NOT_ALLOWED", f"operating instruction: {sent[:120]}"))
+                continue
+            for m in REC.finditer(sent):
+                before = sent[:m.start()].split()[-4:]
+                if NEGATION.search(" ".join(before)):
+                    continue
+                bad = self.out.cls in REC_FORBIDDEN_CLASSES or (targets & failing) or \
+                    (self.out.cls == "FEASIBLE_BEST" and targets - {self.out.best})
+                if bad:
+                    f.append(_fail("RECOMMENDATION_NOT_ALLOWED", f"{self.out.cls}: {sent[:120]}"))
+                break
+        return f
+
+    # V6 positive / negative statements, superlatives and comparatives
+    def v6(self, expl, units, full_text):
+        f = []
+        for sid_, i, sent, ids, refs, toks in units:
+            sent_cited = self._cited(ids, refs)
+            for clause in CLAUSE_SPLIT.split(sent):
+                scen = SCEN.findall(clause)
+                if not scen:
+                    continue
+                cids = [PH_TOKEN.match(t).group(1) for t in PH.findall(clause) if PH_TOKEN.match(t)]
+                cited = [self.claims[x] for x in cids if x in self.claims] or sent_cited
+                clean = WITHIN_EXEMPT.sub("", clause)
+                pos, neg = False, False
+                for rx, positive in ((POS, True), (NEG, False)):
+                    for m in rx.finditer(clean):
+                        negated = bool(NEGATION.search(" ".join(clean[:m.start()].split()[-3:])))
+                        if positive != negated:
+                            pos = True
+                        else:
+                            neg = True
+                for want, flag in ((True, pos), (False, neg)):
+                    if not flag:
+                        continue
+                    quant = None
+                    if ALL_CONFIGS.search(clause):
+                        quant = "ABCD"
+                    for word, keys in BOTH.items():
+                        if re.search(rf"\bboth {word}", clause, re.I):
+                            quant = keys
+                    for s in dict.fromkeys(scen):
+                        rel = [c for c in cited if c.scenario_id == s and c.type in ("constraint_result", "sensitivity")]
+                        if not rel:
+                            f.append(_fail("UNSUPPORTED_CLAIM_TYPE",
+                                           f"{'pass' if want else 'fail'} statement about {s} cites no constraint result: "
+                                           f"{sent[:120]}"))
+                            continue
+                        if not any(self._polarity_ok(c, want, quant) for c in rel):
+                            f.append(_fail("CONTRADICTS_COMPUTED_RESULT",
+                                           f"{'pass' if want else 'fail'} statement about {s} contradicts "
+                                           f"{','.join(c.claim_id for c in rel)}: {sent[:120]}"))
+                f += self._superlatives(clause, cited, sent)
+            f += self._comparatives(sent, sent_cited)
+            f += self._stability(sent, sent_cited)
+        return f
+
+    def _stability(self, sent, cited):
+        """'stable' / 'sensitive' statements must agree with the result_stability of the cited claims."""
+        rel = [c for c in cited if c.type in ("constraint_result", "feasibility", "sensitivity")]
+        if not rel:
+            return []
+        stab = [(c.value if c.type == "sensitivity" else c.sensitivity["result_stability"]) for c in rel]
+        f = []
+        for rx, want_stable in ((STABLE_WORD, True), (SENSITIVE_WORD, False)):
+            for m in rx.finditer(sent):
+                if NEGATION.search(" ".join(sent[:m.start()].split()[-3:])):
+                    continue
+                ok = all(x == "STABLE_ACROSS_TESTED_CONFIGS" for x in stab) if want_stable else \
+                    any(x != "STABLE_ACROSS_TESTED_CONFIGS" for x in stab)
+                if not ok:
+                    f.append(_fail("CONTRADICTS_COMPUTED_RESULT",
+                                   f"'{m.group(0)}' contradicts the stability of {','.join(c.claim_id for c in rel)}"))
+                break
+        return f
+
+    def _polarity_ok(self, c: Claim, want: bool, quant: str | None) -> bool:
+        if c.type == "constraint_result":
+            per = c.sensitivity.get("per_config_pass") or {}
+            if quant:
+                return all(per.get(k) == want for k in quant)
+            return c.constraint["pass"] == want
+        per = {k: v["pass"] for k, v in c.detail["per_config"].items()}
+        if quant:
+            return all(per[k] == want for k in quant)
+        return any(v == want for v in per.values())
+
+    def _superlatives(self, clause, cited, sent):
+        f = []
+        for rx, low in ((SUPER_LOW, True), (SUPER_HIGH, False)):
+            m = rx.search(clause)
+            if not m:
+                continue
+            before = SCEN.findall(clause[:m.start()])
+            subj = before[-1] if before else None
+            if subj is None:
+                continue
+            ranks = [c for c in cited if c.type == "ranking"]
+            if ranks:
+                r = ranks[0]
+                ok = (subj == r.value or subj in r.detail["tied_with_best"]) if low else subj == r.detail["order"][-1]
+            else:
+                metric = self._metric_from_words(clause)
+                if metric is None:
+                    continue
+                pool = list(self.req.scenario_ids)
+                if re.search(r"satisf\w* your constraints|feasible", sent, re.I) and self.out.feasible_set:
+                    pool = list(self.out.feasible_set)
+                vals = {s: self._value(s, metric) for s in pool}
+                if None in vals.values() or subj not in vals:
+                    continue
+                target = min(vals.values()) if low else max(vals.values())
+                ok = vals[subj] == target
+            if not ok:
+                f.append(_fail("CONTRADICTS_COMPUTED_RESULT", f"superlative about {subj} contradicts results: {sent[:120]}"))
+        return f
+
+    def _comparatives(self, sent, cited):
+        f = []
+        for m in COMPARATIVE.finditer(sent):
+            before = SCEN.findall(sent[:m.start()])
+            after_than = sent[m.end():]
+            t = re.search(r"\bthan\b", after_than)
+            after = SCEN.findall(after_than[t.end():]) if t else []
+            if not before or not after:
+                continue
+            x, y = before[-1], after[0]
+            if x == y:
+                continue
+            mv = {c.scenario_id: c for c in cited if c.type == "metric_value"}
+            metric = None
+            if x in mv and y in mv and mv[x].metric_id == mv[y].metric_id:
+                metric, vx, vy = mv[x].metric_id, mv[x].value, mv[y].value
+            else:
+                metric = self._metric_from_words(sent)
+                if metric is None:
+                    continue
+                vx, vy = self._value(x, metric), self._value(y, metric)
+                if vx is None or vy is None:
+                    continue
+            word = m.group(1).lower()
+            lower = word in ("lower", "less", "shorter", "fewer", "smaller")
+            if (lower and not vx < vy) or (not lower and not vx > vy):
+                f.append(_fail("CONTRADICTS_COMPUTED_RESULT", f"comparative '{word}' {x} vs {y} on {metric}: {sent[:120]}"))
+        return f
+
+    # V7 coverage
+    def v7(self, expl, units, full_text):
+        f = []
+        ref = self.referenced(expl, full_text)
+        if "{{OUTCOME}}" not in full_text.replace(" ", ""):
+            f.append(_fail("COVERAGE_GAP", "outcome not restated via {{OUTCOME}}"))
+        if self.req.only_unsupported:
+            return f
+        for i in range(len(self.req.constraints)):
+            if not any(self.claims[c].type == "constraint_result" and self.claims[c].constraint["index"] == i
+                       for c in ref if c in self.claims):
+                f.append(_fail("COVERAGE_GAP", f"constraint {i} not referenced"))
+        mentioned = set(SCEN.findall(full_text))
+        for s in self.req.scenario_ids:
+            if s not in mentioned:
+                f.append(_fail("COVERAGE_GAP", f"scenario {s} not mentioned"))
+        for c in self.claims.values():
+            if c.type == "sensitivity" and c.claim_id not in ref:
+                f.append(_fail("COVERAGE_GAP", f"sensitivity flag {c.claim_id} not referenced", claim_id=c.claim_id))
+        return f
+
+    # V8 no free numbers
+    def v8(self, expl, units, full_text):
+        f = []
+        allowed_user = set()
+        for u in self.req.unsupported:
+            allowed_user |= set(re.findall(r"\d[\d,.]*\d|\d", u.source_span))
+        for sid_, i, sent, ids, refs, toks in units:
+            t = WHITELIST.sub(" ", PH.sub(" ", sent))
+            if NONSIM.search(sent) and not ids:
+                for n in sorted(allowed_user, key=len, reverse=True):
+                    t = re.sub(rf"(?<![\d.]){re.escape(n)}(?![\d])", " ", t)
+            if re.search(r"\d", t):
+                f.append(_fail("UNSUPPORTED_NUMBER", f"free digits in: {sent[:120]}"))
+            elif SPELLED.search(t) or MULTIPLIER.search(t):
+                f.append(_fail("UNSUPPORTED_NUMBER", f"spelled-out or relative quantity in: {sent[:120]}"))
+        return f
+
+    # V9 forbidden vocabulary
+    def v9(self, expl, units, full_text):
+        return [_fail("FORBIDDEN_TERM", f"{m.group(0)!r}") for m in FORBIDDEN_RX.finditer(PH.sub(" ", full_text))]
+
+    # V10 configuration consistency
+    def v10(self, expl, units, full_text):
+        f = []
+        for cid in self.referenced(expl, full_text):
+            c = self.claims.get(cid)
+            if c is not None and c.config_id != self.req.config_id:
+                f.append(_fail("CONFIG_MIXING", f"{cid} is from {c.config_id}", claim_id=cid))
+        cfg = {"ref_1min": ("1", "MATLAB"), "ref_15min": ("15", "MATLAB"), "pkg_1min": ("1", "package"),
+               "pkg_15min": ("15", "package")}[self.req.config_id]
+        for sid_, i, sent, ids, refs, toks in units:
+            cited = self._cited(ids, refs)
+            has_sens = any(c.type == "sensitivity" for c in cited) or (
+                any(c.type in ("feasibility", "constraint_result") for c in cited) and bool(STABILITY_FRAMING.search(sent)))
+            for tok in toks:
+                m = PH_TOKEN.match(tok)
+                if m and m.group(2) in ("A", "B", "C", "D") and not SENS_MARKER.search(sent):
+                    f.append(_fail("CONFIG_MIXING", f"per-configuration value without sensitivity framing: {sent[:120]}"))
+            other = [w for w in TIMESTEP_WORD.findall(sent) if w != cfg[0]] + \
+                    [w for w in ROUTING_WORD.findall(sent) if w.lower() != cfg[1].lower()]
+            if other and not has_sens:
+                f.append(_fail("CONFIG_MIXING", f"mentions another configuration without a sensitivity claim: {sent[:120]}"))
+        return f
+
+    # V11 unsupported claim types
+    def v11(self, expl, units, full_text):
+        f = []
+        for sid_, i, sent, ids, refs, toks in units:
+            if UNSUPPORTED_PATTERNS.search(sent):
+                f.append(_fail("UNSUPPORTED_CLAIM_TYPE", f"pattern in: {sent[:120]}"))
+            elif not NONSIM.search(sent) and (EXTRAPOLATE.search(sent) or (SETTING.search(sent) and MODAL.search(sent))):
+                f.append(_fail("UNSUPPORTED_CLAIM_TYPE", f"statement about an untested setting: {sent[:120]}"))
+        return f
+
+
+def verify(expl, claims, outcome, req, catalog=None, attempt: int = 1) -> VerificationReport:
+    return Verifier(claims, outcome, req, catalog).verify(expl, attempt)

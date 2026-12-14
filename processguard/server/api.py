@@ -1,0 +1,411 @@
+"""REST + SSE API v1 (DATA_AND_API_CONTRACTS §4), Python standard library only.
+
+Run locally (binds 127.0.0.1 only; no public deployment in M2):
+    PG_DATA_DIR=./data python3.11 -m processguard.server.api --port 8000
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import re
+import threading
+import time
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from .. import tools as T
+from ..catalog import Catalog
+from ..explain import tokenize_explanation
+from ..providers import PROMPT_VERSIONS, FaultInjectingProvider, MockProvider, prompt_sha256
+from ..request import RequestValidationError
+from ..interpret import grammar_interpret
+from ..validator import apply_clarifications, validate
+from .orchestrator import CircuitBreaker, ConflictError, Orchestrator, req_to_dict, sha
+from .store import APP_VERSION, TERMINAL, Store
+
+MAX_BODY = 64 * 1024
+WEB_DIST = Path(os.environ.get("PG_WEB_DIST", Path(__file__).resolve().parents[2] / "web" / "dist"))
+STATIC_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+                ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json", ".woff2": "font/woff2",
+                ".txt": "text/plain", ".map": "application/json"}
+TEST_LABEL = "TEST: fault injection"
+
+
+class Busy(RuntimeError):
+    pass
+
+
+def provider_from_env(env=os.environ):
+    """PG_FAULT_INJECTION is honoured only when PG_ENV=test (D-26). Example: 'explain:contradiction,ok'."""
+    spec = env.get("PG_FAULT_INJECTION")
+    if not spec:
+        return MockProvider(), None
+    if env.get("PG_ENV") != "test":
+        return MockProvider(), "ignored: PG_FAULT_INJECTION requires PG_ENV=test"
+    sched = {}
+    for part in spec.split(";"):
+        stage, _, modes = part.partition(":")
+        if not modes:
+            stage, modes = "explain", stage
+        sched[stage.strip()] = [m.strip() for m in modes.split(",") if m.strip()]
+    return FaultInjectingProvider(sched), TEST_LABEL
+
+
+class App:
+    def __init__(self, store: Store, catalog: Catalog, provider=None, test_label: str | None = None,
+                 max_workers: int = 4, max_queue: int = 20, breaker: CircuitBreaker | None = None):
+        self.store, self.cat = store, catalog
+        self.orch = Orchestrator(store, catalog, provider, breaker)
+        self.test_label = test_label if test_label == TEST_LABEL else None
+        self.provider_note = test_label
+        self.pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="analysis")
+        self.capacity = max_workers + max_queue
+        self.pending = 0
+        self._lock = threading.Lock()
+        self.started = time.time()
+        self.resumed = self.orch.resume_incomplete()  # restart recovery
+
+    def submit(self, fn, *args):
+        with self._lock:
+            if self.pending >= self.capacity:
+                raise Busy()
+            self.pending += 1
+
+        def run():
+            try:
+                fn(*args)
+            finally:
+                with self._lock:
+                    self.pending -= 1
+        return self.pool.submit(run)
+
+    def summary(self, aid: str) -> dict | None:
+        a = self.store.get(aid)
+        if a is None:
+            return None
+        interp = json.loads(a["interpreted_json"]) if a["interpreted_json"] else None
+        ver = json.loads(a["verification_json"]) if a["verification_json"] else None
+        return {"id": aid, "created_at": a["created_at"], "state": a["state"], "mode": a["mode"],
+                "provider": a["provider"], "model": a["model"], "cached": False, "parent_analysis_id": a["parent_id"],
+                "review_before_run": bool(a["review_before_run"]), "confirmed": bool(a["confirmed"]),
+                "interpreted": interp, "clarifications": (interp or {}).get("clarifications", []),
+                "validator": json.loads(a["validator_json"]) if a["validator_json"] else None,
+                "request": json.loads(a["request_json"]) if a["request_json"] else None,
+                "outcome": json.loads(a["outcome_json"]) if a["outcome_json"] else None,
+                "verification": {"status": ver["status"], "attempt": ver["attempt"], "codes": ver["codes"],
+                                 "checks": [{"rule": c["rule"], "status": c["status"], "failures": len(c["failures"])}
+                                            for c in ver["checks"]],
+                                 "placeholders_checked": ver.get("placeholders_checked"),
+                                 "assertions_checked": ver.get("assertions_checked")} if ver else None,
+                "text": a["text"], "form": json.loads(a["form_json"]) if a["form_json"] else None,
+                "updated_at": a["updated_at"], "explain_attempt": a["explain_attempt"],
+                "error": json.loads(a["error_json"]) if a["error_json"] else None,
+                "catalog_sha256": a["catalog_sha256"], "bundle_sha256": a["bundle_sha256"],
+                "prompt_versions": json.loads(a["prompt_versions_json"]),
+                "events_url": f"/api/analyses/{aid}/events", "test_label": self.test_label}
+
+
+def make_handler(app: App):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "ProcessGuard/" + APP_VERSION
+
+        def log_message(self, fmt, *args):  # quiet; the event log is the audit trail
+            pass
+
+        # ---------------------------------------------------------------- helpers
+        def _send(self, code: int, body, ctype="application/json", headers=None):
+            data = body if isinstance(body, bytes) else (
+                json.dumps(body, default=str).encode() if ctype == "application/json" else body.encode())
+            self.send_response(code)
+            self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith("text/") else ""))
+            self.send_header("Content-Length", str(len(data)))
+            if app.test_label:
+                self.send_header("X-ProcessGuard-Test", "fault-injection")
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _err(self, code, error, message=""):
+            self._send(code, {"error": error, "message": message})
+
+        def _body(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > MAX_BODY:
+                raise OverflowError()
+            raw = self.rfile.read(n) if n else b"{}"
+            return json.loads(raw or b"{}")
+
+        def _static(self, path: str):
+            """Serve the built frontend (web/dist). Unknown routes fall back to index.html (single-page app)."""
+            root = WEB_DIST.resolve()
+            if not (root / "index.html").exists():
+                return self._err(404, "NOT_FOUND", "frontend not built (run: cd web && npm run build)")
+            f = (root / path.lstrip("/")).resolve()
+            if root not in f.parents and f != root:
+                return self._err(404, "NOT_FOUND", path)
+            if not f.is_file():
+                # Only the app's own routes fall back to the SPA; anything else stays a real 404.
+                if not re.fullmatch(r"/|/history|/a/an_[0-9a-f]{16}", path.split("?")[0]):
+                    return self._err(404, "NOT_FOUND", path)
+                f = root / "index.html"
+            ctype = STATIC_TYPES.get(f.suffix, "application/octet-stream")
+            cache = "no-cache" if f.name == "index.html" else "public, max-age=31536000, immutable"
+            return self._send(200, f.read_bytes(), ctype, {"Cache-Control": cache})
+
+        # ---------------------------------------------------------------- GET
+        def do_GET(self):
+            u = urlparse(self.path)
+            qs = parse_qs(u.query)
+            p = u.path.rstrip("/") or "/"
+            if not (p.startswith("/api") or p == "/healthz"):
+                return self._static(u.path)
+            try:
+                if p == "/healthz":
+                    br = app.orch.breaker.state()
+                    return self._send(200, {
+                        "status": "ok", "catalog": {"content_sha256": app.cat.content_sha256, "verified": True,
+                                                    "version": app.cat.raw["catalog_version"]},
+                        "model_mode": "mock" if br["open"] or app.orch.provider.name == "mock" else "provider",
+                        "provider": app.orch.provider.name, "circuit_breaker": br,
+                        "persistence": app.store.persistence, "schema_versions": app.store.schema_versions(),
+                        "journal_mode": app.store.journal_mode, "test_label": app.test_label,
+                        "provider_note": app.provider_note})
+                if p == "/api/version":
+                    return self._send(200, {"app_version": APP_VERSION, "catalog_version": app.cat.raw["catalog_version"],
+                                            "catalog_content_sha256": app.cat.content_sha256,
+                                            "prompt_versions": {k: {"version": v, "sha256": prompt_sha256(k)}
+                                                                for k, v in PROMPT_VERSIONS.items()},
+                                            "schema_versions": app.store.schema_versions()})
+                if p == "/api/metrics":
+                    calls = app.store.q("SELECT stage, status, COUNT(*) FROM llm_calls GROUP BY stage, status")
+                    return self._send(200, {"analyses_by_state": app.store.count_by_state(), "pending": app.pending,
+                                            "capacity": app.capacity,
+                                            "llm_calls": [{"stage": a, "status": b, "count": c} for a, b, c in calls],
+                                            "uptime_s": round(time.time() - app.started, 1)})
+                if p == "/api/catalog":
+                    out = T.list_supported_scenarios(app.cat).output
+                    return self._send(200, {**out, "content_sha256": app.cat.content_sha256,
+                                            "limitations": app.cat.limitations,
+                                            "evaluation_window": app.cat.evaluation_window})
+                if p == "/api/catalog/values":
+                    cid = (qs.get("config_id") or ["ref_1min"])[0]
+                    if cid not in app.cat.configs:
+                        return self._err(400, "VALIDATION_FAILED", f"unknown config_id {cid}")
+                    vals = {}
+                    for s in app.cat.scenarios:
+                        vals[s] = {}
+                        for m in T.METRICS:
+                            cv = app.cat.value(s, cid, m)
+                            vals[s][m] = {"value": cv.value, "json_paths": list(cv.json_paths)}
+                    return self._send(200, {"config_id": cid, "values": vals,
+                                            "provenance": {s: app.cat.provenance(s, cid) for s in app.cat.scenarios}})
+                if p == "/api/analyses":
+                    ids = [i for i in (qs.get("ids") or [""])[0].split(",") if i][:100]
+                    if not ids and qs.get("recent"):
+                        n = max(1, min(100, int((qs.get("recent") or ["20"])[0] or 20)))
+                        ids = [r[0] for r in app.store.q("SELECT id FROM analyses ORDER BY created_at DESC, rowid DESC LIMIT ?", (n,))]
+                    return self._send(200, {"analyses": [s for s in (app.summary(i) for i in ids) if s]})
+                m = re.fullmatch(r"/api/analyses/(an_[0-9a-f]{16})(?:/(events|claims|trace|report|bundle))?", p)
+                if not m:
+                    return self._err(404, "NOT_FOUND", p)
+                aid, sub = m.group(1), m.group(2)
+                a = app.store.get(aid)
+                if a is None:
+                    return self._err(404, "NOT_FOUND", aid)
+                if sub is None:
+                    return self._send(200, app.summary(aid))
+                if sub == "claims":
+                    return self._send(200, {"analysis_id": aid, "claims": app.store.claims(aid)})
+                if sub == "trace":
+                    calls = app.store.llm_calls(aid)
+                    for c in calls:
+                        for k in ("request_text", "response_text"):
+                            if c[k] and len(c[k]) > 65536:
+                                c[k] = c[k][:65536] + "…[truncated]"
+                    return self._send(200, {"analysis_id": aid, "events": app.store.events(aid),
+                                            "tool_results": app.store.tool_results(aid), "llm_calls": calls,
+                                            "test_label": app.test_label})
+                if sub in ("report", "bundle") and a["state"] not in TERMINAL:
+                    return self._err(409, "NOT_READY", f"analysis is {a['state']}")
+                if sub == "report":
+                    fmt = (qs.get("format") or ["md"])[0]
+                    md = a["final_report_md"]
+                    if app.test_label:
+                        md = f"> {TEST_LABEL}\n\n" + md
+                    if fmt == "md":
+                        return self._send(200, md, "text/markdown")
+                    if fmt == "html":
+                        return self._send(200, "<!DOCTYPE html><html><head><meta charset='utf-8'><title>ProcessGuard "
+                                          f"report</title></head><body><pre>{html.escape(md)}</pre></body></html>",
+                                          "text/html")
+                    if fmt == "json":
+                        tokens = None
+                        if a["state"] == "COMPLETED" and a["explanation_json"]:
+                            res = app.orch._analysis(aid)
+                            tokens = tokenize_explanation(json.loads(a["explanation_json"]),
+                                                          {c.claim_id: c for c in res.claims}, res.outcome.headline)
+                        return self._send(200, {**app.summary(aid), "claims": app.store.claims(aid),
+                                                "explanation": json.loads(a["explanation_json"] or "null"),
+                                                "explanation_tokens": tokens,
+                                                "deterministic_report_md": a["deterministic_report_md"],
+                                                "final_report_md": md})
+                    return self._err(400, "VALIDATION_FAILED", "format must be md, html or json")
+                if sub == "bundle":
+                    b = app.orch.bundle(aid)
+                    h = sha(b)
+                    if h != a["bundle_sha256"]:
+                        return self._err(500, "INTERNAL", "bundle hash mismatch")
+                    return self._send(200, b, headers={"X-Bundle-SHA256": h})
+                if sub == "events":
+                    return self._sse(aid, int(self.headers.get("Last-Event-ID") or (qs.get("after") or ["0"])[0]),
+                                     float((qs.get("timeout") or ["60"])[0]))
+            except Exception as e:  # noqa: BLE001
+                return self._err(500, "INTERNAL", f"{type(e).__name__}: {e}")
+
+        def _sse(self, aid, last, timeout_s):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            deadline, keep = time.time() + min(timeout_s, 300), time.time()
+            while True:
+                evs = app.store.events(aid, last)
+                for e in evs:
+                    self.wfile.write(f"id: {e['seq']}\nevent: {e['type']}\ndata: {json.dumps(e, default=str)}\n\n".encode())
+                    last = e["seq"]
+                self.wfile.flush()
+                a = app.store.get(aid)
+                idle = a["state"] in TERMINAL or a["state"] == "AWAITING_CLARIFICATION" or \
+                    (a["state"] == "VALIDATED" and a["review_before_run"] and not a["confirmed"])
+                if idle and not app.store.events(aid, last):
+                    self.wfile.write(f"event: stream.end\ndata: {json.dumps({'state': a['state']})}\n\n".encode())
+                    self.wfile.flush()
+                    return
+                if time.time() > deadline:
+                    return
+                if time.time() - keep > 15:
+                    self.wfile.write(b": keep-alive\n\n")
+                    keep = time.time()
+                time.sleep(0.05)
+
+        # ---------------------------------------------------------------- POST
+        def do_POST(self):
+            p = urlparse(self.path).path.rstrip("/")
+            try:
+                body = self._body()
+            except OverflowError:
+                return self._err(413, "VALIDATION_FAILED", "body too large")
+            except ValueError:
+                return self._err(400, "VALIDATION_FAILED", "body is not valid JSON")
+            try:
+                if p == "/api/interpret/preview":
+                    # Live "what I understood" preview: deterministic grammar + validator only. Nothing is stored,
+                    # no tool runs, no model call. The confirmed run re-interprets through the orchestrator.
+                    text = body.get("text") if isinstance(body, dict) else None
+                    if not isinstance(text, str):
+                        return self._err(400, "VALIDATION_FAILED", "text (string) is required")
+                    if len(text) > 2000:
+                        return self._err(413, "VALIDATION_FAILED", "text exceeds 2000 characters")
+                    interp = grammar_interpret(text)
+                    rep = validate(app.cat, interp, text)
+                    return self._send(200, {"interpreted": interp, "validator": rep.to_dict(),
+                                            "request": req_to_dict(rep.request) if rep.request else None,
+                                            "grammar": "mock grammar v2"})
+                if p == "/api/analyses":
+                    if not isinstance(body, dict) or not isinstance(body.get("text", None), str):
+                        return self._err(400, "VALIDATION_FAILED", "text (string) is required")
+                    if len(body["text"]) > 2000:
+                        return self._err(413, "VALIDATION_FAILED", "text exceeds 2000 characters")
+                    aid = app.orch.create(body["text"], body.get("form"), bool(body.get("review_before_run", True)),
+                                          self.headers.get("Idempotency-Key"), body.get("parent_analysis_id"))
+                    if app.store.get(aid)["state"] == "RECEIVED":
+                        app.submit(app.orch.run, aid)
+                    return self._send(202, {"id": aid, "state": app.store.get(aid)["state"],
+                                            "events_url": f"/api/analyses/{aid}/events"})
+                m = re.fullmatch(r"/api/analyses/(an_[0-9a-f]{16})/(confirm|clarify|rerun)", p)
+                if not m:
+                    return self._err(404, "NOT_FOUND", p)
+                aid, action = m.groups()
+                a = app.store.get(aid)
+                if a is None:
+                    return self._err(404, "NOT_FOUND", aid)
+                if action == "rerun":
+                    new = app.orch.create(a["text"], json.loads(a["form_json"]) if a["form_json"] else None,
+                                          bool(a["review_before_run"]), None, aid, no_cache=True)
+                    app.submit(app.orch.run, new)
+                    return self._send(202, {"id": new, "state": "RECEIVED", "parent_analysis_id": aid,
+                                            "events_url": f"/api/analyses/{new}/events"})
+                if action == "confirm":
+                    if a["state"] != "VALIDATED" or a["confirmed"]:
+                        return self._err(409, "CONFLICT", f"cannot confirm in state {a['state']}")
+                    app.submit(self._safe, app.orch.confirm, aid, body.get("patch"))
+                    return self._send(202, {"id": aid, "state": "VALIDATED", "confirmed": True})
+                if action == "clarify":
+                    if a["state"] != "AWAITING_CLARIFICATION":
+                        return self._err(409, "CONFLICT", f"cannot clarify in state {a['state']}")
+                    answers = body.get("answers")
+                    if not isinstance(answers, dict):
+                        return self._err(400, "VALIDATION_FAILED", "answers (object) is required")
+                    try:
+                        interp = json.loads(a["interpreted_json"])
+                        if "form" not in answers:
+                            apply_clarifications(interp, answers)  # validate answers synchronously
+                    except RequestValidationError as e:
+                        return self._err(400, "VALIDATION_FAILED", str(e))
+                    app.submit(self._safe, app.orch.clarify, aid, answers)
+                    return self._send(202, {"id": aid, "state": "AWAITING_CLARIFICATION", "answered": True})
+            except Busy:
+                return self._err(429, "BUDGET_EXCEEDED", "too many analyses in progress; retry later")
+            except ConflictError as e:
+                return self._err(409, "CONFLICT", str(e))
+            except ValueError as e:
+                return self._err(413 if "TOO_LONG" in str(e) else 400, "VALIDATION_FAILED", str(e))
+            except Exception as e:  # noqa: BLE001
+                return self._err(500, "INTERNAL", f"{type(e).__name__}: {e}")
+
+        @staticmethod
+        def _safe(fn, *args):
+            try:
+                fn(*args)
+            except (ConflictError, RequestValidationError):
+                pass
+
+    return Handler
+
+
+def serve(app: App, host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:
+    srv = ThreadingHTTPServer((host, port), make_handler(app))
+    srv.daemon_threads = True
+    return srv
+
+
+def bind_host() -> str:
+    """Loopback by default. PG_BIND_HOST is honoured only inside a container (/.dockerenv exists), where the
+    container network is private and docker-compose publishes the port on the host's 127.0.0.1 only."""
+    want = os.environ.get("PG_BIND_HOST", "127.0.0.1")
+    if want != "127.0.0.1" and not Path("/.dockerenv").exists():
+        print(f"PG_BIND_HOST={want!r} ignored outside a container; binding 127.0.0.1", flush=True)
+        return "127.0.0.1"
+    return want
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8000)
+    a = ap.parse_args()
+    provider, label = provider_from_env()
+    app = App(Store(), Catalog.load(), provider, label)
+    host = bind_host()
+    srv = serve(app, host, a.port)
+    print(f"ProcessGuard API on http://{host}:{a.port} persistence={app.store.persistence['mode']}"
+          + (f" [{label}]" if label else ""), flush=True)
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

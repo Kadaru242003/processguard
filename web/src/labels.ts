@@ -1,0 +1,94 @@
+// Plain-language labels. Display text only; never used for any computation.
+
+export const METRIC_SHORT: Record<string, string> = {
+  viol_days_SNH: 'Ammonia violation time',
+  viol_days_Ntot: 'Total nitrogen violation time',
+  viol_days_TSS: 'Suspended solids violation time',
+  viol_days_COD: 'COD violation time',
+  viol_days_BOD5: 'BOD5 violation time',
+  EQI: 'Effluent quality index',
+  OCI: 'Operating cost index',
+  AE: 'Aeration energy',
+  PE: 'Pumping energy',
+  ME: 'Mixing energy',
+  energy_subtotal_AE_PE_ME: 'Aeration + pumping + mixing energy',
+}
+
+export function metricLabel(id: string | null | undefined, catalog?: { id: string; label: string }[]): string {
+  if (!id) return ''
+  return METRIC_SHORT[id] || catalog?.find((m) => m.id === id)?.label || id
+}
+
+export const METRIC_GROUPS: { title: string; ids: string[] }[] = [
+  { title: 'Violation duration (days)', ids: ['viol_days_SNH', 'viol_days_Ntot', 'viol_days_TSS', 'viol_days_COD', 'viol_days_BOD5'] },
+  { title: 'Indices', ids: ['EQI', 'OCI'] },
+  { title: 'Energy (kWh/d)', ids: ['AE', 'PE', 'ME', 'energy_subtotal_AE_PE_ME'] },
+]
+
+export const OP_LABEL: Record<string, string> = { '<': '<', '<=': '≤', '>': '>', '>=': '≥' }
+export const OP_WORDS: Record<string, string> = { '<': 'below', '<=': 'at most', '>': 'above', '>=': 'at least' }
+
+export const ENERGY_OPTION_HELP: Record<string, { title: string; body: string }> = {
+  AE: { title: 'Aeration energy', body: 'Blower electricity only (kWh/d).' },
+  energy_subtotal_AE_PE_ME: { title: 'Aeration + pumping + mixing', body: 'Modeled electricity subtotal (kWh/d).' },
+  OCI: { title: 'Operating cost index', body: 'BSM2 dimensionless index. Not money.' },
+}
+
+export const CONFIG_INFO: Record<string, { key: string; title: string; short: string }> = {
+  ref_1min: { key: 'A', title: 'MATLAB reference routing, 1-minute step', short: 'Reference 1-min' },
+  ref_15min: { key: 'B', title: 'MATLAB reference routing, 15-minute step', short: 'Reference 15-min' },
+  pkg_1min: { key: 'C', title: 'Package bypass routing, 1-minute step', short: 'Package 1-min' },
+  pkg_15min: { key: 'D', title: 'Package bypass routing, 15-minute step', short: 'Package 15-min' },
+}
+export const CONFIG_BY_KEY: Record<string, string> = { A: 'ref_1min', B: 'ref_15min', C: 'pkg_1min', D: 'pkg_15min' }
+
+export const SCENARIO_INFO: Record<string, string> = {
+  S075: '0.75x aeration',
+  S100: '1.00x aeration (default)',
+  S125: '1.25x aeration',
+}
+
+export const OUTCOME_INFO: Record<string, { title: string; tone: 'fail' | 'pass' | 'neutral' | 'sens' }> = {
+  INFEASIBLE: { title: 'Infeasible. No tested scenario meets all your limits.', tone: 'fail' },
+  FEASIBLE_UNIQUE: { title: 'Exactly one tested scenario meets all your limits.', tone: 'pass' },
+  FEASIBLE_BEST: { title: 'Several scenarios meet your limits. One ranks best on your objective.', tone: 'pass' },
+  FEASIBLE_TIE: { title: 'Several scenarios meet your limits and tie on your objective.', tone: 'pass' },
+  FEASIBLE_NO_OBJECTIVE: { title: 'Several scenarios meet your limits. No objective was set, so none is ranked.', tone: 'pass' },
+  COMPARISON_ONLY: { title: 'Comparison of the tested scenarios.', tone: 'neutral' },
+  NOT_ANSWERABLE: { title: 'Not answerable from the tested scenarios.', tone: 'neutral' },
+}
+
+export const STABILITY_LABEL: Record<string, string> = {
+  STABLE_ACROSS_TESTED_CONFIGS: 'Stable across all four configurations',
+  SENSITIVE_TO_TIMESTEP: 'Changes with the simulation timestep',
+  SENSITIVE_TO_ROUTING: 'Changes with the storm-bypass routing',
+  SENSITIVE_TO_BOTH: 'Changes with timestep and routing',
+  NOT_APPLICABLE: 'Not applicable',
+}
+
+export const FLAG_LABEL: Record<string, string> = {
+  SENSITIVE_TO_TIMESTEP: 'Timestep-sensitive',
+  SENSITIVE_TO_ROUTING: 'Routing-sensitive',
+  SENSITIVE_TO_BOTH: 'Timestep- and routing-sensitive',
+  NEAR_THRESHOLD: 'Near the threshold',
+}
+
+export const UNSUPPORTED_LABEL: Record<string, string> = {
+  UNSIMULATED_SETTING: 'Untested setting',
+  OPTIMIZATION: 'Optimization',
+  CLOSED_LOOP: 'Closed-loop control',
+  REAL_PLANT_SAFETY: 'Real-plant safety',
+  COMPLIANCE: 'Permit compliance',
+  OTHER_PLANT_OR_INFLUENT: 'Other plant or influent',
+  SENSOR_DIAGNOSIS: 'Sensor diagnosis',
+  OUT_OF_DOMAIN: 'Outside scope',
+}
+
+export const STAGES: { id: string; title: string; blurb: string }[] = [
+  { id: 'interpret', title: 'Interpret', blurb: 'Your words become a structured request. Every number keeps its source span.' },
+  { id: 'validate', title: 'Validate', blurb: 'Eight code rules. No invented thresholds; vague terms trigger a question.' },
+  { id: 'tools', title: 'Compute', blurb: 'Deterministic tools read precomputed BSM2 results. Nothing is simulated or interpolated.' },
+  { id: 'outcome', title: 'Decide', blurb: 'Feasibility, ranking and sensitivity are decided in code, then frozen as claims.' },
+  { id: 'explain', title: 'Explain', blurb: 'The explainer may only reference claims. It cannot write its own numbers.' },
+  { id: 'verify', title: 'Verify', blurb: 'Eleven independent checks. Any failure means repair or a deterministic fallback.' },
+]

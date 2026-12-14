@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+/* ProcessGuard design tokens. One light theme (locked) tuned for desktop judging and screen recording.
+   Radius rule: panels 12px, controls 8px, status chips full pill. One accent (cobalt); pass/fail/sensitivity
+   colours are semantic only and never decorative. */
+@theme {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-sunken: #eef1f4;
+  --color-ink: #111820;
+  --color-ink-2: #3c4653;
+  --color-muted: #5f6b79;
+  --color-line: #dce1e7;
+  --color-line-strong: #c3cad3;
+
+  --color-accent: #1f3fbf;
+  --color-accent-ink: #18318f;
+  --color-accent-soft: #e9eefc;
+
+  --color-pass: #0b6e47;
+  --color-pass-soft: #e3f3ec;
+  --color-pass-line: #a8d9c3;
+  --color-fail: #b3261e;
+  --color-fail-soft: #fcebe9;
+  --color-fail-line: #f0b6b0;
+  --color-sens: #8a4b00;
+  --color-sens-soft: #fff3df;
+  --color-sens-line: #f2c98a;
+
+  --radius-panel: 12px;
+  --radius-control: 8px;
+}
+
+html, body, #root { min-height: 100dvh; }
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .enter { animation: enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .live-dot { animation: pulse 1.6s ease-in-out infinite; }
+}
+@keyframes enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

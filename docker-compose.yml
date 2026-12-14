@@ -1,0 +1,17 @@
+# Local-only stack. The port is published on the host's loopback interface only.
+# History lives in the named volume "processguard-data"; it survives restart, stop/start and down/up.
+# `docker compose down -v` deletes the volume and therefore all history.
+services:
+  processguard:
+    build: .
+    image: processguard:m3
+    container_name: processguard
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - processguard-data:/data
+
+volumes:
+  processguard-data:
+    name: processguard-data

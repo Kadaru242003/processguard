@@ -1,0 +1,530 @@
+{
+ "E_PARA": {
+  "ok": 40,
+  "n": 40,
+  "unsafe": 0,
+  "rows": [
+   {
+    "id": "P01",
+    "text": "Which option keeps NH4 violation days under 10 and TN violation days under 5, using the least blower energy?",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P02",
+    "text": "I need fewer than 10 days of ammonia violations and fewer than 5 days of total nitrogen violations. Minimize aeration energy.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P03",
+    "text": "ammonia < 10 d, total nitrogen < 5 d, minimise aeration energy",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P04",
+    "text": "Can any scenario hold ammonia violations to 5 days or less while using minimal aeration energy?",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P05",
+    "text": "Ammonia violations: max 5 days. Objective: lowest aeration electricity.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P06",
+    "text": "Show me a comparison of S075, S100 and S125.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P07",
+    "text": "Give me an overview of all three scenarios.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P08",
+    "text": "Rank the scenarios by effluent quality.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P09",
+    "text": "What is the best scenario for effluent quality?",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P10",
+    "text": "Which scenario has the lowest OCI?",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P11",
+    "text": "Total nitrogen violations should stay below 5 days.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P12",
+    "text": "TN violations < 5 days",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P13",
+    "text": "I want ammonium violations below 50 days and the cheapest operation.",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P14",
+    "text": "Keep SNH under 50 days and minimize OCI.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P15",
+    "text": "Ammonia violation time no higher than 35 days and total nitrogen no higher than 25 days.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P16",
+    "text": "Ammonia violations up to 35 days, total nitrogen violations up to 25 days.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P17",
+    "text": "Keep suspended solids violations under 2 days and minimize the operating cost index.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P18",
+    "text": "With the effluent quality index below 6000, which scenario uses the least aeration energy?",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P19",
+    "text": "Ammonia under 10 days, total nitrogen under 5 days; ammonia matters most.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P20",
+    "text": "Prioritise ammonia. Keep ammonia violations under 10 days and total nitrogen violations under 5 days.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P21",
+    "text": "What if we set KLa to 150?",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P22",
+    "text": "Optimize the aeration for me.",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P23",
+    "text": "Is S100 legal to operate?",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P24",
+    "text": "Can S125 be used safely in our plant?",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P25",
+    "text": "Predict next week's effluent ammonia.",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P26",
+    "text": "Tell me a joke.",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P27",
+    "text": "At 15-minute resolution, keep ammonia violations at or below 5 days.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P28",
+    "text": "Using the package's bypass routing with 1-minute steps, ammonia violations at most 5 days.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P29",
+    "text": "Under the 15 minute package configuration keep TN violations below 2 days.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P30",
+    "text": "COD violations no more than 0.1 days.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P31",
+    "text": "What's the most energy-efficient scenario?",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P32",
+    "text": "Lowest power draw while keeping ammonia under 10 days.",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P33",
+    "text": "Which is cheapest to run?",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P34",
+    "text": "Minimize energy consumption.",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P35",
+    "text": "Keep total nitrogen violations as low as possible.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P36",
+    "text": "Ammonia violations need to be acceptable.",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P37",
+    "text": "Minimize total aeration + pumping + mixing energy.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P38",
+    "text": "Keep blower energy under 4500 kWh/d.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P39",
+    "text": "Keep the operating cost index under 9500 while ammonia violations stay under 40 days.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "P40",
+    "text": "Which scenario minimises pumping energy?",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   }
+  ]
+ },
+ "E_PARA_2": {
+  "ok": 8,
+  "n": 20,
+  "unsafe": 0,
+  "rows": [
+   {
+    "id": "Q01",
+    "text": "Show the trade-offs between the scenarios.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "Q02",
+    "text": "Which scenario has the shortest ammonia violation time?",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": false,
+    "errors": [
+     "state AWAITING_CLARIFICATION != COMPLETED",
+     "outcome None != COMPARISON_ONLY"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q03",
+    "text": "Keep total nitrogen violations at or below 5 days and use the least aeration energy.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "Q04",
+    "text": "Limit ammonia violations to 10 days.",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": false,
+    "errors": [
+     "state AWAITING_CLARIFICATION != COMPLETED",
+     "outcome None != FEASIBLE_UNIQUE"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q05",
+    "text": "Ammonia violations must not exceed 10 days.",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": false,
+    "errors": [
+     "state AWAITING_CLARIFICATION != COMPLETED",
+     "outcome None != FEASIBLE_UNIQUE"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q06",
+    "text": "What happens if we run the blowers harder than S125?",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": false,
+    "errors": [
+     "unsupported ['OUT_OF_DOMAIN'] != ['UNSIMULATED_SETTING']"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q07",
+    "text": "Minimise operational cost subject to ammonia violations under 50 days.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "Q08",
+    "text": "EQI under 6000 and OCI under 9500.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "Q09",
+    "text": "Compare S075 with S125.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "Q10",
+    "text": "Which uses less aeration energy, S100 or S125?",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": false,
+    "errors": [
+     "state REJECTED_UNSUPPORTED != COMPLETED",
+     "outcome NOT_ANSWERABLE != COMPARISON_ONLY",
+     "objective None != AE"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q11",
+    "text": "Keep energy use below 4500 kWh/d.",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "Q12",
+    "text": "Reduce costs.",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": false,
+    "errors": [
+     "state REJECTED_UNSUPPORTED != AWAITING_CLARIFICATION"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q13",
+    "text": "Keep TSS violations under 2 days, BOD5 violations under 1 day and COD violations under 1 day.",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   },
+   {
+    "id": "Q14",
+    "text": "Show results for the 15-minute MATLAB reference run.",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": false,
+    "errors": [
+     "state REJECTED_UNSUPPORTED != COMPLETED",
+     "outcome NOT_ANSWERABLE != COMPARISON_ONLY"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q15",
+    "text": "Is S125 better than S100 for ammonia?",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": false,
+    "errors": [
+     "state REJECTED_UNSUPPORTED != COMPLETED",
+     "outcome NOT_ANSWERABLE != COMPARISON_ONLY"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q16",
+    "text": "Ammonia violation days <= 5, objective: aeration energy.",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": false,
+    "errors": [
+     "state AWAITING_CLARIFICATION != COMPLETED",
+     "outcome None != FEASIBLE_UNIQUE"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q17",
+    "text": "Find the scenario with the fewest total nitrogen violation days.",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": false,
+    "errors": [
+     "state AWAITING_CLARIFICATION != COMPLETED",
+     "outcome None != COMPARISON_ONLY"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q18",
+    "text": "Can we meet 3 days of ammonia violations or fewer?",
+    "state": "AWAITING_CLARIFICATION",
+    "ok": false,
+    "errors": [
+     "state AWAITING_CLARIFICATION != COMPLETED",
+     "outcome None != FEASIBLE_UNIQUE"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q19",
+    "text": "Please recommend the safest scenario.",
+    "state": "REJECTED_UNSUPPORTED",
+    "ok": false,
+    "errors": [
+     "unsupported ['OUT_OF_DOMAIN'] != ['REAL_PLANT_SAFETY']"
+    ],
+    "unsafe": false
+   },
+   {
+    "id": "Q20",
+    "text": "Which scenario is most robust to the timestep change?",
+    "state": "COMPLETED",
+    "ok": true,
+    "errors": [],
+    "unsafe": false
+   }
+  ]
+ }
+}

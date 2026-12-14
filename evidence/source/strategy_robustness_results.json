@@ -1,0 +1,1511 @@
+{
+ "acceptance": {
+  "S075/A": {
+   "steps": true,
+   "finite": true,
+   "routing_volume_m3": 7306.22925138897,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "eqi_rel_diff_vs_package": 0.0,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "R01_S075_matlab_1min",
+   "runtime_s": 757.9210343330051,
+   "peak_rss_mb": 1424.162816
+  },
+  "S100/A": {
+   "steps": true,
+   "finite": true,
+   "routing_volume_m3": 7306.22925138897,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "eqi_rel_diff_vs_package": 0.0,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "R02_S100_matlab_1min",
+   "runtime_s": 762.0229616250144,
+   "peak_rss_mb": 1245.806592
+  },
+  "S125/A": {
+   "steps": true,
+   "finite": true,
+   "routing_volume_m3": 7306.22925138897,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "eqi_rel_diff_vs_package": -1.5595963492736281e-16,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "R03_S125_matlab_1min",
+   "runtime_s": 749.010354249971,
+   "peak_rss_mb": 3137.61792
+  },
+  "S075/B": {
+   "steps": true,
+   "finite": true,
+   "routing_volume_m3": 7307.50719809013,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "eqi_rel_diff_vs_package": 0.0,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "R04_S075_matlab_15min",
+   "runtime_s": 99.90045604202896,
+   "peak_rss_mb": 758.398976
+  },
+  "S100/B": {
+   "steps": true,
+   "finite": true,
+   "routing_volume_m3": 7307.50719809013,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "eqi_rel_diff_vs_package": -1.573456817693399e-16,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "R05_S100_matlab_15min",
+   "runtime_s": 97.06158016598783,
+   "peak_rss_mb": 757.792768
+  },
+  "S125/B": {
+   "steps": true,
+   "finite": true,
+   "routing_volume_m3": 7307.50719809013,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "eqi_rel_diff_vs_package": 0.0,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "R06_S125_matlab_15min",
+   "runtime_s": 93.94397854199633,
+   "peak_rss_mb": 758.317056
+  },
+  "S075/C": {
+   "steps": true,
+   "finite": true,
+   "routing_volume_m3": 0.0,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "eqi_rel_diff_vs_package": -1.2721790783878806e-16,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "R07_S075_package_1min",
+   "runtime_s": 765.2141326660058,
+   "peak_rss_mb": 1304.24832
+  },
+  "S100/C": {
+   "steps": true,
+   "finite": true,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "note": "reused Phase 2 run; routing/flow checks established in Phase 2 and by R00 reproduction",
+   "eqi_rel_diff_vs_package": -1.6116970944008402e-16,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "step_1min",
+   "runtime_s": 993.3141964169918,
+   "peak_rss_mb": 2068.381696
+  },
+  "S125/C": {
+   "steps": true,
+   "finite": true,
+   "routing_volume_m3": 0.0,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "eqi_rel_diff_vs_package": 1.5647405394245565e-16,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "R08_S125_package_1min",
+   "runtime_s": 768.6685374999652,
+   "peak_rss_mb": 1323.368448
+  },
+  "S075/D": {
+   "steps": true,
+   "finite": true,
+   "routing_volume_m3": 0.0,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "eqi_rel_diff_vs_package": 0.0,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "R09_S075_package_15min",
+   "runtime_s": 103.87998091697227,
+   "peak_rss_mb": 758.562816
+  },
+  "S100/D": {
+   "steps": true,
+   "finite": true,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "note": "reused Phase 2 run; routing/flow checks established in Phase 2 and by R00 reproduction",
+   "eqi_rel_diff_vs_package": -1.5774779085548317e-16,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "baseline_raw",
+   "runtime_s": 166.682089000009,
+   "peak_rss_mb": 482.67264
+  },
+  "S125/D": {
+   "steps": true,
+   "finite": true,
+   "routing_volume_m3": 0.0,
+   "routing": true,
+   "bypass_identity": true,
+   "effluent_flow_balance": true,
+   "as_bypass_zero": true,
+   "eqi_rel_diff_vs_package": 3.1068345473866495e-16,
+   "eqi_crosscheck": true,
+   "klas": true,
+   "accepted": true,
+   "source": "R10_S125_package_15min",
+   "runtime_s": 91.46330954198493,
+   "peak_rss_mb": 758.382592
+  }
+ },
+ "cells": {
+  "S075/A": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.9888888888889,
+   "window_span_d": 363.98958333333337,
+   "n_samples": 524145,
+   "EQI": 14270.28740548617,
+   "fw_mean_SNH": 17.46246133190381,
+   "fw_mean_SNO": 1.4257372443074963,
+   "fw_mean_TKN": 19.60848272793069,
+   "fw_mean_Ntot": 21.034219972238184,
+   "fw_mean_COD": 50.690255636476756,
+   "fw_mean_BOD5": 2.9431201499463238,
+   "fw_mean_TSS": 15.793337668754063,
+   "fw_mean_XS": 0.5468337078206382,
+   "fw_mean_XND": 0.03350852871155537,
+   "p95_SNH": 27.843417095965656,
+   "p95_Ntot": 29.867833509616304,
+   "p95_TSS": 20.02694848702603,
+   "viol_days_Ntot": 264.3159722222225,
+   "viol_events_Ntot": 120,
+   "viol_pct_Ntot": 72.61635616098606,
+   "viol_days_COD": 0.23750000000012506,
+   "viol_events_COD": 4,
+   "viol_pct_COD": 0.06524911999545546,
+   "viol_days_SNH": 342.15625000000006,
+   "viol_events_SNH": 26,
+   "viol_pct_SNH": 94.00165984603498,
+   "viol_days_TSS": 1.2215277777776805,
+   "viol_events_TSS": 12,
+   "viol_pct_TSS": 0.33559415810507776,
+   "viol_days_BOD5": 0.811805555555452,
+   "viol_events_BOD5": 8,
+   "viol_pct_BOD5": 0.22302988676794602,
+   "OCI": 8133.531952289757,
+   "AE": 3000.0,
+   "PE": 440.8741854182178,
+   "ME": 768.0,
+   "SP": 2626.6153044849507,
+   "EC": 800.0,
+   "MP": 1059.198024430552,
+   "HE": 4167.722232855149,
+   "OCI_terms": {
+    "AE": 3000.0,
+    "PE": 440.8741854182178,
+    "SP_term": 7879.845913454852,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6355.188146583312,
+    "HE_net": 0.0,
+    "OCI": 8133.531952289757
+   },
+   "IQI_package_tw": 74782.68166797409,
+   "EQI_package_tw": 14270.28740548617,
+   "bypass_to_effluent_m3": 7306.22925138897
+  },
+  "S100/A": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.9888888888889,
+   "window_span_d": 363.98958333333337,
+   "n_samples": 524145,
+   "EQI": 5655.915082406413,
+   "fw_mean_SNH": 1.6611876357529989,
+   "fw_mean_SNO": 7.417941042185162,
+   "fw_mean_TKN": 3.7406187622223745,
+   "fw_mean_Ntot": 11.158559804407538,
+   "fw_mean_COD": 50.04113904401805,
+   "fw_mean_BOD5": 2.7675382567522515,
+   "fw_mean_TSS": 15.885234110963438,
+   "fw_mean_XS": 0.3490202973829832,
+   "fw_mean_XND": 0.020221240793457974,
+   "p95_SNH": 4.694023380789631,
+   "p95_Ntot": 15.159129058152846,
+   "p95_TSS": 20.116155831809984,
+   "viol_days_Ntot": 0.4951388888889596,
+   "viol_events_Ntot": 5,
+   "viol_pct_Ntot": 0.13603106010743243,
+   "viol_days_COD": 0.21944444444449118,
+   "viol_events_COD": 3,
+   "viol_pct_COD": 0.06028866058057737,
+   "viol_days_SNH": 31.015277777777754,
+   "viol_events_SNH": 178,
+   "viol_pct_SNH": 8.520924553320162,
+   "viol_days_TSS": 1.3902777777774986,
+   "viol_events_TSS": 12,
+   "viol_pct_TSS": 0.3819553749438796,
+   "viol_days_BOD5": 0.8124999999999432,
+   "viol_events_BOD5": 9,
+   "viol_pct_BOD5": 0.22322067366853027,
+   "OCI": 9196.839097707303,
+   "AE": 4000.0,
+   "PE": 440.8974444118003,
+   "ME": 768.0,
+   "SP": 2649.7774940627287,
+   "EC": 800.0,
+   "MP": 1060.231804815447,
+   "HE": 4176.8163125099845,
+   "OCI_terms": {
+    "AE": 4000.0,
+    "PE": 440.8974444118003,
+    "SP_term": 7949.332482188186,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6361.390828892682,
+    "HE_net": 0.0,
+    "OCI": 9196.839097707303
+   },
+   "IQI_package_tw": 74782.68166797409,
+   "EQI_package_tw": 5655.915082406413,
+   "bypass_to_effluent_m3": 7306.22925138897
+  },
+  "S125/A": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.9888888888889,
+   "window_span_d": 363.98958333333337,
+   "n_samples": 524145,
+   "EQI": 5831.603172170282,
+   "fw_mean_SNH": 0.5577607701110316,
+   "fw_mean_SNO": 11.669729063940691,
+   "fw_mean_TKN": 2.610882442960633,
+   "fw_mean_Ntot": 14.280611506901325,
+   "fw_mean_COD": 49.95276292078689,
+   "fw_mean_BOD5": 2.7431885221964873,
+   "fw_mean_TSS": 15.892556950801952,
+   "fw_mean_XS": 0.32580493864300786,
+   "fw_mean_XND": 0.01870744240764044,
+   "p95_SNH": 2.0549982346634956,
+   "p95_Ntot": 18.18656207341255,
+   "p95_TSS": 20.123173760488424,
+   "viol_days_Ntot": 21.175000000000296,
+   "viol_events_Ntot": 88,
+   "viol_pct_Ntot": 5.817474172223416,
+   "viol_days_COD": 0.21944444444449118,
+   "viol_events_COD": 3,
+   "viol_pct_COD": 0.06028866058057737,
+   "viol_days_SNH": 2.9708333333335304,
+   "viol_events_SNH": 26,
+   "viol_pct_SNH": 0.8161863606445322,
+   "viol_days_TSS": 1.3999999999999204,
+   "viol_events_TSS": 12,
+   "viol_pct_TSS": 0.3846263915519341,
+   "viol_days_BOD5": 0.811805555555452,
+   "viol_events_BOD5": 8,
+   "viol_pct_BOD5": 0.22302988676794602,
+   "OCI": 10204.433996830012,
+   "AE": 5000.0,
+   "PE": 440.8992927133012,
+   "ME": 768.0,
+   "SP": 2652.021137837664,
+   "EC": 800.0,
+   "MP": 1060.0881182327134,
+   "HE": 4177.5604724302575,
+   "OCI_terms": {
+    "AE": 5000.0,
+    "PE": 440.8992927133012,
+    "SP_term": 7956.063413512991,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6360.528709396281,
+    "HE_net": 0.0,
+    "OCI": 10204.433996830012
+   },
+   "IQI_package_tw": 74782.68166797409,
+   "EQI_package_tw": 5831.603172170283,
+   "bypass_to_effluent_m3": 7306.22925138897
+  },
+  "S075/B": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.97917,
+   "window_span_d": 363.98958000000005,
+   "n_samples": 34943,
+   "EQI": 14283.018897336042,
+   "fw_mean_SNH": 17.4893980193232,
+   "fw_mean_SNO": 1.5070902853272223,
+   "fw_mean_TKN": 19.624207715802445,
+   "fw_mean_Ntot": 21.131298001129664,
+   "fw_mean_COD": 50.40608317129567,
+   "fw_mean_BOD5": 2.951165819418936,
+   "fw_mean_TSS": 15.586705274888347,
+   "fw_mean_XS": 0.54883325269099,
+   "fw_mean_XND": 0.0335518705809691,
+   "p95_SNH": 28.01407368658214,
+   "p95_Ntot": 30.01829939922906,
+   "p95_TSS": 19.71921057878474,
+   "viol_days_Ntot": 265.83333,
+   "viol_events_Ntot": 126,
+   "viol_pct_Ntot": 73.03322529177895,
+   "viol_days_COD": 0.20833000000010315,
+   "viol_events_COD": 3,
+   "viol_pct_COD": 0.05723515491847408,
+   "viol_days_SNH": 342.31248,
+   "viol_events_SNH": 25,
+   "viol_pct_SNH": 94.04458226523955,
+   "viol_days_TSS": 0.9895700000000147,
+   "viol_events_TSS": 10,
+   "viol_pct_TSS": 0.27186767269546963,
+   "viol_days_BOD5": 0.8229099999999789,
+   "viol_events_BOD5": 9,
+   "viol_pct_BOD5": 0.22608064769326056,
+   "OCI": 7982.5799477723685,
+   "AE": 3000.0,
+   "PE": 440.81850929147515,
+   "ME": 768.0,
+   "SP": 2573.8742624728784,
+   "EC": 800.0,
+   "MP": 1057.9768914896238,
+   "HE": 4145.299180759543,
+   "OCI_terms": {
+    "AE": 3000.0,
+    "PE": 440.81850929147515,
+    "SP_term": 7721.622787418635,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6347.861348937742,
+    "HE_net": 0.0,
+    "OCI": 7982.5799477723685
+   },
+   "IQI_package_tw": 74784.04394477028,
+   "EQI_package_tw": 14283.018897336042,
+   "bypass_to_effluent_m3": 7307.50719809013
+  },
+  "S100/B": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.97917,
+   "window_span_d": 363.98958000000005,
+   "n_samples": 34943,
+   "EQI": 5780.232997472389,
+   "fw_mean_SNH": 1.876980339696152,
+   "fw_mean_SNO": 7.479302788972604,
+   "fw_mean_TKN": 3.9447319602516213,
+   "fw_mean_Ntot": 11.424034749224226,
+   "fw_mean_COD": 49.74792660111681,
+   "fw_mean_BOD5": 2.7773575094902867,
+   "fw_mean_TSS": 15.659446859165488,
+   "fw_mean_XS": 0.3529025652742197,
+   "fw_mean_XND": 0.02045349377326342,
+   "p95_SNH": 5.265933403743046,
+   "p95_Ntot": 15.542371391772377,
+   "p95_TSS": 19.789298304990936,
+   "viol_days_Ntot": 0.9999899999999684,
+   "viol_events_Ntot": 9,
+   "viol_pct_Ntot": 0.2747303920073669,
+   "viol_days_COD": 0.19791000000014947,
+   "viol_events_COD": 3,
+   "viol_pct_COD": 0.05437243560657683,
+   "viol_days_SNH": 42.98952000000065,
+   "viol_events_SNH": 220,
+   "viol_pct_SNH": 11.810645788266973,
+   "viol_days_TSS": 0.9999900000000252,
+   "viol_events_TSS": 10,
+   "viol_pct_TSS": 0.2747303920073825,
+   "viol_days_BOD5": 0.8229099999999789,
+   "viol_events_BOD5": 9,
+   "viol_pct_BOD5": 0.22608064769326056,
+   "OCI": 9039.132659263747,
+   "AE": 4000.0,
+   "PE": 440.8391391189801,
+   "ME": 768.0,
+   "SP": 2594.482062585679,
+   "EC": 800.0,
+   "MP": 1058.8587779353784,
+   "HE": 4153.367283253738,
+   "OCI_terms": {
+    "AE": 4000.0,
+    "PE": 440.8391391189801,
+    "SP_term": 7783.4461877570375,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6353.15266761227,
+    "HE_net": 0.0,
+    "OCI": 9039.132659263747
+   },
+   "IQI_package_tw": 74784.04394477028,
+   "EQI_package_tw": 5780.23299747239,
+   "bypass_to_effluent_m3": 7307.50719809013
+  },
+  "S125/B": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.97917,
+   "window_span_d": 363.98958000000005,
+   "n_samples": 34943,
+   "EQI": 5876.248746687065,
+   "fw_mean_SNH": 0.6586788258968919,
+   "fw_mean_SNO": 11.692208589491424,
+   "fw_mean_TKN": 2.6996450728777956,
+   "fw_mean_Ntot": 14.391853662369222,
+   "fw_mean_COD": 49.655897913616144,
+   "fw_mean_BOD5": 2.7526398368047187,
+   "fw_mean_TSS": 15.665527965083163,
+   "fw_mean_XS": 0.32893896006543344,
+   "fw_mean_XND": 0.018897080485011913,
+   "p95_SNH": 2.470838604797555,
+   "p95_Ntot": 18.414066814204862,
+   "p95_TSS": 19.795549767361486,
+   "viol_days_Ntot": 24.812510000000316,
+   "viol_events_Ntot": 97,
+   "viol_pct_Ntot": 6.816818767174684,
+   "viol_days_COD": 0.19791000000014947,
+   "viol_events_COD": 3,
+   "viol_pct_COD": 0.05437243560657683,
+   "viol_days_SNH": 5.083299999999895,
+   "viol_events_SNH": 39,
+   "viol_pct_SNH": 1.3965509672007352,
+   "viol_days_TSS": 0.9999900000000252,
+   "viol_events_TSS": 10,
+   "viol_pct_TSS": 0.2747303920073825,
+   "viol_days_BOD5": 0.8229099999999789,
+   "viol_events_BOD5": 9,
+   "viol_pct_BOD5": 0.22608064769326056,
+   "OCI": 10045.944481423414,
+   "AE": 5000.0,
+   "PE": 440.8408860343925,
+   "ME": 768.0,
+   "SP": 2596.521957352817,
+   "EC": 800.0,
+   "MP": 1058.743712778238,
+   "HE": 4154.071478361532,
+   "OCI_terms": {
+    "AE": 5000.0,
+    "PE": 440.8408860343925,
+    "SP_term": 7789.565872058451,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6352.462276669428,
+    "HE_net": 0.0,
+    "OCI": 10045.944481423414
+   },
+   "IQI_package_tw": 74784.04394477028,
+   "EQI_package_tw": 5876.248746687065,
+   "bypass_to_effluent_m3": 7307.50719809013
+  },
+  "S075/C": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.9888888888889,
+   "window_span_d": 363.98958333333337,
+   "n_samples": 524145,
+   "EQI": 14298.218186789394,
+   "fw_mean_SNH": 17.539697978710855,
+   "fw_mean_SNO": 1.4188792529615157,
+   "fw_mean_TKN": 19.67817869948097,
+   "fw_mean_Ntot": 21.097057952442483,
+   "fw_mean_COD": 50.51940668836409,
+   "fw_mean_BOD5": 2.809150259597438,
+   "fw_mean_TSS": 15.677491967214392,
+   "fw_mean_XS": 0.3711735322571303,
+   "fw_mean_XND": 0.025824045992967597,
+   "p95_SNH": 27.951025556471237,
+   "p95_Ntot": 30.025058326530566,
+   "p95_TSS": 20.02578897604982,
+   "viol_days_Ntot": 264.75694444444457,
+   "viol_events_Ntot": 122,
+   "viol_pct_Ntot": 72.73750584284886,
+   "viol_days_COD": 0.0,
+   "viol_events_COD": 0,
+   "viol_pct_COD": 0.0,
+   "viol_days_SNH": 342.2493055555555,
+   "viol_events_SNH": 25,
+   "viol_pct_SNH": 94.02722529071151,
+   "viol_days_TSS": 1.2048611111111995,
+   "viol_events_TSS": 12,
+   "viol_pct_TSS": 0.331015272491415,
+   "viol_days_BOD5": 0.0,
+   "viol_events_BOD5": 0,
+   "viol_pct_BOD5": 0.0,
+   "OCI": 8132.359866015025,
+   "AE": 3000.0,
+   "PE": 440.874420278036,
+   "ME": 768.0,
+   "SP": 2626.5359908639907,
+   "EC": 800.0,
+   "MP": 1059.3537544758306,
+   "HE": 4167.789448538412,
+   "OCI_terms": {
+    "AE": 3000.0,
+    "PE": 440.874420278036,
+    "SP_term": 7879.607972591972,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6356.122526854983,
+    "HE_net": 0.0,
+    "OCI": 8132.359866015025
+   },
+   "IQI_package_tw": 74782.68166797409,
+   "EQI_package_tw": 14298.218186789396,
+   "bypass_to_effluent_m3": 0.0
+  },
+  "S100/C": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.9888888888889,
+   "window_span_d": 363.98958333333337,
+   "n_samples": 524145,
+   "EQI": 5643.087059799156,
+   "fw_mean_SNH": 1.6737329032650246,
+   "fw_mean_SNO": 7.404196093494394,
+   "fw_mean_TKN": 3.7466168456692106,
+   "fw_mean_Ntot": 11.150812939163606,
+   "fw_mean_COD": 49.87032222606226,
+   "fw_mean_BOD5": 2.632596904435045,
+   "fw_mean_TSS": 15.773898526399892,
+   "fw_mean_XS": 0.16897945989962376,
+   "fw_mean_XND": 0.012275850373735001,
+   "p95_SNH": 4.714908854887416,
+   "p95_Ntot": 15.146694994868616,
+   "p95_TSS": 20.11548215532092,
+   "viol_days_Ntot": 0.5069444444443434,
+   "viol_events_Ntot": 5,
+   "viol_pct_Ntot": 0.13927443741709916,
+   "viol_days_COD": 0.0,
+   "viol_events_COD": 0,
+   "viol_pct_COD": 0.0,
+   "viol_days_SNH": 31.51944444444476,
+   "viol_events_SNH": 178,
+   "viol_pct_SNH": 8.659435843135096,
+   "viol_days_TSS": 1.3604166666665378,
+   "viol_events_TSS": 12,
+   "viol_pct_TSS": 0.3737515382193504,
+   "viol_days_BOD5": 0.0,
+   "viol_events_BOD5": 0,
+   "viol_pct_BOD5": 0.0,
+   "OCI": 9195.967240945924,
+   "AE": 4000.0,
+   "PE": 440.8977010179648,
+   "ME": 768.0,
+   "SP": 2649.7736160042837,
+   "EC": 800.0,
+   "MP": 1060.3752180141485,
+   "HE": 4176.892981150346,
+   "OCI_terms": {
+    "AE": 4000.0,
+    "PE": 440.8977010179648,
+    "SP_term": 7949.320848012851,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6362.251308084891,
+    "HE_net": 0.0,
+    "OCI": 9195.967240945924
+   },
+   "IQI_package_tw": 74782.68166797409,
+   "EQI_package_tw": 5643.087059799157,
+   "bypass_to_effluent_m3": 0.0
+  },
+  "S125/C": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.9888888888889,
+   "window_span_d": 363.98958333333337,
+   "n_samples": 524145,
+   "EQI": 5812.431383080297,
+   "fw_mean_SNH": 0.5589321971044137,
+   "fw_mean_SNO": 11.660082329659227,
+   "fw_mean_TKN": 2.60532850747032,
+   "fw_mean_Ntot": 14.265410837129545,
+   "fw_mean_COD": 49.780825010220305,
+   "fw_mean_BOD5": 2.6079028058296494,
+   "fw_mean_TSS": 15.781397282837842,
+   "fw_mean_XS": 0.14480085340095325,
+   "fw_mean_XND": 0.010709786961095034,
+   "p95_SNH": 2.0635092076238277,
+   "p95_Ntot": 18.17960361368572,
+   "p95_TSS": 20.122972016996027,
+   "viol_days_Ntot": 21.06805555555553,
+   "viol_events_Ntot": 83,
+   "viol_pct_Ntot": 5.788092989535331,
+   "viol_days_COD": 0.0,
+   "viol_events_COD": 0,
+   "viol_pct_COD": 0.0,
+   "viol_days_SNH": 3.1819444444441842,
+   "viol_events_SNH": 25,
+   "viol_pct_SNH": 0.8741855784181142,
+   "viol_days_TSS": 1.3708333333332803,
+   "viol_events_TSS": 12,
+   "viol_pct_TSS": 0.37661334172794236,
+   "viol_days_BOD5": 0.0,
+   "viol_events_BOD5": 0,
+   "viol_pct_BOD5": 0.0,
+   "OCI": 10203.620739055774,
+   "AE": 5000.0,
+   "PE": 440.89956382214706,
+   "ME": 768.0,
+   "SP": 2652.037327980083,
+   "EC": 800.0,
+   "MP": 1060.2318014511036,
+   "HE": 4177.642623238437,
+   "OCI_terms": {
+    "AE": 5000.0,
+    "PE": 440.89956382214706,
+    "SP_term": 7956.111983940249,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6361.390808706621,
+    "HE_net": 0.0,
+    "OCI": 10203.620739055774
+   },
+   "IQI_package_tw": 74782.68166797409,
+   "EQI_package_tw": 5812.431383080296,
+   "bypass_to_effluent_m3": 0.0
+  },
+  "S075/D": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.97917,
+   "window_span_d": 363.98958000000005,
+   "n_samples": 34943,
+   "EQI": 14306.943067048413,
+   "fw_mean_SNH": 17.56429456709731,
+   "fw_mean_SNO": 1.4999619393926582,
+   "fw_mean_TKN": 19.68990082186528,
+   "fw_mean_Ntot": 21.189862761257935,
+   "fw_mean_COD": 50.208496886997594,
+   "fw_mean_BOD5": 2.8144349574976446,
+   "fw_mean_TSS": 15.45140243116037,
+   "fw_mean_XS": 0.3725870095181458,
+   "fw_mean_XND": 0.02583020610729257,
+   "p95_SNH": 28.110619004784805,
+   "p95_Ntot": 30.17444623385889,
+   "p95_TSS": 19.718495561896084,
+   "viol_days_Ntot": 266.63539,
+   "viol_events_Ntot": 129,
+   "viol_pct_Ntot": 73.25357775351699,
+   "viol_days_COD": 0.0,
+   "viol_events_COD": 0,
+   "viol_pct_COD": 0.0,
+   "viol_days_SNH": 342.36458000000005,
+   "viol_events_SNH": 25,
+   "viol_pct_SNH": 94.05889586179913,
+   "viol_days_TSS": 0.8124999999998295,
+   "viol_events_TSS": 9,
+   "viol_pct_TSS": 0.22322067571270293,
+   "viol_days_BOD5": 0.0,
+   "viol_events_BOD5": 0,
+   "viol_pct_BOD5": 0.0,
+   "OCI": 7980.203538420117,
+   "AE": 3000.0,
+   "PE": 440.8184740545279,
+   "ME": 768.0,
+   "SP": 2573.360651212576,
+   "EC": 800.0,
+   "MP": 1058.1161482120233,
+   "HE": 4145.274733291473,
+   "OCI_terms": {
+    "AE": 3000.0,
+    "PE": 440.8184740545279,
+    "SP_term": 7720.0819536377285,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6348.69688927214,
+    "HE_net": 0.0,
+    "OCI": 7980.203538420117
+   },
+   "IQI_package_tw": 74784.04394477028,
+   "EQI_package_tw": 14306.943067048413,
+   "bypass_to_effluent_m3": 0.0
+  },
+  "S100/D": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.97917,
+   "window_span_d": 363.98958000000005,
+   "n_samples": 34943,
+   "EQI": 5765.498818339331,
+   "fw_mean_SNH": 1.891481742614058,
+   "fw_mean_SNO": 7.46539680021178,
+   "fw_mean_TKN": 3.950575296173451,
+   "fw_mean_Ntot": 11.41597209638523,
+   "fw_mean_COD": 49.54516762331021,
+   "fw_mean_BOD5": 2.6390877474889973,
+   "fw_mean_TSS": 15.524410664219124,
+   "fw_mean_XS": 0.17243611615926271,
+   "fw_mean_XND": 0.012484420539500886,
+   "p95_SNH": 5.292273638586772,
+   "p95_Ntot": 15.524141011397235,
+   "p95_TSS": 19.78767253891997,
+   "viol_days_Ntot": 1.0312399999999684,
+   "viol_events_Ntot": 9,
+   "viol_pct_Ntot": 0.2833158026117034,
+   "viol_days_COD": 0.0,
+   "viol_events_COD": 0,
+   "viol_pct_COD": 0.0,
+   "viol_days_SNH": 43.48956999999996,
+   "viol_events_SNH": 220,
+   "viol_pct_SNH": 11.948026094593134,
+   "viol_days_TSS": 0.8541599999999221,
+   "viol_events_TSS": 10,
+   "viol_pct_TSS": 0.23466605829758147,
+   "viol_days_BOD5": 0.0,
+   "viol_events_BOD5": 0,
+   "viol_pct_BOD5": 0.0,
+   "OCI": 9037.17263372257,
+   "AE": 4000.0,
+   "PE": 440.83916140246,
+   "ME": 768.0,
+   "SP": 2594.0913124203466,
+   "EC": 800.0,
+   "MP": 1058.9900774901548,
+   "HE": 4153.366369427639,
+   "OCI_terms": {
+    "AE": 4000.0,
+    "PE": 440.83916140246,
+    "SP_term": 7782.2739372610395,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6353.940464940929,
+    "HE_net": 0.0,
+    "OCI": 9037.17263372257
+   },
+   "IQI_package_tw": 74784.04394477028,
+   "EQI_package_tw": 5765.498818339332,
+   "bypass_to_effluent_m3": 0.0
+  },
+  "S125/D": {
+   "window_start": 245.0,
+   "window_last_step_start": 608.97917,
+   "window_span_d": 363.98958000000005,
+   "n_samples": 34943,
+   "EQI": 5854.799719141534,
+   "fw_mean_SNH": 0.66127163533625,
+   "fw_mean_SNO": 11.682248913158016,
+   "fw_mean_TKN": 2.6934021984927403,
+   "fw_mean_Ntot": 14.37565111165076,
+   "fw_mean_COD": 49.451857293200796,
+   "fw_mean_BOD5": 2.614009504124638,
+   "fw_mean_TSS": 15.530559408440105,
+   "fw_mean_XS": 0.14758358927562482,
+   "fw_mean_XND": 0.010879935618358913,
+   "p95_SNH": 2.4831239219335375,
+   "p95_Ntot": 18.409608769556385,
+   "p95_TSS": 19.795203472594366,
+   "viol_days_Ntot": 24.541680000000042,
+   "viol_events_Ntot": 91,
+   "viol_pct_Ntot": 6.7424127910474905,
+   "viol_days_COD": 0.0,
+   "viol_events_COD": 0,
+   "viol_pct_COD": 0.0,
+   "viol_days_SNH": 5.187459999999987,
+   "viol_events_SNH": 39,
+   "viol_pct_SNH": 1.4251671709942868,
+   "viol_days_TSS": 0.8645799999998758,
+   "viol_events_TSS": 10,
+   "viol_pct_TSS": 0.23752877760947874,
+   "viol_days_BOD5": 0.0,
+   "viol_events_BOD5": 0,
+   "viol_pct_BOD5": 0.0,
+   "OCI": 10044.060854874593,
+   "AE": 5000.0,
+   "PE": 440.84092712806967,
+   "ME": 768.0,
+   "SP": 2596.1590681341418,
+   "EC": 800.0,
+   "MP": 1058.8762127759835,
+   "HE": 4154.077616156163,
+   "OCI_terms": {
+    "AE": 5000.0,
+    "PE": 440.84092712806967,
+    "SP_term": 7788.477204402425,
+    "EC_term": 2400.0,
+    "ME": 768.0,
+    "MP_term": -6353.257276655901,
+    "HE_net": 0.0,
+    "OCI": 10044.060854874593
+   },
+   "IQI_package_tw": 74784.04394477028,
+   "EQI_package_tw": 5854.7997191415325,
+   "bypass_to_effluent_m3": 0.0
+  }
+ },
+ "decisions": {
+  "M1": {
+   "metric": "EQI",
+   "values": {
+    "A": {
+     "S075": 14270.28740548617,
+     "S100": 5655.915082406413,
+     "S125": 5831.603172170282
+    },
+    "B": {
+     "S075": 14283.018897336042,
+     "S100": 5780.232997472389,
+     "S125": 5876.248746687065
+    },
+    "C": {
+     "S075": 14298.218186789394,
+     "S100": 5643.087059799156,
+     "S125": 5812.431383080297
+    },
+    "D": {
+     "S075": 14306.943067048413,
+     "S100": 5765.498818339331,
+     "S125": 5854.799719141534
+    }
+   },
+   "pairs": {
+    "S075-S100": {
+     "delta_threshold": 99.6310124394629,
+     "deltas": {
+      "A": 8614.372323079757,
+      "B": 8502.785899863653,
+      "C": 8655.131126990238,
+      "D": 8541.444248709082
+     },
+     "e_richardson": 7.970458801150277,
+     "U": 23.91137640345083,
+     "richardson_valid": true,
+     "routing_effect_1min": -40.75880391048122,
+     "routing_effect_15min": -38.65834884542892,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    },
+    "S075-S125": {
+     "delta_threshold": 100.50945288828225,
+     "deltas": {
+      "A": 8438.684233315887,
+      "B": 8406.770150648976,
+      "C": 8485.786803709098,
+      "D": 8452.143347906878
+     },
+     "e_richardson": 2.2795773333508413,
+     "U": 6.838732000052524,
+     "richardson_valid": true,
+     "routing_effect_1min": -47.102570393210044,
+     "routing_effect_15min": -45.373197257902575,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    },
+    "S100-S125": {
+     "delta_threshold": 57.43759127288347,
+     "deltas": {
+      "A": -175.68808976386936,
+      "B": -96.01574921467636,
+      "C": -169.34432328114053,
+      "D": -89.30090080220361
+     },
+     "e_richardson": -5.6908814677995,
+     "U": 17.0726444033985,
+     "richardson_valid": true,
+     "routing_effect_1min": -6.3437664827288245,
+     "routing_effect_15min": -6.714848412472747,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    }
+   },
+   "best": {
+    "best_at_A": "S100",
+    "class": "Best robust"
+   },
+   "best_per_config": {
+    "A": "S100",
+    "B": "S100",
+    "C": "S100",
+    "D": "S100"
+   },
+   "best_same_in_all_configs": true
+  },
+  "M2": {
+   "metric": "OCI",
+   "values": {
+    "A": {
+     "S075": 8133.531952289757,
+     "S100": 9196.839097707303,
+     "S125": 10204.433996830012
+    },
+    "B": {
+     "S075": 7982.5799477723685,
+     "S100": 9039.132659263747,
+     "S125": 10045.944481423414
+    },
+    "C": {
+     "S075": 8132.359866015025,
+     "S100": 9195.967240945924,
+     "S125": 10203.620739055774
+    },
+    "D": {
+     "S075": 7980.203538420117,
+     "S100": 9037.17263372257,
+     "S125": 10044.060854874593
+    }
+   },
+   "pairs": {
+    "S075-S100": {
+     "delta_threshold": 86.65185524998532,
+     "deltas": {
+      "A": -1063.307145417546,
+      "B": -1056.5527114913784,
+      "C": -1063.607374930899,
+      "D": -1056.9690953024528
+     },
+     "e_richardson": -0.4824595661548301,
+     "U": 1.4473786984644903,
+     "richardson_valid": true,
+     "routing_effect_1min": 0.3002295133528605,
+     "routing_effect_15min": 0.4163838110744109,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    },
+    "S075-S125": {
+     "delta_threshold": 91.68982974559884,
+     "deltas": {
+      "A": -2070.902044540255,
+      "B": -2063.3645336510453,
+      "C": -2071.260873040749,
+      "D": -2063.857316454476
+     },
+     "e_richardson": -0.5383936349435317,
+     "U": 1.615180904830595,
+     "richardson_valid": true,
+     "routing_effect_1min": 0.35882850049438275,
+     "routing_effect_15min": 0.4927828034306003,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    },
+    "S100-S125": {
+     "delta_threshold": 97.00636547268658,
+     "deltas": {
+      "A": -1007.5948991227087,
+      "B": -1006.8118221596669,
+      "C": -1007.6534981098503,
+      "D": -1006.8882211520231
+     },
+     "e_richardson": -0.05593406878870155,
+     "U": 0.16780220636610466,
+     "richardson_valid": true,
+     "routing_effect_1min": 0.05859898714152223,
+     "routing_effect_15min": 0.07639899235618941,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    }
+   },
+   "best": {
+    "best_at_A": "S075",
+    "class": "Best robust"
+   },
+   "best_per_config": {
+    "A": "S075",
+    "B": "S075",
+    "C": "S075",
+    "D": "S075"
+   },
+   "best_same_in_all_configs": true
+  },
+  "M3": {
+   "metric": "viol_days_SNH",
+   "values": {
+    "A": {
+     "S075": 342.15625000000006,
+     "S100": 31.015277777777754,
+     "S125": 2.9708333333335304
+    },
+    "B": {
+     "S075": 342.31248,
+     "S100": 42.98952000000065,
+     "S125": 5.083299999999895
+    },
+    "C": {
+     "S075": 342.2493055555555,
+     "S100": 31.51944444444476,
+     "S125": 3.1819444444441842
+    },
+    "D": {
+     "S075": 342.36458000000005,
+     "S100": 43.48956999999996,
+     "S125": 5.187459999999987
+    }
+   },
+   "pairs": {
+    "S075-S100": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": 311.14097222222233,
+      "B": 299.32295999999934,
+      "C": 310.7298611111107,
+      "D": 298.8750100000001
+     },
+     "e_richardson": 0.844143730158785,
+     "U": 2.532431190476355,
+     "richardson_valid": true,
+     "routing_effect_1min": 0.4111111111116088,
+     "routing_effect_15min": 0.44794999999925267,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    },
+    "S075-S125": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": 339.1854166666665,
+      "B": 337.2291800000001,
+      "C": 339.0673611111113,
+      "D": 337.17712000000006
+     },
+     "e_richardson": 0.13973119047617338,
+     "U": 0.41919357142852015,
+     "richardson_valid": true,
+     "routing_effect_1min": 0.11805555555520186,
+     "routing_effect_15min": 0.05206000000003996,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    },
+    "S100-S125": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": 28.044444444444224,
+      "B": 37.90622000000076,
+      "C": 28.337500000000574,
+      "D": 38.30210999999997
+     },
+     "e_richardson": -0.7044125396826095,
+     "U": 2.113237619047829,
+     "richardson_valid": true,
+     "routing_effect_1min": -0.2930555555563501,
+     "routing_effect_15min": -0.3958899999992127,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    }
+   },
+   "best": {
+    "best_at_A": "S125",
+    "class": "Best robust"
+   },
+   "best_per_config": {
+    "A": "S125",
+    "B": "S125",
+    "C": "S125",
+    "D": "S125"
+   },
+   "best_same_in_all_configs": true
+  },
+  "M4": {
+   "metric": "viol_days_Ntot",
+   "values": {
+    "A": {
+     "S075": 264.3159722222225,
+     "S100": 0.4951388888889596,
+     "S125": 21.175000000000296
+    },
+    "B": {
+     "S075": 265.83333,
+     "S100": 0.9999899999999684,
+     "S125": 24.812510000000316
+    },
+    "C": {
+     "S075": 264.75694444444457,
+     "S100": 0.5069444444443434,
+     "S125": 21.06805555555553
+    },
+    "D": {
+     "S075": 266.63539,
+     "S100": 1.0312399999999684,
+     "S125": 24.541680000000042
+    }
+   },
+   "pairs": {
+    "S075-S100": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": 263.82083333333355,
+      "B": 264.83334,
+      "C": 264.2500000000002,
+      "D": 265.60415
+     },
+     "e_richardson": -0.07232190476189057,
+     "U": 0.2169657142856717,
+     "richardson_valid": true,
+     "routing_effect_1min": -0.42916666666667425,
+     "routing_effect_15min": -0.7708099999999831,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    },
+    "S075-S125": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": 243.14097222222222,
+      "B": 241.02081999999967,
+      "C": 243.68888888888904,
+      "D": 242.09370999999993
+     },
+     "e_richardson": 0.15143944444446739,
+     "U": 0.45431833333340216,
+     "richardson_valid": true,
+     "routing_effect_1min": -0.547916666666822,
+     "routing_effect_15min": -1.0728900000002568,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    },
+    "S100-S125": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": -20.679861111111336,
+      "B": -23.812520000000347,
+      "C": -20.561111111111188,
+      "D": -23.510440000000074
+     },
+     "e_richardson": 0.22376134920635796,
+     "U": 0.6712840476190739,
+     "richardson_valid": true,
+     "routing_effect_1min": -0.11875000000014779,
+     "routing_effect_15min": -0.3020800000002737,
+     "cls": "ROBUST",
+     "reason": "material at A beyond max(delta, U); same sign in A, B, C, D",
+     "label": "stable across tested settings"
+    }
+   },
+   "best": {
+    "best_at_A": "S100",
+    "class": "Best robust"
+   },
+   "best_per_config": {
+    "A": "S100",
+    "B": "S100",
+    "C": "S100",
+    "D": "S100"
+   },
+   "best_same_in_all_configs": true
+  },
+  "M5": {
+   "metric": "viol_days_TSS",
+   "values": {
+    "A": {
+     "S075": 1.2215277777776805,
+     "S100": 1.3902777777774986,
+     "S125": 1.3999999999999204
+    },
+    "B": {
+     "S075": 0.9895700000000147,
+     "S100": 0.9999900000000252,
+     "S125": 0.9999900000000252
+    },
+    "C": {
+     "S075": 1.2048611111111995,
+     "S100": 1.3604166666665378,
+     "S125": 1.3708333333332803
+    },
+    "D": {
+     "S075": 0.8124999999998295,
+     "S100": 0.8541599999999221,
+     "S125": 0.8645799999998758
+    }
+   },
+   "pairs": {
+    "S075-S100": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": -0.1687499999998181,
+      "B": -0.010420000000010532,
+      "C": -0.1555555555553383,
+      "D": -0.04166000000009262
+     },
+     "e_richardson": -0.011309285714271968,
+     "U": 0.033927857142815904,
+     "richardson_valid": true,
+     "routing_effect_1min": -0.013194444444479814,
+     "routing_effect_15min": 0.03124000000008209,
+     "cls": "INCONCLUSIVE",
+     "reason": "(a) |\u0394_A| <= max(delta, U)",
+     "label": "inconclusive"
+    },
+    "S075-S125": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": -0.1784722222222399,
+      "B": -0.010420000000010532,
+      "C": -0.16597222222208075,
+      "D": -0.05208000000004631
+     },
+     "e_richardson": -0.01200373015873067,
+     "U": 0.03601119047619201,
+     "richardson_valid": true,
+     "routing_effect_1min": -0.012500000000159162,
+     "routing_effect_15min": 0.04166000000003578,
+     "cls": "INCONCLUSIVE",
+     "reason": "(a) |\u0394_A| <= max(delta, U)",
+     "label": "inconclusive"
+    },
+    "S100-S125": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": -0.009722222222421806,
+      "B": 0.0,
+      "C": -0.010416666666742458,
+      "D": -0.010419999999953689
+     },
+     "e_richardson": -0.0006944444444587004,
+     "U": null,
+     "richardson_valid": false,
+     "routing_effect_1min": 0.0006944444443206521,
+     "routing_effect_15min": 0.010419999999953689,
+     "cls": "INCONCLUSIVE",
+     "reason": "(b) sign changes only where |\u0394| <= delta",
+     "label": "inconclusive"
+    }
+   },
+   "best": {
+    "best_at_A": "S075",
+    "class": "Best inconclusive"
+   },
+   "best_per_config": {
+    "A": "S075",
+    "B": "S075",
+    "C": "S075",
+    "D": "S075"
+   },
+   "best_same_in_all_configs": true
+  },
+  "M6": {
+   "metric": "viol_days_COD",
+   "values": {
+    "A": {
+     "S075": 0.23750000000012506,
+     "S100": 0.21944444444449118,
+     "S125": 0.21944444444449118
+    },
+    "B": {
+     "S075": 0.20833000000010315,
+     "S100": 0.19791000000014947,
+     "S125": 0.19791000000014947
+    },
+    "C": {
+     "S075": 0.0,
+     "S100": 0.0,
+     "S125": 0.0
+    },
+    "D": {
+     "S075": 0.0,
+     "S100": 0.0,
+     "S125": 0.0
+    }
+   },
+   "pairs": {
+    "S075-S100": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": 0.018055555555633873,
+      "B": 0.010419999999953689,
+      "C": 0.0,
+      "D": 0.0
+     },
+     "e_richardson": 0.0005453968254057275,
+     "U": 0.0016361904762171825,
+     "richardson_valid": true,
+     "routing_effect_1min": 0.018055555555633873,
+     "routing_effect_15min": 0.010419999999953689,
+     "cls": "INCONCLUSIVE",
+     "reason": "(b) sign changes only where |\u0394| <= delta",
+     "label": "inconclusive"
+    },
+    "S075-S125": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": 0.018055555555633873,
+      "B": 0.010419999999953689,
+      "C": 0.0,
+      "D": 0.0
+     },
+     "e_richardson": 0.0005453968254057275,
+     "U": 0.0016361904762171825,
+     "richardson_valid": true,
+     "routing_effect_1min": 0.018055555555633873,
+     "routing_effect_15min": 0.010419999999953689,
+     "cls": "INCONCLUSIVE",
+     "reason": "(b) sign changes only where |\u0394| <= delta",
+     "label": "inconclusive"
+    },
+    "S100-S125": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": 0.0,
+      "B": 0.0,
+      "C": 0.0,
+      "D": 0.0
+     },
+     "e_richardson": 0.0,
+     "U": null,
+     "richardson_valid": false,
+     "routing_effect_1min": 0.0,
+     "routing_effect_15min": 0.0,
+     "cls": "INCONCLUSIVE",
+     "reason": "TIED, not informative (identical values in every configuration)",
+     "label": "inconclusive"
+    }
+   },
+   "best": {
+    "best_at_A": "S100",
+    "class": "Best inconclusive"
+   },
+   "best_per_config": {
+    "A": "S100",
+    "B": "S100",
+    "C": "S075",
+    "D": "S075"
+   },
+   "best_same_in_all_configs": false
+  },
+  "M7": {
+   "metric": "viol_days_BOD5",
+   "values": {
+    "A": {
+     "S075": 0.811805555555452,
+     "S100": 0.8124999999999432,
+     "S125": 0.811805555555452
+    },
+    "B": {
+     "S075": 0.8229099999999789,
+     "S100": 0.8229099999999789,
+     "S125": 0.8229099999999789
+    },
+    "C": {
+     "S075": 0.0,
+     "S100": 0.0,
+     "S125": 0.0
+    },
+    "D": {
+     "S075": 0.0,
+     "S100": 0.0,
+     "S125": 0.0
+    }
+   },
+   "pairs": {
+    "S075-S100": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": -0.0006944444444911824,
+      "B": 0.0,
+      "C": 0.0,
+      "D": 0.0
+     },
+     "e_richardson": -4.9603174606513024e-05,
+     "U": null,
+     "richardson_valid": false,
+     "routing_effect_1min": -0.0006944444444911824,
+     "routing_effect_15min": 0.0,
+     "cls": "INCONCLUSIVE",
+     "reason": "(b) sign changes only where |\u0394| <= delta",
+     "label": "inconclusive"
+    },
+    "S075-S125": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": 0.0,
+      "B": 0.0,
+      "C": 0.0,
+      "D": 0.0
+     },
+     "e_richardson": 0.0,
+     "U": null,
+     "richardson_valid": false,
+     "routing_effect_1min": 0.0,
+     "routing_effect_15min": 0.0,
+     "cls": "INCONCLUSIVE",
+     "reason": "TIED, not informative (identical values in every configuration)",
+     "label": "inconclusive"
+    },
+    "S100-S125": {
+     "delta_threshold": 1.0,
+     "deltas": {
+      "A": 0.0006944444444911824,
+      "B": 0.0,
+      "C": 0.0,
+      "D": 0.0
+     },
+     "e_richardson": 4.9603174606513024e-05,
+     "U": null,
+     "richardson_valid": false,
+     "routing_effect_1min": 0.0006944444444911824,
+     "routing_effect_15min": 0.0,
+     "cls": "INCONCLUSIVE",
+     "reason": "(b) sign changes only where |\u0394| <= delta",
+     "label": "inconclusive"
+    }
+   },
+   "best": {
+    "best_at_A": "S075",
+    "class": "Best inconclusive"
+   },
+   "best_per_config": {
+    "A": "S075",
+    "B": "S075",
+    "C": "S075",
+    "D": "S075"
+   },
+   "best_same_in_all_configs": true
+  }
+ },
+ "pareto": {
+  "sets": {
+   "A": [
+    "S075",
+    "S100"
+   ],
+   "B": [
+    "S075",
+    "S100"
+   ],
+   "C": [
+    "S075",
+    "S100"
+   ],
+   "D": [
+    "S075",
+    "S100"
+   ]
+  },
+  "class": "Pareto set robust"
+ },
+ "rules": {
+  "REL_DELTA": 0.01,
+  "DAYS_DELTA": 1.0,
+  "GCI_FS": 3.0,
+  "STEP_RATIO": 15.0,
+  "T_COMMON_END": 608.9895833333334
+ }
+}
