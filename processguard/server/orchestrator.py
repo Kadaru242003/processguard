@@ -87,7 +87,8 @@ def req_to_dict(r: AnalysisRequest) -> dict:
             "objective": asdict(r.objective) if r.objective else None,
             "scenario_ids": list(r.scenario_ids) if r.scenario_ids else None, "config_id": r.config_id,
             "priority_order": list(r.priority_order), "unsupported": [asdict(u) for u in r.unsupported],
-            "text": r.text, "extra_metrics": list(r.extra_metrics), "comparison_requested": r.comparison_requested}
+            "text": r.text, "extra_metrics": list(r.extra_metrics), "comparison_requested": r.comparison_requested,
+            "config_origin": r.config_origin}
 
 
 def req_from_dict(d: dict) -> AnalysisRequest:
@@ -96,7 +97,8 @@ def req_from_dict(d: dict) -> AnalysisRequest:
         objective=Objective(**d["objective"]) if d["objective"] else None,
         scenario_ids=tuple(d["scenario_ids"]) if d["scenario_ids"] else None, config_id=d["config_id"],
         priority_order=tuple(d["priority_order"]), unsupported=tuple(Unsupported(**u) for u in d["unsupported"]),
-        text=d["text"], extra_metrics=tuple(d["extra_metrics"]), comparison_requested=d["comparison_requested"])
+        text=d["text"], extra_metrics=tuple(d["extra_metrics"]), comparison_requested=d["comparison_requested"],
+        config_origin=d.get("config_origin", "unrecorded"))
 
 
 def sha(obj) -> str:
@@ -112,12 +114,13 @@ class Orchestrator:
         self.breaker = breaker or CircuitBreaker()
         self.crash_at = set(crash_at)
         self.max_model_calls = max_model_calls
+        self.sleep = time.sleep
         self._mem: dict[str, AnalysisResult] = {}
 
     # ------------------------------------------------------------------------------- creation
     def cache_key(self, text: str, form: dict | None) -> str:
         return sha({"text": " ".join((text or "").split()).lower(), "form": form or {},
-                    "catalog": self.cat.content_sha256, "prompts": PROMPT_VERSIONS,
+                    "catalog": self.cat.content_sha256, "prompts": self._versions(self.provider),
                     "provider": [self.provider.name, self.provider.model]})
 
     def create(self, text: str, form: dict | None = None, review_before_run: bool = True,
@@ -137,8 +140,8 @@ class Orchestrator:
             "form_json": json.dumps(form) if form else None, "review_before_run": int(bool(review_before_run)),
             "no_cache": int(no_cache), "parent_id": parent_id, "cache_key": self.cache_key(text, form),
             "idempotency_key": idempotency_key, "catalog_sha256": self.cat.content_sha256,
-            "prompt_versions_json": json.dumps({k: {"version": v, "sha256": prompt_sha256(k)}
-                                                for k, v in PROMPT_VERSIONS.items()})})
+            "prompt_versions_json": json.dumps({k: {"version": v, "sha256": prompt_sha256(k, v)}
+                                                for k, v in self._versions(self.provider).items()})})
         self.store.append_event(aid, "state.changed", "orchestrator", {"from": None, "to": "RECEIVED"})
         return aid
 
@@ -238,6 +241,8 @@ class Orchestrator:
         for k in ("scenario_ids", "config_id", "priority_order"):
             if form.get(k):
                 new[k] = form[k]
+                if k != "priority_order":   # the user's explicit choice in the structured builder (M4 review)
+                    new["selection_origin"] = {**(new.get("selection_origin") or {}), k: "form"}
         return new
 
     # ------------------------------------------------------------------------------- stages
@@ -397,7 +402,7 @@ class Orchestrator:
             self._transition(aid, "REPAIRING", explain_attempt=a["explain_attempt"] + 1)
             self._event(aid, "repair.started", "explainer", {"attempt": a["explain_attempt"] + 1, "codes": rep.codes})
         else:
-            self._fallback(aid, "explanation failed verification after 2 repairs")
+            self._fallback(aid, "explanation failed verification after two repair attempts")
 
     def _fallback(self, aid: str, reason: str):
         a = self.store.get(aid)
@@ -423,46 +428,64 @@ class Orchestrator:
                 "provider": a["provider"], "model": a["model"]}
 
     # ------------------------------------------------------------------------------- model calls
+    @staticmethod
+    def _versions(provider) -> dict:
+        return getattr(provider, "prompt_versions", PROMPT_VERSIONS)
+
+    @staticmethod
+    def _adapt(provider, stage, obj, payload):
+        """Deterministic post-processing owned by the provider (M4: grounding adapter); identity for the mock."""
+        fn = getattr(provider, "adapt", None)
+        return fn(stage, obj, payload) if fn else obj
+
     def _llm(self, aid: str, stage: str, payload: dict, attempt: int) -> dict:
         a = self.store.get(aid)
         provider = self.provider
         if self.breaker.is_open() and provider is not self.mock:
             provider = self.mock
             self._event(aid, "model.circuit_open", "llm", {"stage": stage, "using": "mock", **self.breaker.state()})
-        psha = prompt_sha256(stage)
+        pver = self._versions(provider)[stage]
+        psha = prompt_sha256(stage, pver)
         req_text = canonical_json(payload)
         input_sha = sha({"stage": stage, "provider": provider.name, "model": provider.model, "prompt": psha,
                          "input": req_text})
         base = dict(analysis_id=aid, stage=stage, provider=provider.name, model=provider.model,
-                    prompt_version=PROMPT_VERSIONS[stage], prompt_sha256=psha, input_sha256=input_sha,
+                    prompt_version=pver, prompt_sha256=psha, input_sha256=input_sha,
                     request_text=req_text[:65536], attempt=attempt)
         if not a["no_cache"]:
             hit = self.store.find_llm_ok(input_sha)
             if hit:
                 self.store.record_llm_call(**base, response_text=hit["response_text"], input_tokens=0, output_tokens=0,
                                            latency_ms=0.0, status="cached")
-                self._event(aid, "llm.call.completed", "llm", {"stage": stage, "attempt": attempt, "cached": True})
-                return json.loads(hit["response_text"])
+                self._event(aid, "llm.call.completed", "llm", {"stage": stage, "attempt": attempt, "cached": True,
+                                                              "provider": provider.name, "model": provider.model})
+                return self._adapt(provider, stage, json.loads(hit["response_text"]), payload)
         logical = sum(1 for c in self.store.llm_calls(aid) if c["status"] in ("ok", "failed"))
         if logical >= self.max_model_calls:
             raise LLMError("BUDGET_EXCEEDED", f"{logical} model calls already made")
         for transport_try in range(3):
             self._event(aid, "llm.call.started", "llm", {"stage": stage, "attempt": attempt, "try": transport_try + 1,
-                                                        "provider": provider.name})
+                                                        "provider": provider.name, "model": provider.model})
             t0 = time.perf_counter()
             try:
-                r = provider.generate_structured(stage, prompt_text(stage), [{"role": "user", "content": req_text}],
+                r = provider.generate_structured(stage, prompt_text(stage, pver), [{"role": "user", "content": req_text}],
                                                  None, timeout_s=30, temperature=0)
                 try:
                     obj = json.loads(r["raw_text"])
                 except ValueError as e:
                     raise LLMError("LLM_SCHEMA_INVALID", "response is not valid JSON") from e
+                obj = self._adapt(provider, stage, obj, payload)
                 lat = round((time.perf_counter() - t0) * 1000, 3)
                 self.store.record_llm_call(**base, response_text=r["raw_text"], input_tokens=r["input_tokens"],
                                            output_tokens=r["output_tokens"], latency_ms=lat, status="ok")
                 self.breaker.success()
-                self._event(aid, "llm.call.completed", "llm", {"stage": stage, "attempt": attempt, "cached": False,
-                                                              "latency_ms": lat}, lat)
+                done = {"stage": stage, "attempt": attempt, "cached": False, "latency_ms": lat,
+                        "provider": provider.name, "model": provider.model,
+                        "input_tokens": r["input_tokens"], "output_tokens": r["output_tokens"]}
+                for k in ("route", "cost_usd", "cost_basis"):
+                    if k in r:
+                        done[k] = r[k]
+                self._event(aid, "llm.call.completed", "llm", done, lat)
                 return obj
             except LLMError as e:
                 lat = round((time.perf_counter() - t0) * 1000, 3)
@@ -470,8 +493,13 @@ class Orchestrator:
                 self.store.record_llm_call(**base, response_text=None, input_tokens=0, output_tokens=0, latency_ms=lat,
                                            status="failed" if final else "error", error_code=e.code)
                 self._event(aid, "llm.call.failed", "llm", {"stage": stage, "attempt": attempt, "code": e.code,
-                                                           "final": final})
+                                                           "final": final, "provider": provider.name,
+                                                           "model": provider.model})
                 if not final:
+                    # backoff only for real providers (the mock has backoff_s 0); bounded by 8 s
+                    wait = getattr(provider, "backoff_s", 0) * (2 ** transport_try)
+                    if wait and e.code in ("LLM_RATE_LIMITED", "LLM_UNAVAILABLE"):
+                        self.sleep(min(8.0, max(wait, e.retry_after_s or 0)))
                     continue
                 if provider is not self.mock and self.breaker.failure():
                     self._event(aid, "model.circuit_open", "llm", self.breaker.state())

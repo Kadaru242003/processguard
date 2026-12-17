@@ -62,6 +62,8 @@ def claim_table(claims: list[Claim]) -> list[dict]:
     for c in claims:
         r = {"id": c.claim_id, "type": c.type, "scenario": c.scenario_id, "metric": c.metric_id,
              "config": c.config_id}
+        if c.metric_id in METRICS:
+            r["label"] = prose_label(c.metric_id)
         if c.type == "constraint_result":
             r.update(constraint_index=c.constraint["index"], operator=c.constraint["operator"],
                      passes=c.constraint["pass"], stability=c.sensitivity["result_stability"],
@@ -90,7 +92,11 @@ def explain_payload(cat: Catalog, req: AnalysisRequest, out: Outcome, claims: li
                     errors: list | None = None) -> dict:
     return {
         "outcome": {"class": out.cls, "feasible_set": out.feasible_set, "best": out.best, "tied": out.tied,
-                    "closest_under_priority": out.closest_under_priority},
+                    "closest_under_priority": out.closest_under_priority,
+                    # bounded comparison (review 3 P0-B): no values, only the decision and the claim ids to cite
+                    "comparison": None if out.comparison is None else {
+                        k: out.comparison.get(k) for k in ("scope", "global_optimum", "metric", "scenarios", "better",
+                                                           "status", "winner", "runner_up", "tied", "claim_refs")}},
         "request": {"constraints": [{"index": i, "metric": c.metric, "operator": c.operator,
                                      "label": prose_label(c.metric)} for i, c in enumerate(req.constraints)],
                     "objective": req.objective.metric if req.objective else None,
@@ -101,8 +107,69 @@ def explain_payload(cat: Catalog, req: AnalysisRequest, out: Outcome, claims: li
                     "priority_order": list(req.priority_order)},
         "claims": claim_table(claims),
         "attempt": attempt,
-        "verifier_errors": errors or [],
+        "verifier_errors": [dict(e, fix=repair_hint(e, claims)) for e in (errors or [])],
     }
+
+
+# ------------------------------------------------------------------------------- metric ids and repair hints
+# Metric ids that contain an underscore (viol_days_BOD5, p95_SNH, energy_subtotal_AE_PE_ME) are code names, not prose:
+# they hide the words the verifier's metric checks look for and some carry digits. The provider adapter rewrites them
+# to their prose label before verification, so every check runs on the words a reader will see.
+_ID_RX = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(sorted((re.escape(m) for m in METRICS if "_" in m),
+                                                            key=len, reverse=True)) + r")(?![A-Za-z0-9_])")
+
+
+def humanize_metric_ids(text: str) -> str:
+    return _ID_RX.sub(lambda m: prose_label(m.group(1)), text)
+
+
+def repair_hint(err: dict, claims: list[Claim]) -> str:
+    """One plain instruction per verifier failure, built from the claim table's non-numeric facts only."""
+    code, msg = err.get("code", ""), str(err.get("message", ""))
+    c = next((x for x in claims if x.claim_id == err.get("claim_id")), None)
+    m = re.match(r"assertion (\w+)\((S\d+)\)", msg)
+    if code == "CONTRADICTS_COMPUTED_RESULT" and c is not None and m:
+        kind, scen = m.groups()
+        if kind in ("passes", "fails"):
+            if c.type != "constraint_result":
+                return (f"{c.claim_id} is a {c.type} row. A {kind} assertion must cite the constraint_result row for "
+                        f"{scen} and that constraint.")
+            right = "passes" if c.constraint["pass"] else "fails"
+            if c.scenario_id != scen:
+                return f"{c.claim_id} is about {c.scenario_id}, not {scen}. Cite the row for {scen}."
+            return (f"{c.claim_id}: {c.scenario_id} {right} constraint {c.constraint['index']}. Use kind {right!r} with "
+                    f"constraint_ref {c.constraint['index']}, and make the text say the same.")
+        if kind == "ranks_best":
+            if c.type == "ranking" and not c.detail["best_is_material"]:
+                return (f"{c.claim_id} ranks {c.metric_id} with material false: the scenarios are effectively tied on "
+                        f"it. Remove this ranks_best assertion and do not call any scenario best on {c.metric_id}.")
+            if c.type == "ranking":
+                return f"{c.claim_id}: the best scenario on {c.metric_id} is {c.value}. Only that scenario may be called best."
+            if c.type == "outcome":
+                return (f"The outcome class is {c.value}. Name a scenario as best only when the class is "
+                        "FEASIBLE_UNIQUE or FEASIBLE_BEST, and only the outcome's best scenario.")
+            return f"{c.claim_id} is a {c.type} row. A ranks_best assertion must cite a ranking row or the outcome row."
+        if kind == "sensitive":
+            return (f"{c.claim_id} does not show {scen} as sensitive. Remove this assertion; assert sensitive only on a "
+                    "sensitivity row, or a constraint_result row whose stability is not STABLE_ACROSS_TESTED_CONFIGS.")
+        if kind in ("in_pareto_set", "dominated_by"):
+            if c.type != "pareto":
+                return f"{c.claim_id} is a {c.type} row. A {kind} assertion must cite the pareto row."
+            return f"{c.claim_id}: the front and the dominance pairs are listed in its row. Use them exactly."
+    if code == "CONTRADICTS_COMPUTED_RESULT":
+        return "This sentence disagrees with the claim table. Rewrite it so it states only what the cited rows say."
+    if code == "UNKNOWN_CLAIM":
+        return ("Use only the placeholders {{Cn}}, {{Cn.field}} and {{OUTCOME}} with ids from the table. Write anything "
+                "else in words; the configuration phrase is plain text, not a placeholder.")
+    if code == "UNSUPPORTED_NUMBER":
+        return ("Remove every number written outside a placeholder, including spelled-out numbers. Refer to metrics by "
+                "their label.")
+    if code == "UNSUPPORTED_CLAIM_TYPE":
+        return ("Every pass or fail statement about a scenario must cite that scenario's constraint_result row in "
+                "claim_refs. Otherwise remove the statement.")
+    if code == "COVERAGE_GAP":
+        return "Add what is missing: " + msg + "."
+    return "Fix this problem and keep everything else that was correct."
 
 
 # ------------------------------------------------------------------------------- mock template explainer
@@ -148,6 +215,22 @@ def template_explanation(p: dict) -> dict:
         sec["tradeoffs"].append({"text": f"The scenarios that satisfy your constraints are tied on the "
                                          f"{rq['objective_label']} within the materiality threshold.",
                                  "claim_refs": [oc[0]["id"]] if oc else []})
+    elif obj and (out.get("comparison") or {}).get("status") == "WINNER" \
+            and (out["comparison"].get("claim_refs") or {}).get("difference"):
+        c = out["comparison"]
+        refs, w, r = c["claim_refs"], c["winner"], c["runner_up"]
+        scen = ", ".join(c["scenarios"])
+        if len(c["scenarios"]) > 2 and refs.get("ranking"):
+            sec["tradeoffs"].append({"text": f"Among the scenarios compared ({scen}), {w} has the lowest "
+                                             f"{rq['objective_label']}.", "claim_refs": [refs["ranking"]]})
+        sec["tradeoffs"].append({"text": f"Of the scenarios compared ({scen}), {w} has a lower {rq['objective_label']} "
+                                         f"than {r}: {{{{{refs['values'][w]}}}}} against {{{{{refs['values'][r]}}}}}, "
+                                         f"a difference of {{{{{refs['difference']}}}}}.",
+                                 "claim_refs": [refs["values"][w], refs["values"][r], refs["difference"]]})
+        if refs.get("ranking"):
+            asserts.append({"kind": "ranks_best", "scenario_id": w, "claim_ref": refs["ranking"]})
+        sec["tradeoffs"].append({"text": "Only the scenarios compared were ranked; this is not a global best.",
+                                 "claim_refs": []})
     elif obj and by(type="ranking", metric=obj):
         rk = by(type="ranking", metric=obj)[0]
         if rk["material"]:

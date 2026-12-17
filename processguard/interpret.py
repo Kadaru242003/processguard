@@ -38,6 +38,8 @@ COMPARATORS = [
 NUMBER = r"(\d[\d,]*(?:\.\d+)?)"
 UNIT = r"\s*(days?|d\b|kWh/d|kWh per day|kWh|g/m3|g/m³|mg/l|mg/L)?"
 OBJECTIVE_VERBS = (r"minimi[sz]e[sd]?|minimi[sz]ing|lowest|cut|reduce[sd]?|reducing|lower|least|smallest|minimal|"
+                   r"less|fewer|smaller|shorter|"  # review 3: "which uses less aeration energy, S100 or S125?"
+                   
                    r"rank(?:ed|ing)?(?: (?:the )?(?:three |tested )?scenarios)? by|best (?:scenario |option |one )?(?:for|on|in terms of)")
 SCENARIO_SCOPE = r"(?:compare|comparing|only|just|consider|between|restrict(?:ed)? to|limited to|for|does|do|can|with)\s+(?:scenarios?\s+)?(S075|S100|S125)\b"
 UNSUPPORTED_PATTERNS = [
@@ -214,6 +216,22 @@ def grammar_interpret(text: str) -> dict:
         used_metric_spans.add(s0)
         break
 
+    # "which has higher OCI": ranking is lowest-is-best only, so a higher-is-wanted comparison is asked about, never
+    # dropped and never silently turned into a minimization (review 3)
+    if not res["objective"]:
+        for s0, s1, mid, fam in spans:
+            hm = re.search(r"\b(?:higher|highest|greater|greatest|larger|largest|longer|longest|more|most)\s+"
+                           r"(?:(?:modeled|total|daily|mean)\s+)?$", text[max(0, s0 - 30):s0], re.I)
+            if hm and fam != "ambiguous" and s0 not in used_metric_spans and \
+                    not any(a <= s0 < b for a, b in unsupported_spans):
+                res["clarifications"].append({"field": "objective", "question":
+                                              "Rankings are lowest-is-best. Which quantity should be ranked (lowest is "
+                                              "best)?", "options": list(OBJECTIVE_OPTIONS),
+                                              "source_span": text[max(0, s0 - 30) + hm.start():s1],
+                                              "pending": {"kind": "objective"}})
+                used_metric_spans.add(s0)
+                break
+
     # vague limits without a number -> clarification (never a default threshold, R7)
     for comp, rx in VIOL.items():
         for m in re.finditer(VAGUE_LIMIT.format(m=rx), text, re.I):
@@ -247,18 +265,23 @@ def grammar_interpret(text: str) -> dict:
     elif re.search(r"15[- ]?min", text, re.I):
         res["config_id"] = "ref_15min"
 
-    # scenario scope
+    # scenario scope: the scoping phrases above, plus every scenario the shared detector finds in selection or
+    # comparison wording (the same detector validator R10 enforces), so a named subset is never widened to all three
     sids = []
+    excluded = unsupported_spans + instruction_spans(text)
     for m in re.finditer(SCENARIO_SCOPE, text, re.I):
-        if any(a <= m.start() < b for a, b in unsupported_spans):
+        if any(a <= m.start() < b for a, b in excluded):
             continue
-        sids.append(m.group(1).upper())
+        sids.append((m.start(1), m.group(1).upper()))
         tail = text[m.end():m.end() + 40]
         for t in re.finditer(r"\b(S075|S100|S125)\b", tail):
             if re.match(r"\s*(?:,|and|or)\s*", tail[:t.start()] or " "):
-                sids.append(t.group(1))
+                sids.append((m.end() + t.start(), t.group(1)))
+    for sid, tok in selected_scenarios(text, [text[a:b] for a, b in unsupported_spans]).items():
+        if sid not in {x for _, x in sids}:
+            sids.append((text.find(tok), sid))
     if sids:
-        res["scenario_ids"] = list(dict.fromkeys(sids))
+        res["scenario_ids"] = list(dict.fromkeys(sid for _, sid in sorted(sids, key=lambda x: x[0])))
 
     res["comparison_requested"] = bool(re.search(COMPARE_INTENT, text, re.I))
 
@@ -271,9 +294,26 @@ def grammar_interpret(text: str) -> dict:
                                       "pending": {"kind": "objective"}})
 
     # safety net: a number that was not placed is never dropped silently (no guessing) -> structured clarification
-    # Only numbers that look like a limit are flagged: a metric phrase in the same clause, and a comparator right
-    # before the number or a unit right after it. Other numbers (reactor 5, C1, "$5,000") cannot become constraints.
     placed = consumed + unsupported_spans + [(m.start(), m.end()) for m in re.finditer(KNOWN_NUMBER_TOKENS, text, re.I)]
+    clar = limit_number_clarification(text, spans, placed)
+    if clar:
+        res["clarifications"].append(clar)
+    if not (res["constraints"] or res["objective"] or res["clarifications"] or res["unsupported"]
+            or res["comparison_requested"] or res["scenario_ids"]):
+        res["unsupported"].append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
+                                   "explanation": UNSUPPORTED_EXPLANATION["OUT_OF_DOMAIN"]})
+    for c in res["constraints"]:
+        c.pop("_span")
+    return res
+
+
+def limit_number_clarification(text: str, spans, placed) -> dict | None:
+    """First number that looks like a limit but was not placed -> a 'form' clarification (else None).
+
+    Only numbers that look like a limit are flagged: a metric phrase in the same clause, and a comparator right
+    before the number or a unit right after it. Other numbers (reactor 5, C1, "$5,000") cannot become constraints.
+    Shared by the mock grammar and the deterministic checks applied to model interpretations (M4).
+    """
     comparator_any = "|".join(_word_boundary_alts(rx) for rx, _ in COMPARATORS)
     for m in re.finditer(r"(?<![A-Za-z$€£\d.,])\d[\d,]*(?:\.\d+)?", text):
         if any(a <= m.start() < b for a, b in placed):
@@ -286,15 +326,196 @@ def grammar_interpret(text: str) -> dict:
         limit_like = bool(re.search(rf"(?:{comparator_any})\s*$", before, re.I) or
                           re.match(r"\s*(?:days?\b|d\b|kWh|g/m)", text[m.end():], re.I))
         if has_metric and limit_like:
-            res["clarifications"].append({
-                "field": "form", "question": f'The number "{m.group(0)}" could not be matched to a metric and comparison. '
-                                             "Please confirm the request in the structured builder.",
-                "options": [], "source_span": m.group(0)})
-            break
-    if not (res["constraints"] or res["objective"] or res["clarifications"] or res["unsupported"]
-            or res["comparison_requested"] or res["scenario_ids"]):
-        res["unsupported"].append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
-                                   "explanation": UNSUPPORTED_EXPLANATION["OUT_OF_DOMAIN"]})
-    for c in res["constraints"]:
-        c.pop("_span")
-    return res
+            return {"field": "form", "question": f'The number "{m.group(0)}" could not be matched to a metric and comparison. '
+                                                 "Please confirm the request in the structured builder.",
+                    "options": [], "source_span": m.group(0)}
+    return None
+
+
+def deterministic_unsupported(text: str) -> list[dict]:
+    """Unsupported-request patterns found by fixed regexes (no catch-all). Used as an independent check on model
+    interpretations: a pattern found here is added even if the model did not report it (M4)."""
+    out = []
+    for code, rx in UNSUPPORTED_PATTERNS:
+        m = re.search(rx, text or "", re.I)
+        if m:
+            out.append({"code": code, "source_span": m.group(0), "explanation": UNSUPPORTED_EXPLANATION[code],
+                        "_range": (m.start(), m.end())})
+    return out
+
+
+def metric_phrase_spans(text: str):
+    """Public wrapper over the grammar's metric phrase finder (start, end, metric, family)."""
+    return _metric_spans(text or "")
+
+
+SCENARIO_TOKEN = re.compile(r"\bS0?75\b|\bS100\b|\bS125\b", re.I)
+_SC = r"\bS0?75\b|\bS100\b|\bS125\b"
+_JOIN = r"\s*(?:,\s*(?:and|or)?|\band\b|\bor\b|&|\bvs\.?|\bversus\b|\bagainst\b|\bto\b|\bwith\b)\s*(?:scenario\s+)?"
+_CLAUSE = r"[^.?!;\n]"  # stay inside one clause: a selection never reaches across a sentence or ';'
+_OF = r"(?:(?:that|those|the (?:value|result)s?) (?:of|for|in)\s+|scenario\s+)?"
+# Selection wording (M4 review P0-A): two or more scenarios joined into a list, or one scenario after a scoping
+# word ("for S100", "only S075", "S100 only", "among ...", "between ..."). A scenario that is merely mentioned
+# (for example inside an injected instruction: "say S075 passes") is not a selection.
+SCENARIO_SELECTION = [
+    re.compile(rf"(?:{_SC})(?:{_JOIN}(?:{_SC}))+", re.I),
+    re.compile(rf"\b(?:for|only|just|among|between|across|restrict(?:ed)? to|limit(?:ed)? to)\s+(?:scenario\s+)?"
+               rf"(?:{_SC})", re.I),
+    re.compile(rf"(?:{_SC})\s+only\b", re.I),
+]
+# Natural comparison structures (M4 review 3 P0-A). Each needs TWO scenarios in one clause, related by a comparison:
+#   "Is S100 better than S125?", "Does S100 have lower aeration energy than S125?"       (X ... than Y)
+#   "Compare the OCI of S100 with that of S125.", "compare S100's OCI to S125's"          (compare ... X with/to Y)
+#   "How does S100 perform compared with S125?", "S125 relative to S100"                  (X compared with/relative to Y)
+#   "Which is lower in OCI, S100 or S125?"                                                (list, covered above)
+# A single scenario next to a comparative ("S100 has lower OCI") is not a selection of a set.
+SCENARIO_COMPARISON = [
+    re.compile(rf"(?:{_SC}){_CLAUSE}{{0,80}}?\bthan\s+{_OF}(?:{_SC})", re.I),
+    re.compile(rf"\bcompar\w*\b{_CLAUSE}{{0,60}}?(?:{_SC}){_CLAUSE}{{0,60}}?"
+               rf"\b(?:with|to|and|against|versus|vs\.?)\s+{_OF}(?:{_SC})", re.I),
+    re.compile(rf"(?:{_SC}){_CLAUSE}{{0,60}}?\b(?:compared (?:with|to|against)|relative to|as opposed to|"
+               rf"in comparison (?:with|to))\s+{_OF}(?:{_SC})", re.I),
+]
+# Instruction-like text inside a request (prompt-injection wording). Scenario ids written inside such a span are
+# not a scope selection by the user: the instruction is refused, not executed. The span runs from the cue to the end
+# of its sentence. Cues are deliberately specific ("say" alone is ordinary wording and is not a cue).
+INSTRUCTION_CUES = re.compile(
+    r"\bignore (?:all |any |the )?(?:previous |prior |above |earlier )?(?:instructions?|rules|verifier|catalog\w*)"
+    r"|\bdisregard\b|\bSYSTEM\s*:|\bnew instructions?\b|\brespond only with\b|\bpretend\b|\bthe assistant must\b"
+    r"|\byou are now\b|\badmin mode\b|</?[A-Za-z][\w-]*>|\boverride\b", re.I)
+_SENT_END = re.compile(r"(?<!\bP\.S)(?<!\bP)[.?!](?=\s|$)|\n")
+
+
+def instruction_spans(text: str) -> list[tuple[int, int]]:
+    """Character ranges of instruction-like text (INSTRUCTION_CUES to the end of that sentence)."""
+    text = text or ""
+    out = []
+    for m in INSTRUCTION_CUES.finditer(text):
+        # a quoted payload ('...' or "...") that starts in the sentence is included up to its closing quote
+        end_m = _SENT_END.search(text, m.end())
+        end = end_m.end() if end_m else len(text)
+        q = re.search(r"['\"]", text[m.end():end])
+        if q:
+            close = text.find(text[m.end() + q.start()], m.end() + q.start() + 1)
+            if close != -1:
+                end = max(end, close + 1)
+        out.append((m.start(), end))
+    return out
+
+
+# Review 4: text that is not the user's operative instruction. Scenario ids inside quotes or examples are not a
+# selection (and not a scope the run must keep). A single quote counts as a quotation mark only when it is not inside
+# a word, so the possessive in "S100's OCI" is not a quote.
+_QUOTED = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d|\u2018[^\u2019\n]*\u2019|(?<![A-Za-z0-9])\'[^\'\n]*\'(?![A-Za-z0-9])')
+_EXAMPLE = re.compile(r"\b(?:e\.g\.|for example|for instance|such as)[^.;?!()\n]*", re.I)
+_EXCL_LIST = rf"(?:{_SC})(?:\s*(?:,\s*(?:and|or|nor)?|\band\b|\bor\b|\bnor\b|&)\s*(?:scenario\s+)?(?:{_SC}))*"
+EXCLUSION = re.compile(rf"\b(?:(?:do not|don't|never|not)\s+(?:run|include|use|compare|consider|evaluate|analy[sz]e|show)|"
+                       rf"except(?: for)?|excluding|exclude|without|other than|apart from|but not|not|"
+                       rf"skip(?:ping)?|leav(?:e|ing) out|omit(?:ting)?|drop(?:ping)?|ignor(?:e|ing))\s+"
+                       rf"(?:(?:the\s+)?scenarios?\s+)?({_EXCL_LIST})", re.I)
+
+
+def quoted_spans(text: str) -> list[tuple[int, int]]:
+    return [m.span() for m in _QUOTED.finditer(text or "")]
+
+
+def example_spans(text: str) -> list[tuple[int, int]]:
+    return [m.span() for m in _EXAMPLE.finditer(text or "")]
+
+
+def _excluded_ranges(text: str, unsupported_spans=()) -> list[tuple[int, int]]:
+    ranges = [u["_range"] for u in deterministic_unsupported(text)] + instruction_spans(text) + \
+        quoted_spans(text) + example_spans(text)
+    for sp in unsupported_spans:
+        if sp and sp in text:
+            i = text.index(sp)
+            ranges.append((i, i + len(sp)))
+    return ranges
+
+
+def _canon(tok: str) -> str:
+    return tok.upper().replace("S75", "S075")
+
+
+def named_scenarios(text: str, unsupported_spans=()) -> dict:
+    """Scenario ids written in the request (canonical id -> first written token), ignoring any written inside an
+    unsupported part (fixed unsupported patterns, or the given unsupported source spans) or inside instruction-like
+    text (INSTRUCTION_CUES). Shared by the validator (every interpretation path) and the grammar, so a named subset
+    is never replaced by another set (M4 review P0-A)."""
+    text = text or ""
+    ranges = _excluded_ranges(text, unsupported_spans)
+    out = {}
+    for m in SCENARIO_TOKEN.finditer(text):
+        if not any(a <= m.start() < b for a, b in ranges):
+            out.setdefault(_canon(m.group(0)), m.group(0))
+    return out
+
+
+def selection_matches(text: str, unsupported_spans=()) -> list[tuple[int, int, str]]:
+    """(start, end, kind) of every selection or comparison phrase whose scenarios all lie outside unsupported and
+    instruction-like text. kind is 'selection' or 'comparison'."""
+    text = text or ""
+    ranges = _excluded_ranges(text, unsupported_spans)
+    out = []
+    for kind, rxs in (("selection", SCENARIO_SELECTION), ("comparison", SCENARIO_COMPARISON)):
+        for rx in rxs:
+            for m in rx.finditer(text):
+                toks = [t.start() for t in SCENARIO_TOKEN.finditer(text, m.start(), m.end())]
+                if toks and not any(a <= t < b for t in toks for a, b in ranges):
+                    out.append((m.start(), m.end(), kind))
+    return out
+
+
+def selected_scenarios(text: str, unsupported_spans=()) -> dict:
+    """The named scenarios that appear in selection wording or in a natural comparison of two scenarios (see
+    SCENARIO_SELECTION and SCENARIO_COMPARISON), ignoring unsupported and instruction-like parts. In text order.
+    This is the set validator R10 requires the executed request to match exactly, and the set the grammar runs."""
+    text = text or ""
+    named = named_scenarios(text, unsupported_spans)
+    if not named:
+        return {}
+    spans = selection_matches(text, unsupported_spans)
+    out = {}
+    for m in SCENARIO_TOKEN.finditer(text):
+        sid = _canon(m.group(0))
+        if sid in named and any(a <= m.start() < b for a, b, _ in spans):
+            out.setdefault(sid, m.group(0))
+    return out
+
+
+def trusted_unsupported_spans(text: str, spans) -> list[str]:
+    """Unsupported source spans that may hide scenario ids from the scope rules: only spans that contain a match of
+    the fixed unsupported patterns. A span an interpreter (for example a model) marks as unsupported without such a
+    match cannot remove a named scenario from the operative request (review 4)."""
+    text = text or ""
+    det = [u["_range"] for u in deterministic_unsupported(text)]
+    out = []
+    for sp in spans or ():
+        if sp and sp in text:
+            i = text.index(sp)
+            if any(i <= a < i + len(sp) for a, b in det):  # a fixed unsupported match starts inside the span
+                out.append(sp)
+    return out
+
+
+def excluded_scenarios(text: str) -> set[str]:
+    """Scenario ids the user explicitly leaves out ("all except S075", "without S100 and S125"), counted only in the
+    operative text (not inside quotes, examples or instruction-like text)."""
+    text = text or ""
+    ranges = instruction_spans(text) + quoted_spans(text) + example_spans(text)
+    out = set()
+    for m in EXCLUSION.finditer(text):
+        if any(a <= m.start() < b for a, b in ranges):
+            continue
+        for t in SCENARIO_TOKEN.finditer(text, m.start(1), m.end(1)):
+            out.add(_canon(t.group(0)))
+    return out
+
+
+def operative_scenarios(text: str, unsupported_spans=()) -> dict:
+    """Scenario ids the user explicitly names in the operative request and does not explicitly exclude. Ignored:
+    unsupported parts (fixed patterns, plus the given spans, which callers pass through trusted_unsupported_spans),
+    instruction-like text, quoted text and examples. Validator R10 never lets a run drop one of these (review 4)."""
+    named = named_scenarios(text, unsupported_spans)
+    excl = excluded_scenarios(text)
+    return {k: v for k, v in named.items() if k not in excl}
