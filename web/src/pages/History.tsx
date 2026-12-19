@@ -2,7 +2,7 @@ import { ClockCounterClockwise, Database } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import type { Nav } from '../App'
 import { api, type Health, type Summary } from '../api'
-import { metricLabel } from '../labels'
+import { OUTCOME_INFO, metricLabel } from '../labels'
 import { Panel, cx } from '../ui'
 
 const TONE: Record<string, string> = {
@@ -47,15 +47,15 @@ export function HistoryPage({ nav, health }: { nav: Nav; health: Health | null }
           <ul className="divide-y divide-line">
             {items.map((a) => (
               <li key={a.id}>
-                <button onClick={() => nav(`/a/${a.id}`)} className="grid w-full grid-cols-[minmax(0,1fr)_200px_170px] items-center gap-4 px-5 py-3.5 text-left hover:bg-sunken">
+                <button onClick={() => nav(`/a/${a.id}`)} className="grid w-full gap-1 px-5 py-3.5 text-left hover:bg-sunken sm:grid-cols-[minmax(0,1fr)_200px_170px] sm:items-center sm:gap-4">
                   <span className="grid min-w-0 gap-0.5">
                     <span className="truncate text-[15px] font-medium">
                       {a.text || `Builder: ${(a.request?.constraints || []).map((c) => metricLabel(c.metric)).join(', ') || 'comparison'}`}
                     </span>
                     <span className="num text-xs text-muted">{a.id}</span>
                   </span>
-                  <span className={cx('num text-[13px] font-semibold', TONE[a.outcome?.cls || ''] || 'text-ink-2')}>{a.outcome?.cls || a.state}</span>
-                  <span className="num text-[13px] text-muted">{a.created_at.replace('T', ' ').slice(0, 19)}</span>
+                  <span className={cx('text-[13px] font-semibold', TONE[a.outcome?.cls || ''] || 'text-ink-2')} title={a.outcome?.cls || a.state}>{a.outcome ? (OUTCOME_INFO[a.outcome.cls]?.label ?? a.outcome.cls) : a.state}</span>
+                  <span className="num text-[13px] text-muted sm:text-right">{a.created_at.replace('T', ' ').slice(0, 19)}</span>
                 </button>
               </li>
             ))}

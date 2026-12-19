@@ -92,8 +92,8 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
   const status = preview?.validator.status
   return (
     <div className="grid gap-12 pt-8 sm:pt-10">
-      <section className="grid grid-cols-12 gap-8">
-        <div className="col-span-12 grid min-w-0 content-start gap-6 xl:col-span-7">
+      <section className="grid gap-8 xl:grid-cols-12">
+        <div className="grid min-w-0 content-start gap-6 xl:col-span-7">
           <div className="grid gap-4">
             <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-pass-line bg-pass-soft px-3 py-1 text-[13px] font-medium text-pass">
               <SealCheck size={15} weight="fill" /> Every number traces to a stored BSM2 result
@@ -111,8 +111,8 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
               {PROOF.map((p) => (
                 <div key={p.label} className="grid content-start gap-1 bg-surface px-4 py-3">
                   <dt className="text-[13px] leading-snug text-ink-2">{p.label}</dt>
-                  <dd className="num order-first text-[22px] font-semibold leading-none text-ink">{p.value}</dd>
-                  <dd className="text-xs text-muted">DeepSeek alone: <span className="num">{p.alone}</span></dd>
+                  <dd className="order-first text-[24px] font-semibold leading-none tracking-tight text-ink tabular-nums">{p.value}</dd>
+                  <dd className="text-xs tabular-nums text-muted">DeepSeek alone: {p.alone}</dd>
                 </div>
               ))}
             </dl>
@@ -124,7 +124,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
           <Panel className="enter grid gap-5 p-5 shadow-[0_1px_2px_rgba(17,24,32,0.04)]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div role="tablist" className="inline-flex rounded-[var(--radius-control)] bg-sunken p-1">
-                {([['text', 'Describe in words', TextAa], ['build', 'Build step by step', ListChecks]] as const).map(([id, label, Icon]) => (
+                {([['text', 'Describe in words', 'In words', TextAa], ['build', 'Build step by step', 'Step by step', ListChecks]] as const).map(([id, label, short, Icon]) => (
                   <button
                     key={id}
                     role="tab"
@@ -132,7 +132,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
                     onClick={() => setMode(id)}
                     className={cx('inline-flex items-center gap-2 whitespace-nowrap rounded-[6px] px-3 py-1.5 text-sm font-medium', mode === id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
                   >
-                    <Icon size={16} /> {label}
+                    <Icon size={16} /> <span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span>
                   </button>
                 ))}
               </div>
@@ -205,7 +205,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
           </Panel>
         </div>
 
-        <aside className="col-span-12 grid min-w-0 content-start gap-4 xl:col-span-5">
+        <aside className="grid min-w-0 content-start gap-4 xl:col-span-5">
           <Panel className="enter grid gap-2 border-accent bg-accent-soft p-5" data-testid="tour-callout">
             <h2 className="flex items-center gap-2 text-[17px] font-semibold text-accent-ink"><Compass size={18} weight="bold" /> Judging this? Take the two-minute tour</h2>
             <p className="text-sm text-ink-2">Five questions built to break it: a hidden instruction, an untested setting, a permit claim, a quantity it does not hold. Each runs in one click and says what to look for.</p>

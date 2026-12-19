@@ -23,7 +23,7 @@ export function ParsedRequest({ text, interp, request, compact }: { text: string
           <SpanHighlight text={text} spans={spans} />
         </blockquote>
       )}
-      <dl className="grid grid-cols-[150px_minmax(0,1fr)] gap-x-4 gap-y-3 text-[15px]">
+      <dl className="grid gap-x-4 gap-y-1 text-[15px] sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-y-3 [&>dt:not(:first-child)]:mt-2 sm:[&>dt:not(:first-child)]:mt-0">
         <dt className="text-muted">Limits</dt>
         <dd className="grid gap-1.5">
           {cs.length === 0 && <span className="text-muted">None</span>}

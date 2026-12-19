@@ -203,7 +203,7 @@ export function StageRail({ stages }: { stages: ReturnType<typeof stageStatuses>
   return (
     <ol className="grid grid-cols-3 gap-x-2 gap-y-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none" data-testid="stage-rail">
       {stages.map((s) => (
-        <li key={s.id} className="grid gap-1.5" data-stage={s.id} data-status={s.status}>
+        <li key={s.id} className="grid content-start gap-1.5" data-stage={s.id} data-status={s.status}>
           <span
             className={cx(
               'h-1.5 rounded-full',

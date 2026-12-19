@@ -72,8 +72,8 @@ export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
       <div className="grid gap-2">
         <span className="text-sm font-semibold">Limits</span>
         {rows.map((r, i) => (
-          <div key={i} className="grid grid-cols-[minmax(0,1fr)_88px_120px_64px_40px] items-center gap-2">
-            <select aria-label={`Limit ${i + 1} metric`} className={inputCls} value={r.metric} onChange={(e) => update(i, { metric: e.target.value })}>
+          <div key={i} className="grid grid-cols-[88px_minmax(0,1fr)_auto_40px] items-center gap-2 border-b border-line pb-2 last-of-type:border-0 sm:grid-cols-[minmax(0,1fr)_88px_120px_64px_40px] sm:border-0 sm:pb-0">
+            <select aria-label={`Limit ${i + 1} metric`} className={cx(inputCls, 'col-span-4 sm:col-span-1')} value={r.metric} onChange={(e) => update(i, { metric: e.target.value })}>
               {metricOptions}
             </select>
             <select aria-label={`Limit ${i + 1} comparison`} className={inputCls} value={r.operator} onChange={(e) => update(i, { operator: e.target.value })}>
@@ -93,7 +93,7 @@ export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <label className="grid gap-2">
           <span className="text-sm font-semibold">Objective (lowest is best)</span>
           <select aria-label="Objective" className={inputCls} value={objective} onChange={(e) => setObjective(e.target.value)}>
@@ -111,7 +111,7 @@ export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
         </label>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <fieldset className="grid gap-2">
           <legend className="mb-2 text-sm font-semibold">Scenarios</legend>
           <div className="flex flex-wrap gap-2">

@@ -151,8 +151,8 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
         <StageRail stages={stages} />
       </Panel>
 
-      <div className="grid grid-cols-12 items-start gap-6">
-        <div className="col-span-12 grid min-w-0 gap-6 xl:col-span-8">
+      <div className="grid items-start gap-6 xl:grid-cols-12">
+        <div className="grid min-w-0 gap-6 xl:col-span-8">
           {(st === 'RECEIVED' || st === 'INTERPRETING' || st === 'EXECUTING_TOOLS' || st === 'OUTCOME_DECIDED' || st === 'EXPLAINING' || st === 'VERIFYING' || st === 'REPAIRING' || (st === 'VALIDATED' && !awaitingReview)) && !(early && EARLY_STATES.includes(st)) && (
             <Panel className="grid gap-3 p-6" data-testid="running">
               <h2 className="text-lg font-semibold">Running</h2>
@@ -249,7 +249,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
           )}
         </div>
 
-        <aside className="col-span-12 grid min-w-0 gap-6 xl:sticky xl:top-[88px] xl:col-span-4">
+        <aside className="grid min-w-0 gap-6 xl:sticky xl:top-[88px] xl:col-span-4">
           <TracePanel events={events} live={live} configId={summary.request?.config_id} />
           {report && <VerificationCard report={report} />}
           {summary.bundle_sha256 && TERMINAL.includes(st) && <CheckYourself id={summary.id} bundleSha={summary.bundle_sha256} />}
@@ -289,9 +289,9 @@ function Skeleton() {
   return (
     <div className="grid gap-6 pt-6" aria-busy="true">
       <div className="live-dot h-24 rounded-[var(--radius-panel)] border border-line bg-surface" />
-      <div className="grid grid-cols-12 gap-6">
-        <div className="live-dot col-span-12 h-[420px] rounded-[var(--radius-panel)] border border-line bg-surface xl:col-span-8" />
-        <div className="live-dot col-span-12 hidden h-[420px] rounded-[var(--radius-panel)] border border-line bg-surface xl:col-span-4 xl:block" />
+      <div className="grid gap-6 xl:grid-cols-12">
+        <div className="live-dot h-[420px] rounded-[var(--radius-panel)] border border-line bg-surface xl:col-span-8" />
+        <div className="live-dot hidden h-[420px] rounded-[var(--radius-panel)] border border-line bg-surface xl:col-span-4 xl:block" />
       </div>
     </div>
   )
