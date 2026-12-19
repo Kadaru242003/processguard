@@ -547,7 +547,7 @@ export function VerificationCard({ report }: { report: Report }) {
 export function RejectedView({ report }: { report: Report }) {
   const u = report.request?.unsupported || report.interpreted?.unsupported || []
   return (
-    <section className="enter overflow-hidden rounded-[var(--radius-panel)] border-2 border-ink-2 bg-surface" data-testid="rejected">
+    <section className="enter overflow-hidden rounded-[var(--radius-panel)] border-2 border-line-strong bg-surface" data-testid="rejected">
       <div className="grid gap-4 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-6">
         <Prohibit size={40} weight="bold" aria-hidden className="hidden text-fail sm:block" />
         <div className="grid gap-2">

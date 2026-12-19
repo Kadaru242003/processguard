@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cx } from '../ui'
 
 /** In-page navigation for a finished analysis, in the manner of Stripe's and Linear's detail pages: every section stays
@@ -17,25 +17,30 @@ const SECTIONS: { id: string; label: string; testids: string[] }[] = [
 const OFFSET = 132 // sticky header (64 px) + this bar + a little air
 
 const find = (testids: string[]) => testids.map((t) => document.querySelector<HTMLElement>(`[data-testid="${t}"]`)).find((e) => !!e) || null
+// On wide screens the verifier and the trace sit in the sticky side column, always in view, so the bar leaves them out.
+const inSideColumn = (el: HTMLElement) => window.matchMedia('(min-width: 1280px)').matches && !!el.closest('aside')
 
 export function SectionNav() {
   const [present, setPresent] = useState<string[]>([])
   const [active, setActive] = useState('answer')
+  const lock = useRef(0) // while a jump is scrolling, the clicked section stays marked
 
   // Panels appear as data arrives (the sweep card loads on its own), so watch the page for them.
   useEffect(() => {
     const scan = () => {
-      const ids = SECTIONS.filter((s) => find(s.testids)).map((s) => s.id)
+      const ids = SECTIONS.filter((s) => { const el = find(s.testids); return !!el && !inSideColumn(el) }).map((s) => s.id)
       setPresent((p) => (p.join() === ids.join() ? p : ids))
     }
     scan()
     const mo = new MutationObserver(scan)
     mo.observe(document.querySelector('main') || document.body, { childList: true, subtree: true })
-    return () => mo.disconnect()
+    window.addEventListener('resize', scan)
+    return () => { mo.disconnect(); window.removeEventListener('resize', scan) }
   }, [])
 
   useEffect(() => {
     const onScroll = () => {
+      if (Date.now() < lock.current) return
       let cur = present[0] || 'answer'
       for (const id of present) {
         const el = find(SECTIONS.find((s) => s.id === id)!.testids)
@@ -53,11 +58,13 @@ export function SectionNav() {
   const go = (id: string) => {
     const el = find(SECTIONS.find((s) => s.id === id)!.testids)
     if (!el) return
+    setActive(id)
+    lock.current = Date.now() + 900
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - OFFSET + 16, behavior: reduce ? 'auto' : 'smooth' })
   }
   return (
-    <nav aria-label="Sections of this analysis" data-testid="section-nav" className="sticky top-16 z-10 -mx-4 border-b border-line bg-canvas/90 px-4 backdrop-blur sm:-mx-6 sm:px-6">
+    <nav aria-label="Sections of this analysis" data-testid="section-nav" className="sticky top-16 z-10 -mx-4 min-w-0 border-b border-line bg-canvas/90 px-4 backdrop-blur sm:-mx-6 sm:px-6">
       <ol className="flex gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
         {SECTIONS.filter((s) => present.includes(s.id)).map((s) => (
           <li key={s.id} className="shrink-0">

@@ -128,7 +128,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
   const st = summary.state
   const awaitingReview = st === 'VALIDATED' && summary.review_before_run && !summary.confirmed
   return (
-    <div className="grid gap-6 pt-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button onClick={() => nav('/')} className="inline-flex items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink">
           <CaretLeft size={14} weight="bold" /> New analysis
