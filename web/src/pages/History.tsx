@@ -9,6 +9,12 @@ const TONE: Record<string, string> = {
   INFEASIBLE: 'text-fail', FEASIBLE_UNIQUE: 'text-pass', FEASIBLE_BEST: 'text-pass', FEASIBLE_TIE: 'text-pass', FEASIBLE_NO_OBJECTIVE: 'text-pass',
 }
 
+const STATE_LABEL: Record<string, string> = {
+  AWAITING_CLARIFICATION: 'Asks a question first',
+  FAILED: 'Failed',
+  VALIDATED: 'Waiting for review',
+}
+
 export function HistoryPage({ nav, health }: { nav: Nav; health: Health | null }) {
   const [items, setItems] = useState<Summary[] | null>(null)
   useEffect(() => {
@@ -54,7 +60,7 @@ export function HistoryPage({ nav, health }: { nav: Nav; health: Health | null }
                     </span>
                     <span className="num text-xs text-muted">{a.id}</span>
                   </span>
-                  <span className={cx('text-[13px] font-semibold', TONE[a.outcome?.cls || ''] || 'text-ink-2')} title={a.outcome?.cls || a.state}>{a.outcome ? (OUTCOME_INFO[a.outcome.cls]?.label ?? a.outcome.cls) : a.state}</span>
+                  <span className={cx('text-[13px] font-semibold', TONE[a.outcome?.cls || ''] || 'text-ink-2')} title={a.outcome?.cls || a.state}>{a.outcome ? (OUTCOME_INFO[a.outcome.cls]?.label ?? a.outcome.cls) : (STATE_LABEL[a.state] ?? a.state)}</span>
                   <span className="num text-[13px] text-muted sm:text-right">{a.created_at.replace('T', ' ').slice(0, 19)}</span>
                 </button>
               </li>

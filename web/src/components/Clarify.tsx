@@ -38,7 +38,7 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
   const complete = others.every((_, i) => answers[String(clarifications.indexOf(others[i]))] !== undefined && answers[String(clarifications.indexOf(others[i]))] !== '')
 
   return (
-    <Panel className="enter grid gap-5 border-2 border-sens-line p-6" data-testid="clarify">
+    <Panel className="enter grid min-w-0 gap-5 border-2 border-sens-line p-5 sm:p-6" data-testid="clarify">
       <header className="flex items-start gap-3">
         <HandPalm size={28} weight="fill" className="shrink-0 text-sens" />
         <div className="grid gap-1">
@@ -51,7 +51,7 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
         const idx = String(clarifications.indexOf(c))
         const isThreshold = c.field.startsWith('threshold:')
         return (
-          <fieldset key={idx} className="grid gap-3 rounded-[var(--radius-control)] border border-line p-4" data-testid="clarify-question">
+          <fieldset key={idx} className="grid min-w-0 gap-3 rounded-[var(--radius-control)] border border-line p-4" data-testid="clarify-question">
             <legend className="px-1 text-[15px] font-semibold">{c.question}</legend>
             {c.source_span && <p className="text-sm text-muted">About your words: <q className="font-medium text-ink">{c.source_span}</q></p>}
             {isThreshold ? (
@@ -102,7 +102,7 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
       )}
 
       {formQ && (
-        <div className="grid gap-4 rounded-[var(--radius-control)] border border-line p-4" data-testid="clarify-form">
+        <div className="grid min-w-0 gap-4 rounded-[var(--radius-control)] border border-line p-3 sm:p-4" data-testid="clarify-form">
           <p className="text-[15px]">
             <b>{formQ.question}</b>
             {formQ.source_span && <> The part not understood: <q className="font-medium">{formQ.source_span}</q>.</>}

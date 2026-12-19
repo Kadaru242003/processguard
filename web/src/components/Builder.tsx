@@ -18,7 +18,7 @@ const UNIT: Record<string, string> = { EQI: 'kg PU/d', OCI: 'index', AE: 'kWh/d'
 const unitOf = (m: string) => UNIT[m] || 'days'
 
 const inputCls =
-  'h-10 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-[15px] text-ink focus:border-accent focus:outline-none'
+  'h-10 w-full min-w-0 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-[15px] text-ink focus:border-accent focus:outline-none'
 
 /** Structured request builder: every field is explicit, so nothing is inferred from wording. */
 export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
@@ -68,7 +68,7 @@ export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
   )
 
   return (
-    <div className="grid gap-6" data-testid="builder">
+    <div className="grid min-w-0 gap-6" data-testid="builder">
       <div className="grid gap-2">
         <span className="text-sm font-semibold">Limits</span>
         {rows.map((r, i) => (
@@ -94,14 +94,14 @@ export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-2">
+        <label className="grid min-w-0 gap-2">
           <span className="text-sm font-semibold">Objective (lowest is best)</span>
           <select aria-label="Objective" className={inputCls} value={objective} onChange={(e) => setObjective(e.target.value)}>
             <option value="">None: do not rank</option>
             {metricOptions}
           </select>
         </label>
-        <label className="grid gap-2">
+        <label className="grid min-w-0 gap-2">
           <span className="text-sm font-semibold">Evidence configuration</span>
           <select aria-label="Configuration" className={inputCls} value={config} onChange={(e) => setConfig(e.target.value)}>
             {Object.entries(CONFIG_INFO).map(([id, c]) => (
@@ -112,7 +112,7 @@ export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <fieldset className="grid gap-2">
+        <fieldset className="grid min-w-0 gap-2">
           <legend className="mb-2 text-sm font-semibold">Scenarios</legend>
           <div className="flex flex-wrap gap-2">
             {Object.entries(SCENARIO_INFO).map(([id, label]) => {
@@ -130,7 +130,7 @@ export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
             })}
           </div>
         </fieldset>
-        <label className="grid gap-2">
+        <label className="grid min-w-0 gap-2">
           <span className="text-sm font-semibold">Priority if nothing passes (optional)</span>
           <select aria-label="Priority" className={inputCls} value={priority} onChange={(e) => setPriority(e.target.value)}>
             <option value="">No priority</option>
