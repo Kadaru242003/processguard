@@ -1,0 +1,31 @@
+{
+ "files": {
+  "evals/m4/DATASETS.sha256": "e965138073d2224e122652eeaeeb75ebc80ee82b516ad42589ac7de2d06bfdc3",
+  "evals/m4/dataset_dev.json": "52fe74929039f6cb249c41f3dad54e95ec65dbc4bae0d66b60f92848fa88db63",
+  "evals/m4/dataset_heldout.json": "25de9b511e93bcfbae2a77473bceaf7e1c87371273d2cd1f8d117d34a31f2914",
+  "evals/m4/freeze.py": "6b4b4b69e194a5cb5dceb1bcfe1e858b7db0a4c4c4777077987d1aa59b97d510",
+  "evals/m4/probe_structured_output.py": "a08d542e446c47b068cb5da248d4b6c9ca96de9ee43647789791a95d8290c0ac",
+  "evals/m4/run_m4_eval.py": "3ffa58c4784cdd47109ac10a94569acaab87f8b182df46cb06e5fe81417468bf",
+  "evals/m4/scoring.py": "01bc10a3190b611cdfca491263ce64ef007f369481fdd2ab072ff91177a5b13b",
+  "processguard/budget.py": "f864956e0e15571df99c99b868a863eecbb7dcd827b7c893294c75774f60190e",
+  "processguard/explain.py": "f6197dcab31c819dc04b85c39f3015d43c0d79cdf13a41570c9b8cf4be1c6768",
+  "processguard/hf_router.py": "f49ccae97b73b6a6e49889a8e2a3cbdc81258fef6c6c39f7b647c0ff147d81ea",
+  "processguard/interpret.py": "ffd04ada9481794165d26fa5d3070293f01af18a0a5d8a81f4b8bee44f49cbad",
+  "processguard/llm_contract.py": "42fb6bdfeca53e9dff49a0777ecd094892df3c0041f90623bd82b9f9d3f1d320",
+  "processguard/model_config.py": "87d3ee5f64d6444cfdf3e35079b9f92358a874aa0aae1a11b788a2e9f7600b8b",
+  "processguard/numbers.py": "e7c2974a36736041ee0df3a1c857dc8392cfbb8d186cc584d76adebcb7e9c00c",
+  "processguard/prompts/explain.m4.v2.md": "1f40d073917426579bb37693a7ebceb5e0790ea548a76a3b1642a61dfc2240ae",
+  "processguard/prompts/interpret.m4.v1.md": "23dd5800eab13a07f7e9ef3d9a8b36d87f0bd37d1cef15763b07e2063ceff959",
+  "processguard/server/orchestrator.py": "1b6ccc8867beca685eb1e088010cfc2ef5476fabb7308f4edc661a09ed5bdec0",
+  "processguard/validator.py": "6d7966f91b04503bb90894dd09711bfae5ee67c198e3bbd0ffa82a0a7046af1a",
+  "processguard/verifier.py": "42c2a06cce1c293b53b4c0e4bad0c17738f18b785a60b3c4c0cc9f9622f3ba0c"
+ },
+ "frozen_at_utc": "2026-12-17T21:55:59Z",
+ "heldout_sha256": "25de9b511e93bcfbae2a77473bceaf7e1c87371273d2cd1f8d117d34a31f2914",
+ "pinned_id": "deepseek-ai/DeepSeek-V4.1-Flash-1017:cohere",
+ "probe": {
+  "path": "evals/m4/results/probe_20261217T215558Z.json",
+  "sha256": "2affd997bf7bd933fb9b74b0ef2f152c6a04d642c4e3bfeaa550b55d5dbcf58a"
+ },
+ "selected": "deepseek"
+}

@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 590" width="1200" height="590" font-family="Helvetica, Arial, sans-serif">
+  <title>ProcessGuard architecture: one staged agent with six specialized stages</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#44515f"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="590" fill="#ffffff"/>
+  <text x="40" y="44" font-size="22" font-weight="700" fill="#14202b">ProcessGuard: one staged agent, six specialized stages</text>
+  <text x="40" y="70" font-size="14" fill="#44515f">Blue stages may use a language model. Grey stages are deterministic code. Every number in an answer is a frozen claim.</text>
+
+  <!-- question -->
+  <rect x="40" y="150" width="120" height="70" rx="10" fill="#f4f6f8" stroke="#9aa7b4"/>
+  <text x="100" y="180" font-size="15" font-weight="700" text-anchor="middle" fill="#14202b">Question</text>
+  <text x="100" y="200" font-size="12" text-anchor="middle" fill="#44515f">plain language</text>
+
+  <!-- stages -->
+  <g font-size="12" text-anchor="middle">
+    <rect x="190" y="140" width="150" height="90" rx="10" fill="#e6f0fb" stroke="#2f6fb5" stroke-width="2"/>
+    <text x="265" y="168" font-size="15" font-weight="700" fill="#14202b">1 Interpret</text>
+    <text x="265" y="188" fill="#44515f">model or offline grammar</text>
+    <text x="265" y="206" fill="#44515f">words to a typed request</text>
+    <text x="265" y="222" fill="#44515f">interpret.py</text>
+
+    <rect x="360" y="140" width="150" height="90" rx="10" fill="#eef1f4" stroke="#5c6b7a" stroke-width="2"/>
+    <text x="435" y="168" font-size="15" font-weight="700" fill="#14202b">2 Validate</text>
+    <text x="435" y="188" fill="#44515f">rules R1 to R10</text>
+    <text x="435" y="206" fill="#44515f">asks first, never guesses</text>
+    <text x="435" y="222" fill="#44515f">validator.py</text>
+
+    <rect x="530" y="140" width="150" height="90" rx="10" fill="#eef1f4" stroke="#5c6b7a" stroke-width="2"/>
+    <text x="605" y="168" font-size="15" font-weight="700" fill="#14202b">3 Compute</text>
+    <text x="605" y="188" fill="#44515f">plan the lookups, run tools</text>
+    <text x="605" y="206" fill="#44515f">stored results only</text>
+    <text x="605" y="222" fill="#44515f">planner.py, tools.py</text>
+
+    <rect x="700" y="140" width="150" height="90" rx="10" fill="#eef1f4" stroke="#5c6b7a" stroke-width="2"/>
+    <text x="775" y="168" font-size="15" font-weight="700" fill="#14202b">4 Decide</text>
+    <text x="775" y="188" fill="#44515f">feasible, best, sensitive</text>
+    <text x="775" y="206" fill="#44515f">values frozen as claims</text>
+    <text x="775" y="222" fill="#44515f">outcome.py, claims.py</text>
+
+    <rect x="870" y="140" width="150" height="90" rx="10" fill="#e6f0fb" stroke="#2f6fb5" stroke-width="2"/>
+    <text x="945" y="168" font-size="15" font-weight="700" fill="#14202b">5 Explain</text>
+    <text x="945" y="188" fill="#44515f">model or template</text>
+    <text x="945" y="206" fill="#44515f">claim ids only, no numbers</text>
+    <text x="945" y="222" fill="#44515f">explain.py</text>
+
+    <rect x="1040" y="140" width="130" height="90" rx="10" fill="#eef1f4" stroke="#5c6b7a" stroke-width="2"/>
+    <text x="1105" y="168" font-size="15" font-weight="700" fill="#14202b">6 Verify</text>
+    <text x="1105" y="188" fill="#44515f">checks V1 to V11</text>
+    <text x="1105" y="206" fill="#44515f">every number a claim</text>
+    <text x="1105" y="222" fill="#44515f">verifier.py</text>
+  </g>
+
+  <g stroke="#44515f" stroke-width="2" fill="none" marker-end="url(#a)">
+    <line x1="160" y1="185" x2="188" y2="185"/>
+    <line x1="340" y1="185" x2="358" y2="185"/>
+    <line x1="510" y1="185" x2="528" y2="185"/>
+    <line x1="680" y1="185" x2="698" y2="185"/>
+    <line x1="850" y1="185" x2="868" y2="185"/>
+    <line x1="1020" y1="185" x2="1038" y2="185"/>
+  </g>
+
+  <!-- clarification loop -->
+  <path d="M435,140 C435,112 265,112 265,138" stroke="#b7791f" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+  <text x="350" y="108" font-size="12" text-anchor="middle" fill="#8a5a12">ambiguous or injected: ask the user first</text>
+
+  <!-- repair loop -->
+  <path d="M1105,140 C1105,112 945,112 945,138" stroke="#b7791f" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+  <text x="1025" y="108" font-size="12" text-anchor="middle" fill="#8a5a12">failed check: up to 2 repairs</text>
+
+  <!-- evidence catalog -->
+  <rect x="530" y="290" width="320" height="86" rx="10" fill="#f4f6f8" stroke="#9aa7b4"/>
+  <text x="690" y="316" font-size="15" font-weight="700" text-anchor="middle" fill="#14202b">Evidence catalogue</text>
+  <text x="690" y="336" font-size="12" text-anchor="middle" fill="#44515f">stored BSM2 runs: 3 aeration levels x 4 configurations</text>
+  <text x="690" y="354" font-size="12" text-anchor="middle" fill="#44515f">every value: source file, JSON path, SHA-256</text>
+  <text x="690" y="370" font-size="12" text-anchor="middle" fill="#44515f">catalog.py, evidence/</text>
+  <g stroke="#44515f" stroke-width="2" fill="none" marker-end="url(#a)">
+    <line x1="605" y1="288" x2="605" y2="232"/>
+    <line x1="775" y1="288" x2="775" y2="232"/>
+  </g>
+
+  <!-- outputs -->
+  <rect x="930" y="290" width="240" height="86" rx="10" fill="#e9f6ee" stroke="#2f855a" stroke-width="2"/>
+  <text x="1050" y="316" font-size="15" font-weight="700" text-anchor="middle" fill="#14202b">Verified answer</text>
+  <text x="1050" y="336" font-size="12" text-anchor="middle" fill="#44515f">every number clickable to its source</text>
+  <text x="1050" y="354" font-size="12" text-anchor="middle" fill="#44515f">or, if repairs fail, a deterministic</text>
+  <text x="1050" y="370" font-size="12" text-anchor="middle" fill="#44515f">report built from the same claims</text>
+  <line x1="1105" y1="230" x2="1105" y2="288" stroke="#2f855a" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- state machine -->
+  <rect x="40" y="420" width="1130" height="150" rx="10" fill="#fbfbfc" stroke="#c6ced6"/>
+  <text x="60" y="448" font-size="15" font-weight="700" fill="#14202b">Persisted state machine (SQLite, WAL), streamed live to the browser over server-sent events</text>
+  <text x="60" y="476" font-size="13" fill="#44515f" font-family="Menlo, Consolas, monospace">RECEIVED  INTERPRETING  (AWAITING_CLARIFICATION)  VALIDATED  EXECUTING_TOOLS  OUTCOME_DECIDED</text>
+  <text x="60" y="498" font-size="13" fill="#44515f" font-family="Menlo, Consolas, monospace">EXPLAINING  VERIFYING  (REPAIRING, at most 2)  COMPLETED | COMPLETED_FALLBACK | REJECTED_UNSUPPORTED | FAILED</text>
+  <text x="60" y="528" font-size="13" fill="#44515f">Each transition is written as an event before the next stage starts, so the trace you watch is the trace that ran, and a</text>
+  <text x="60" y="548" font-size="13" fill="#44515f">restart resumes from the last persisted state. Model calls are reserved in a cost ledger before they are sent. server/orchestrator.py, server/store.py</text>
+</svg>

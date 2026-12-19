@@ -1,0 +1,16 @@
+
+Running 11 tests using 1 worker
+
+  ✓   1 e2e/workflows.spec.ts:24:1 › Demo A: infeasible request is unmistakable, verified, and traced live (2.5s)
+  ✓   2 e2e/workflows.spec.ts:42:1 › Demo B: unique feasible result with a prominent timestep-sensitivity warning (2.3s)
+  ✓   3 e2e/workflows.spec.ts:61:1 › Demo C: unsupported request is rejected; no scenario is evaluated or explained (1.2s)
+  ✓   4 e2e/workflows.spec.ts:74:1 › Near-threshold: 0.99999 d is shown as PASS against 1 d, never as 1.00 d (1.4s)
+  ✓   5 e2e/workflows.spec.ts:93:1 › Clarification: ambiguous energy wording asks instead of guessing (2.7s)
+  ✓   6 e2e/workflows.spec.ts:110:1 › Bounded comparison: "Among S100 and S125, which has lower OCI?" names the lower one with values and claims (2.3s)
+  ✓   7 e2e/workflows.spec.ts:134:1 › Unplaced limit number falls back to the structured builder (2.2s)
+  ✓   8 e2e/workflows.spec.ts:148:1 › Provenance drawer exposes source file, hash, JSON paths and the unrounded value (1.3s)
+  ✓   9 e2e/workflows.spec.ts:163:1 › SSE trace: contiguous persisted sequence, identical after reload (resume) (1.3s)
+  ✓  10 e2e/workflows.spec.ts:181:1 › History lists runs; a plain temp directory is honestly reported as ephemeral (99ms)
+  ✓  11 e2e/workflows.spec.ts:192:1 › Source rules: no em or en dashes in UI text, no client-side number formatting (4ms)
+
+  11 passed (17.8s)

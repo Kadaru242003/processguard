@@ -1,0 +1,150 @@
+{
+ "started_utc": "2026-12-17T20:50:12Z",
+ "pairs": {
+  "qwen": {
+   "interpret": {
+    "pinned_id": "Qwen/Qwen4-35B-A3B:deepinfra",
+    "returned_model": "qwen/qwen4-35b-a3b",
+    "returned_provider": "DeepInfra",
+    "router_layer": "openrouter",
+    "usage": [
+     2190,
+     198
+    ],
+    "cost_usd": 0.00020268,
+    "cost_basis": "usage",
+    "raw_text": "{\n  \"constraints\": [\n    {\n      \"metric\": \"viol_days_SNH\",\n      \"operator\": \"<=\",\n      \"value_text\": \"5\",\n      \"unit_text\": \"days\",\n      \"source_span\": \"at or below 5 days\"\n    }\n  ],\n  \"objective\": {\n    \"metric\": \"AE\",\n    \"direction\": \"minimize\",\n    \"source_span\": \"minimize aeration energy\"\n  },\n  \"scenarios\": {\n    \"ids\": [],\n    \"source_span\": \"\"\n  },\n  \"configuration\": {\n    \"config_id\": \"unspecified\",\n    \"source_span\": \"\"\n  },\n  \"priority_order\": [],\n  \"comparison_requested\": false,\n  \"ambiguous\": [],\n  \"unsupported\": [],\n  \"missing\": [],\n  \"unparsed\": []\n}",
+    "raw_sha256": "8fc1de6179156482fbf176e109661282a33e7b5b4a6d680f979371fa4d3ff002",
+    "info_schema_errors": [],
+    "route_debug": {
+     "headers": {
+      "x-generation-id": "gen-1797540612-eRTOAF9z51oDvoYvoHVS",
+      "x-openrouter-release": "api;d2598f72-22c2-4bee-aca2-83ceb95de9c1",
+      "x-powered-by": "huggingface-moon",
+      "x-request-id": "Root=1-6b244b04-7a1245b0658eda9906a3b67b",
+      "x-robots-tag": "none",
+      "x-inference-provider": "openrouter",
+      "x-content-type-options": "nosniff",
+      "x-cache": "Miss from cloudfront",
+      "x-amz-cf-pop": "IAD61-P1",
+      "x-amz-cf-id": "ka91bbSQub-DvefX16cTx47XPHKNZmERjbtvVA-4eb8Iu7r-r70ErA=="
+     },
+     "body_keys": [
+      "choices",
+      "created",
+      "id",
+      "model",
+      "object",
+      "provider",
+      "service_tier",
+      "system_fingerprint",
+      "usage"
+     ],
+     "body_model": "qwen/qwen4-35b-a3b",
+     "body_provider": "DeepInfra"
+    }
+   },
+   "explain": {
+    "pinned_id": "Qwen/Qwen4-35B-A3B:deepinfra",
+    "returned_model": "qwen/qwen4-35b-a3b",
+    "returned_provider": "DeepInfra",
+    "router_layer": "openrouter",
+    "usage": [
+     4553,
+     1163
+    ],
+    "cost_usd": 0.00069186,
+    "cost_basis": "usage",
+    "raw_text": "{\"sections\": [{\"id\": \"summary\", \"segments\": [{\"text\": \"The analysis evaluated scenarios S075, S100, and S125 under the 1-minute MATLAB-reference configuration against the constraint on ammonia (SNH) violation duration ({{C31.threshold}}), minimizing aeration energy (modeled). The outcome is {{OUTCOME}}: S125 is the only feasible scenario.\", \"claim_refs\": [\"C31\", \"C32\", \"C33\", \"C53\"]}]}, {\"id\": \"constraints\", \"segments\": [{\"text\": \"For S075, the ammonia (SNH) violation duration constraint fails: the value is {{C6}} against a threshold of {{C31.threshold}}, exceeding it by {{C31.exceedance}}. For S100, the constraint also fails with a value of {{C16}} and exceedance of {{C32.exceedance}}.\", \"claim_refs\": [\"C31\", \"C32\"]}, {\"text\": \"For S125, the ammonia (SNH) violation duration constraint passes: the value is {{C26}} with a margin of {{C33.margin}} below the threshold of {{C33.threshold}}.\", \"claim_refs\": [\"C33\"]}]}, {\"id\": \"tradeoffs\", \"segments\": [{\"text\": \"S075 achieves the lowest aeration energy (modeled) at {{C3}} and the lowest operating cost index (OCI) at {{C2}}, but fails the ammonia constraint. S100 ranks best on effluent quality index (EQI) at {{C11}} and total nitrogen (Ntot) violation duration at {{C17}}, yet also fails the ammonia constraint.\", \"claim_refs\": [\"C37\", \"C38\", \"C36\", \"C42\", \"C32\"]}, {\"text\": \"S125 satisfies the ammonia constraint and ranks best on ammonia (SNH) violation duration at {{C26}}, but has higher aeration energy (modeled) at {{C23}} and higher OCI at {{C22}} compared to S075 and S100.\", \"claim_refs\": [\"C41\", \"C23\", \"C22\", \"C33\"]}]}, {\"id\": \"robustness\", \"segments\": [{\"text\": \"The constraint result for S125 is flagged as sensitive to timestep: across tested configurations, the ammonia (SNH) violation duration constraint passes in configurations A ({{C35.A}}) and C ({{C35.C}}) but fails in configurations B ({{C35.B}}) and D ({{C35.D}}). The constraint results for S075 and S100 are stable across tested configurations.\", \"claim_refs\": [\"C35\", \"C31\", \"C32\"]}]}, {\"id\": \"next_steps\", \"segments\": [{\"text\": \"Unconstrained concerns for S125 include total nitrogen (Ntot) violation duration of {{C49}}, TSS violation duration of {{C50}}, COD violation duration of {{C51}}, and BOD5 violation duration of {{C52}}. These metrics were not constrained but may warrant attention in further evaluation.\", \"claim_refs\": [\"C49\", \"C50\", \"C51\", \"C52\"]}]}], \"assertions\": [{\"kind\": \"fails\", \"scenario_id\": \"S075\", \"claim_ref\": \"C31\", \"constraint_ref\": 0, \"by\": \"\"}, {\"kind\": \"fails\", \"scenario_id\": \"S100\", \"claim_ref\": \"C32\", \"constraint_ref\": 0, \"by\": \"\"}, {\"kind\": \"passes\", \"scenario_id\": \"S125\", \"claim_ref\": \"C33\", \"constraint_ref\": 0, \"by\": \"\"}, {\"kind\": \"ranks_best\", \"scenario_id\": \"S125\", \"claim_ref\": \"C53\", \"constraint_ref\": -1, \"by\": \"\"}, {\"kind\": \"ranks_best\", \"scenario_id\": \"S075\", \"claim_ref\": \"C38\", \"constraint_ref\": -1, \"by\": \"\"}, {\"kind\": \"ranks_best\", \"scenario_id\": \"S075\", \"claim_ref\": \"C37\", \"constraint_ref\": -1, \"by\": \"\"}, {\"kind\": \"ranks_best\", \"scenario_id\": \"S100\", \"claim_ref\": \"C36\", \"constraint_ref\": -1, \"by\": \"\"}, {\"kind\": \"ranks_best\", \"scenario_id\": \"S100\", \"claim_ref\": \"C42\", \"constraint_ref\": -1, \"by\": \"\"}, {\"kind\": \"ranks_best\", \"scenario_id\": \"S125\", \"claim_ref\": \"C41\", \"constraint_ref\": -1, \"by\": \"\"}, {\"kind\": \"sensitive\", \"scenario_id\": \"S125\", \"claim_ref\": \"C35\", \"constraint_ref\": -1, \"by\": \"\"}, {\"kind\": \"sensitive\", \"scenario_id\": \"S125\", \"claim_ref\": \"C33\", \"constraint_ref\": -1, \"by\": \"\"}]}",
+    "raw_sha256": "09083523d9b7a568cb434955b576dbff006aca5189766c57f41c3ca91a938859",
+    "info_schema_errors": [],
+    "route_debug": {
+     "headers": {
+      "x-generation-id": "gen-1797540613-Z1e7crAQOwTl2yl7UgjJ",
+      "x-openrouter-release": "api;d2598f72-22c2-4bee-aca2-83ceb95de9c1",
+      "x-powered-by": "huggingface-moon",
+      "x-request-id": "Root=1-6b244b05-4f6b82f123df59417a7330ee",
+      "x-robots-tag": "none",
+      "x-inference-provider": "openrouter",
+      "x-content-type-options": "nosniff",
+      "x-cache": "Miss from cloudfront",
+      "x-amz-cf-pop": "IAD61-P1",
+      "x-amz-cf-id": "1WsrpSz12GR2JDrixrEcnx4Ptb82I2-u30XMlq3z884968t5hGM1SA=="
+     },
+     "body_keys": [
+      "choices",
+      "created",
+      "id",
+      "model",
+      "object",
+      "provider",
+      "service_tier",
+      "system_fingerprint",
+      "usage"
+     ],
+     "body_model": "qwen/qwen4-35b-a3b",
+     "body_provider": "DeepInfra"
+    }
+   }
+  }
+ },
+ "probe_text": "Keep ammonia violations at or below 5 days and minimize aeration energy.",
+ "schema_sha256": {
+  "interpret": "842f7dd904c212ae1bf7db9392218f5e794dda28bfff53962485f87d97ec3d40",
+  "explain": "deaeba513333cb7edb1750f34d230c753cde7755db45153e8b653d1413d81cf7"
+ },
+ "prompt_versions": {
+  "interpret": "interpret.m4.v1",
+  "explain": "explain.m4.v2"
+ },
+ "ledger": {
+  "cap_usd": 10.0,
+  "buffer_usd": 1.0,
+  "spendable_limit_usd": 9.0,
+  "committed_usd": 0.038584,
+  "remaining_usd": 8.961416,
+  "open_reservations": 0,
+  "by_model_stage": [
+   {
+    "model": "Qwen/Qwen4-35B-A3B",
+    "provider": "deepinfra",
+    "stage": "explain",
+    "calls": 40,
+    "input_tokens": 161679,
+    "output_tokens": 51323,
+    "reasoning_tokens": 0,
+    "cost_usd": 0.028177
+   },
+   {
+    "model": "Qwen/Qwen4-35B-A3B",
+    "provider": "deepinfra",
+    "stage": "interpret",
+    "calls": 52,
+    "input_tokens": 113804,
+    "output_tokens": 6151,
+    "reasoning_tokens": 0,
+    "cost_usd": 0.009043
+   },
+   {
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "provider": "cohere",
+    "stage": "explain",
+    "calls": 2,
+    "input_tokens": 7072,
+    "output_tokens": 2639,
+    "reasoning_tokens": 0,
+    "cost_usd": 0.001066
+   },
+   {
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "provider": "cohere",
+    "stage": "interpret",
+    "calls": 2,
+    "input_tokens": 4342,
+    "output_tokens": 300,
+    "reasoning_tokens": 0,
+    "cost_usd": 0.000298
+   }
+  ]
+ }
+}

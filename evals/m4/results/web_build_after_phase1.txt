@@ -1,0 +1,25 @@
+
+> web@0.0.0 build
+> tsc -b && vite build
+
+vite v8.4.2 building client environment for production...
+transforming...
+✓ 4568 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                   0.46 kB │ gzip:   0.29 kB
+dist/assets/geist-mono-symbols2-wght-normal-CO5SzqOn.woff2        5.81 kB
+dist/assets/geist-mono-cyrillic-ext-wght-normal-X_5orZeX.woff2    6.17 kB
+dist/assets/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2         7.42 kB
+dist/assets/geist-mono-vietnamese-wght-normal-DadHysG0.woff2      7.69 kB
+dist/assets/geist-vietnamese-wght-normal-6IgcOCM7.woff2           8.00 kB
+dist/assets/geist-mono-cyrillic-wght-normal-DiZS0aHC.woff2       12.94 kB
+dist/assets/geist-mono-latin-ext-wght-normal-Bwz-egvJ.woff2      14.69 kB
+dist/assets/geist-cyrillic-wght-normal-BEAKL7Jp.woff2            15.08 kB
+dist/assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2           16.51 kB
+dist/assets/geist-mono-latin-wght-normal-XN7g48iV.woff2          23.12 kB
+dist/assets/geist-latin-wght-normal-BgDaEnEv.woff2               29.40 kB
+dist/assets/index-BhLeJyDX.css                                   29.07 kB │ gzip:   6.61 kB
+dist/assets/index-D2dd5S7e.js                                   406.12 kB │ gzip: 117.13 kB
+
+✓ built in 443ms

@@ -1,0 +1,165 @@
+"""Deterministic outcome decision. Code, not a language model, decides feasibility."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from .metrics import METRICS
+from .request import AnalysisRequest
+
+HEADLINES = {
+    "NOT_ANSWERABLE": "This request cannot be answered from the tested scenarios.",
+    "INFEASIBLE": "None of the tested operating scenarios satisfies all selected constraints.",
+    "FEASIBLE_UNIQUE": "Among the tested scenarios, only {s} satisfies all selected constraints in the {config} configuration.",
+    "FEASIBLE_BEST": "Among the tested scenarios that satisfy your constraints, {s} ranks best on {objective}.",
+    "FEASIBLE_TIE": "Several tested scenarios satisfy your constraints and are tied on {objective} within the materiality threshold.",
+    "FEASIBLE_NO_OBJECTIVE": "Several tested scenarios satisfy your constraints; no objective was selected.",
+    "COMPARISON_ONLY": "Comparison of tested scenarios (no constraints selected).",
+}
+# Plain names for the configurations in headlines (the live demo showed "in the ref_1min configuration"). Spelled out
+# so the headline carries no digit that the untraced-number checks would have to explain.
+CONFIG_WORDS = {"ref_1min": "one-minute MATLAB-reference", "ref_15min": "fifteen-minute MATLAB-reference",
+                "pkg_1min": "one-minute package-routing", "pkg_15min": "fifteen-minute package-routing"}
+# Bounded comparison (M4 review 3 P0-B): a comparison request with an objective and no constraints is answered by
+# ranking ONLY the scenarios in the request. The class stays COMPARISON_ONLY (no constraint was evaluated, so no
+# feasibility claim and no recommendation are made); `best` names the scenario that ranks first among them.
+BOUNDED_HEADLINES = {
+    "WINNER": "Of the scenarios compared ({scen}), {s} has the {word} {label}. Only these tested scenarios were ranked; "
+              "this is not a global best.",
+    "TIE": "The scenarios compared ({scen}) are tied on {label} within the materiality threshold; none is ranked ahead.",
+    "MISSING_VALUE": "No ranking on {label}: a value is missing for {missing}.",
+    "INVALID_SCOPE": "No ranking on {label}: a comparison needs at least two scenarios, and {scen} was selected.",
+}
+
+
+@dataclass
+class Outcome:
+    cls: str
+    headline: str
+    feasible_set: list[str]
+    best: str | None = None
+    tied: list[str] = field(default_factory=list)
+    closest_under_priority: str | None = None
+    flags: list[dict] = field(default_factory=list)
+    comparison: dict | None = None  # bounded comparison detail (COMPARISON_ONLY with an objective), else None
+
+
+def _join(sids) -> str:
+    sids = list(sids)
+    return sids[0] if len(sids) == 1 else ", ".join(sids[:-1]) + " and " + sids[-1]
+
+
+def bounded_comparison(values: dict, scenarios, better: str, materiality) -> dict:
+    """Rank exactly `scenarios` on one metric. Pure and deterministic.
+
+    values: scenario -> value, for exactly the requested scenarios (anything else is an INVALID_SCOPE input).
+    better: "lower" (lower is better) or "higher". materiality(a, b) -> the largest difference still counted as a tie.
+    Status WINNER (unique first place beyond materiality), TIE, MISSING_VALUE (None or non-finite) or INVALID_SCOPE
+    (fewer than two scenarios, or values not for exactly the requested scenarios). Only WINNER names a winner.
+    """
+    sids = list(dict.fromkeys(scenarios))
+    res = {"scope": "bounded_comparison", "global_optimum": False, "scenarios": sids, "better": better,
+           "values": {s: values.get(s) for s in sids}, "status": None, "winner": None, "runner_up": None,
+           "tied": [], "missing": [], "difference": None}
+    if better not in ("lower", "higher"):
+        raise ValueError(f"unknown comparison direction {better!r}")
+    if len(sids) < 2 or set(values) != set(sids):
+        res["status"] = "INVALID_SCOPE"
+        return res
+    miss = [s for s in sids if not isinstance(values[s], (int, float)) or isinstance(values[s], bool)
+            or not math.isfinite(values[s])]
+    if miss:
+        res.update(status="MISSING_VALUE", missing=miss)
+        return res
+    sign = 1 if better == "lower" else -1
+    order = sorted(sids, key=lambda s: (sign * values[s], s))
+    first = order[0]
+    tied = [s for s in order if abs(values[s] - values[first]) <= materiality(values[s], values[first])]
+    if len(tied) > 1:
+        res.update(status="TIE", tied=tied)
+        return res
+    res.update(status="WINNER", winner=first, runner_up=order[1], order=order,
+               difference=abs(values[order[1]] - values[first]))
+    return res
+
+
+def decide_outcome(req: AnalysisRequest, results: dict, materiality=None) -> Outcome:
+    """materiality(metric, a, b): tie tolerance (tools.delta); required for a bounded comparison."""
+    cfg = req.config_id
+    if req.only_unsupported:
+        return Outcome("NOT_ANSWERABLE", HEADLINES["NOT_ANSWERABLE"], [])
+    if not req.constraints:
+        o = Outcome("COMPARISON_ONLY", HEADLINES["COMPARISON_ONLY"], list(req.scenario_ids))
+        if req.objective is not None and "compare_scenarios" in results:
+            _bounded(o, req, results, materiality)
+    else:
+        feas = results["evaluate_constraints"].output["feasible_set"]
+        if not feas:
+            o = Outcome("INFEASIBLE", HEADLINES["INFEASIBLE"], [])
+            if req.priority_order:
+                o.closest_under_priority = _closest_under_priority(req, results)
+        elif len(feas) == 1:
+            o = Outcome("FEASIBLE_UNIQUE", HEADLINES["FEASIBLE_UNIQUE"].format(s=feas[0], config=CONFIG_WORDS.get(cfg, cfg)), feas,
+                        best=feas[0])
+        elif req.objective is None:
+            o = Outcome("FEASIBLE_NO_OBJECTIVE", HEADLINES["FEASIBLE_NO_OBJECTIVE"], feas)
+        else:
+            m = req.objective.metric
+            cmp_ = results["compare_feasible"].output[m]
+            if cmp_["best_is_material"]:
+                o = Outcome("FEASIBLE_BEST", HEADLINES["FEASIBLE_BEST"].format(s=cmp_["best"], objective=m), feas,
+                            best=cmp_["best"])
+            else:
+                o = Outcome("FEASIBLE_TIE", HEADLINES["FEASIBLE_TIE"].format(objective=m), feas,
+                            tied=cmp_["tied_with_best"])
+    # flags
+    if "evaluate_constraints" in results:
+        for r in results["evaluate_constraints"].output["rows"]:
+            if r["near_threshold"]:
+                o.flags.append({"code": "NEAR_THRESHOLD", "scenario_id": r["scenario_id"],
+                                "constraint_index": r["constraint_index"]})
+    if "check_sensitivity" in results:
+        for r in results["check_sensitivity"].output["constraints"]:
+            if r["stability"] != "STABLE_ACROSS_TESTED_CONFIGS":
+                o.flags.append({"code": r["stability"], "scenario_id": r["scenario_id"],
+                                "constraint_index": r["constraint_index"]})
+    return o
+
+
+def _bounded(o: Outcome, req: AnalysisRequest, results: dict, materiality) -> None:
+    m = req.objective.metric
+    entry = results["compare_scenarios"].output.get(m)
+    sids = list(req.scenario_ids)
+    values = dict((entry or {}).get("values") or {})
+    if materiality is None:
+        raise ValueError("a bounded comparison needs the materiality rule")
+    c = bounded_comparison(values, sids, METRICS[m].direction, lambda a, b: materiality(m, a, b))
+    c["metric"] = m
+    o.comparison = c
+    label = f"{METRICS[m].label} ({m})" if METRICS[m].label != m else m
+    if c["status"] == "WINNER":
+        o.best = c["winner"]
+        o.headline = BOUNDED_HEADLINES["WINNER"].format(scen=_join(sids), s=c["winner"], label=label,
+                                                        word=c["better"] if len(sids) == 2 else
+                                                        {"lower": "lowest", "higher": "highest"}[c["better"]])
+    elif c["status"] == "TIE":
+        o.tied = list(c["tied"])
+        o.headline = BOUNDED_HEADLINES["TIE"].format(scen=_join(sids), label=label)
+    elif c["status"] == "MISSING_VALUE":
+        o.headline = BOUNDED_HEADLINES["MISSING_VALUE"].format(missing=_join(c["missing"]), label=label)
+    else:
+        o.headline = BOUNDED_HEADLINES["INVALID_SCOPE"].format(scen=_join(sids) if sids else "none", label=label)
+
+
+def _closest_under_priority(req: AnalysisRequest, results: dict) -> str | None:
+    """Only when the user states a priority order: the scenario passing the highest-priority constraint
+    with the largest margin. Always labelled 'still violates a selected constraint'."""
+    rows = results["evaluate_constraints"].output["rows"]
+    for pm in req.priority_order:
+        idx = [i for i, c in enumerate(req.constraints) if c.metric == pm]
+        if not idx:
+            continue
+        cand = [r for r in rows if r["constraint_index"] == idx[0] and r["pass"]]
+        if cand:
+            return sorted(cand, key=lambda r: (-r["margin"], r["scenario_id"]))[0]["scenario_id"]
+    return None

@@ -1,0 +1,542 @@
+--- before/processguard/server/api.py
++++ after/processguard/server/api.py
+@@ -223,6 +223,8 @@
+                                                     "version": app.cat.raw["catalog_version"]},
+                         "model_mode": "mock" if br["open"] or app.orch.provider.name == "mock" else "provider",
+                         "provider": app.orch.provider.name, "circuit_breaker": br,
++                        # M5: the configured model id, so the UI never has to assume one (no token, no network)
++                        "model": getattr(app.orch.provider, "model", None),
+                         "persistence": app.store.persistence, "schema_versions": app.store.schema_versions(),
+                         "journal_mode": app.store.journal_mode, "test_label": app.test_label,
+                         "provider_note": app.provider_note})
+--- before/web/src/api.ts
++++ after/web/src/api.ts
+@@ -53,7 +53,10 @@
+   verification: { status: string; attempt: number; codes: string[]; checks: Check[]; placeholders_checked: number; assertions_checked: number } | null
+   error: { code: string; message: string } | null; catalog_sha256: string; bundle_sha256: string | null
+   text: string; form: unknown; explain_attempt: number; test_label: string | null
++  model_usage?: Record<'interpret' | 'explain', StageModelUsage>
+ }
++export type ModelSource = 'real_model' | 'real_model_unverified' | 'mock' | 'deterministic_fallback' | 'not_called'
++export interface StageModelUsage { source: ModelSource; provider: string | null; model: string | null; fallback_reason: string | null }
+ export interface PerConfigDisplay { observed: string; threshold: string; margin: string; operator: string; verdict: 'PASS' | 'FAIL'; precision_raised: boolean }
+ export interface Claim {
+   claim_id: string; type: string; value: unknown; rendered: string; config_id: string; routing: string
+@@ -91,7 +94,8 @@
+ }
+ export interface Health {
+   status: string; catalog: { content_sha256: string; verified: boolean; version: string }
+-  model_mode: string; provider: string
++  model_mode: string; provider: string; model?: string | null
++  circuit_breaker?: { open: boolean }
+   persistence: { mode: 'durable' | 'ephemeral'; reasons: string[]; data_dir: string | null; boots: number }
+   journal_mode: string; test_label: string | null
+ }
+--- before/web/src/labels.ts
++++ after/web/src/labels.ts
+@@ -105,3 +105,34 @@
+   { id: 'explain', title: 'Explain', blurb: 'The explainer may only reference claims. It cannot write its own numbers.' },
+   { id: 'verify', title: 'Verify', blurb: 'Eleven independent checks. Any failure means repair or a deterministic fallback.' },
+ ]
++
++// M5: who actually produced each stage of an analysis, from the server's per-analysis model_usage. Never assumed.
++export type ModelTone = 'pass' | 'sens' | 'neutral'
++export function modelSourceLabel(stage: 'interpret' | 'explain', u?: { source: string; model: string | null; fallback_reason: string | null } | null): { text: string; tone: ModelTone } {
++  const what = stage === 'interpret' ? 'deterministic rules' : 'a deterministic template'
++  switch (u?.source) {
++    case 'real_model':
++      return { text: `AI model ${u.model}, identity verified`, tone: 'pass' }
++    case 'real_model_unverified':
++      return { text: `AI model ${u.model}, identity not confirmed by the router`, tone: 'sens' }
++    case 'mock':
++      return { text: `No AI model: ${what}`, tone: 'neutral' }
++    case 'deterministic_fallback':
++      return { text: `AI model unavailable${u.fallback_reason ? ` (${u.fallback_reason})` : ''}; ${what} used instead`, tone: 'sens' }
++    case 'not_called':
++      return { text: 'Not needed for this result', tone: 'neutral' }
++    default:
++      return { text: 'Not recorded', tone: 'neutral' }
++  }
++}
++
++// M5: the header describes the configured provider from /healthz, not a hard-coded value.
++export function headerModelLabel(h: { provider: string; model?: string | null; circuit_breaker?: { open: boolean } }): { label: string; title: string; tone: ModelTone } {
++  if (h.provider === 'mock')
++    return { label: 'none (deterministic)', tone: 'neutral', title: 'No AI model is configured. Interpretation uses deterministic rules and explanations use a deterministic template.' }
++  if (h.provider === 'fault_injection')
++    return { label: 'test fault injection', tone: 'sens', title: 'Test build: the model is replaced by deliberately faulty responses.' }
++  if (h.circuit_breaker?.open)
++    return { label: 'unavailable, rules in use', tone: 'sens', title: `${h.model ?? h.provider} failed repeatedly; deterministic rules are used until it recovers.` }
++  return { label: h.model ?? h.provider, tone: 'neutral', title: 'Configured AI model. Each analysis shows whether this model actually answered and whether its identity was verified.' }
++}
+--- before/web/src/App.tsx
++++ after/web/src/App.tsx
+@@ -4,6 +4,7 @@
+ import { AnalysisPage } from './pages/Analysis'
+ import { HistoryPage } from './pages/History'
+ import { HomePage } from './pages/Home'
++import { headerModelLabel } from './labels'
+ import { cx, shortHash } from './ui'
+ 
+ export type Nav = (path: string) => void
+@@ -65,6 +66,7 @@
+ 
+ function TopBar({ health, nav, path }: { health: Health | null; nav: Nav; path: string }) {
+   const durable = health?.persistence.mode === 'durable'
++  const model = health ? headerModelLabel(health) : { label: '', title: '', tone: 'neutral' as const }
+   return (
+     <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
+       <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-6">
+@@ -79,10 +81,14 @@
+           {health && (
+             <>
+               <span
+-                className="hidden items-center gap-1.5 rounded-full border border-line px-3 py-1 text-ink-2 md:inline-flex"
+-                title="No real language model is used in this build. Interpretation and explanation are deterministic."
++                data-testid="model-mode"
++                className={cx(
++                  'hidden items-center gap-1.5 rounded-full border px-3 py-1 md:inline-flex',
++                  model.tone === 'sens' ? 'border-sens-line bg-sens-soft text-sens' : 'border-line text-ink-2',
++                )}
++                title={model.title}
+               >
+-                Model: <b className="font-semibold">deterministic mock</b>
++                Model: <b className="font-semibold">{model.label}</b>
+               </span>
+               <span
+                 data-testid="storage-mode"
+--- before/web/src/pages/Analysis.tsx
++++ after/web/src/pages/Analysis.tsx
+@@ -7,7 +7,7 @@
+ import { ParsedRequest } from '../components/Parsed'
+ import { ConstraintMatrix, Explanation, MetricsTable, OutcomeBanner, ProvenanceDrawer, RejectedView, SensitivityPanel, VerificationCard } from '../components/Results'
+ import { StageRail, TracePanel, stageStatuses } from '../components/Trace'
+-import { CONFIG_INFO, CONFIG_ORIGIN_LABEL } from '../labels'
++import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, modelSourceLabel } from '../labels'
+ import { Button, Panel, cx, shortHash } from '../ui'
+ 
+ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: CatalogInfo | null; nav: Nav }) {
+@@ -184,7 +184,7 @@
+               <ConstraintMatrix report={report} claims={claims} openClaim={openClaim} />
+               <SensitivityPanel report={report} claims={claims} openClaim={openClaim} />
+               {st === 'COMPLETED' && report.explanation_tokens && (
+-                <Explanation sections={report.explanation_tokens} claims={claims} openClaim={openClaim} verification={report.verification} />
++                <Explanation sections={report.explanation_tokens} claims={claims} openClaim={openClaim} verification={report.verification} writer={summary.model_usage?.explain} />
+               )}
+               {st === 'COMPLETED_FALLBACK' && (
+                 <Panel className="grid gap-3 border-2 border-sens-line p-6" data-testid="fallback">
+@@ -215,7 +215,15 @@
+               <span>Configuration: {CONFIG_INFO[report.request.config_id].title}</span>
+               <span data-testid="runfacts-config-origin">Configuration source: {CONFIG_ORIGIN_LABEL[report.request.config_origin || 'unrecorded']}</span>
+               <span>Claims frozen: <b className="num">{claims.length}</b></span>
+-              <span>Model: {summary.provider} ({summary.model})</span>
++              {(['interpret', 'explain'] as const).map((st) => {
++                const m = modelSourceLabel(st, summary.model_usage?.[st])
++                return (
++                  <span key={st} data-testid={`model-usage-${st}`} data-source={summary.model_usage?.[st]?.source ?? 'unrecorded'}>
++                    {st === 'interpret' ? 'Interpretation' : 'Explanation'}:{' '}
++                    <b className={cx('font-semibold', m.tone === 'pass' ? 'text-pass' : m.tone === 'sens' ? 'text-sens' : 'text-ink')}>{m.text}</b>
++                  </span>
++                )
++              })}
+             </Panel>
+           )}
+         </aside>
+--- before/web/src/components/Trace.tsx
++++ after/web/src/components/Trace.tsx
+@@ -20,9 +20,9 @@
+     case 'state.changed':
+       return { icon: ArrowsClockwise, tone: 'state', title: `${p.from ?? 'start'} → ${p.to}` }
+     case 'llm.call.started':
+-      return { icon: Brain, tone: 'plain', title: `Model call: ${p.stage}`, detail: `${p.provider}, attempt ${p.attempt}, try ${p.try}` }
++      return { icon: Brain, tone: 'plain', title: `${callNoun(p.provider)} call: ${p.stage}`, detail: `${providerWords(p.provider, p.model)}, attempt ${p.attempt}, try ${p.try}` }
+     case 'llm.call.completed':
+-      return { icon: Brain, tone: 'plain', title: `Model returned: ${p.stage}`, detail: p.cached ? 'served from cache' : `${p.latency_ms} ms` }
++      return { icon: Brain, tone: p.route && p.route.verified === false ? 'sens' : 'plain', title: `${callNoun(p.provider)} returned: ${p.stage}`, detail: [p.cached ? 'served from cache' : `${p.latency_ms} ms`, routeWords(p.route)].filter(Boolean).join(', ') }
+     case 'llm.call.failed':
+       return { icon: XCircle, tone: 'fail', title: `Model call failed: ${p.stage}`, detail: `${p.code}${p.final ? ', final' : ', retrying'}` }
+     case 'request.structured':
+@@ -50,7 +50,7 @@
+     case 'tool.skipped':
+       return { icon: Circle, tone: 'plain', title: `Tool ${p.seq} skipped: ${p.key}`, detail: `needs ${p.reason}` }
+     case 'outcome.decided':
+-      return { icon: FlagCheckered, tone: p.class === 'INFEASIBLE' ? 'fail' : p.class?.startsWith('FEASIBLE') ? 'pass' : 'accent', title: `Outcome: ${p.class}`, detail: `feasible set: ${list(p.feasible_set)}${p.best ? `, best ${p.best}` : ''}` }
++      return outcomeDesc(p)
+     case 'claims.built':
+       return { icon: ShieldCheck, tone: 'plain', title: `${p.count} claims frozen with provenance` }
+     case 'deterministic_report.ready':
+@@ -80,6 +80,25 @@
+   }
+ }
+ 
++// M5: the trace names what actually answered. The mock is a deterministic template, not a model.
++function callNoun(provider?: string): string {
++  return provider === 'mock' ? 'Template' : provider === 'fault_injection' ? 'Test fault injector' : 'Model'
++}
++function providerWords(provider?: string, model?: string): string {
++  return provider === 'mock' ? 'deterministic, no AI model' : `${provider ?? 'unknown'}${model ? ` ${model}` : ''}`
++}
++function routeWords(route?: { verified?: boolean }): string {
++  if (!route) return ''
++  return route.verified ? 'model and provider identity verified' : 'identity not confirmed by the router'
++}
++
++// M5 (P0-2): a comparison without limits is not a feasibility check, so it is never described with a feasible set.
++export function outcomeDesc(p: { class?: string; feasible_set?: string[]; best?: string | null }): Desc {
++  if (p.class === 'COMPARISON_ONLY')
++    return { icon: FlagCheckered, tone: 'accent', title: 'Outcome: comparison of the tested scenarios', detail: `compared ${list(p.feasible_set)}; no limits were checked${p.best ? `; ranked first on your objective: ${p.best}` : ''}` }
++  return { icon: FlagCheckered, tone: p.class === 'INFEASIBLE' ? 'fail' : p.class?.startsWith('FEASIBLE') ? 'pass' : 'accent', title: `Outcome: ${p.class}`, detail: `feasible set: ${list(p.feasible_set)}${p.best ? `, best ${p.best}` : ''}` }
++}
++
+ const TONE: Record<Desc['tone'], string> = {
+   plain: 'text-muted', state: 'text-ink', pass: 'text-pass', fail: 'text-fail', sens: 'text-sens', accent: 'text-accent',
+ }
+--- before/web/src/components/Results.tsx
++++ after/web/src/components/Results.tsx
+@@ -1,6 +1,6 @@
+ import { CheckCircle, Prohibit, SealCheck, ShieldWarning, Trophy, Warning, WarningOctagon, X, XCircle } from '@phosphor-icons/react'
+ import { useEffect, useState } from 'react'
+-import type { BoundedComparison, Claim, Report, TokenSection } from '../api'
++import type { BoundedComparison, Claim, Report, StageModelUsage, TokenSection } from '../api'
+ import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, FLAG_LABEL, METRIC_SHORT, OP_LABEL, OUTCOME_INFO, SCENARIO_INFO, STABILITY_LABEL, metricLabel } from '../labels'
+ import { Mono, Panel, SensTag, Tag, Verdict, cx, shortHash } from '../ui'
+ 
+@@ -299,6 +299,21 @@
+ }
+ 
+ /* ---------------------------------------------------------------- metrics comparison */
++// M5 (P0-3): the "Lowest" cell is read from the ranking claim's own fields. A best that is not material (other
++// scenarios within the catalogue's materiality threshold, `tied_with_best`) is never shown as a winner: identical
++// values read "Tie", different-but-immaterial values read "No material difference".
++export function lowestVerdict(rk: Claim, metricValues: Claim[]): { kind: 'best' | 'tie' | 'immaterial'; text: string; title: string } {
++  const d = (rk.detail || {}) as { tied_with_best?: string[]; best_is_material?: boolean }
++  const tied = Array.isArray(d.tied_with_best) ? d.tied_with_best : []
++  if (d.best_is_material !== false || tied.length < 2)
++    return { kind: 'best', text: rk.rendered, title: `${rk.rendered} is lowest by more than the materiality threshold` }
++  const vals = tied.map((s) => metricValues.find((c) => c.scenario_id === s && c.metric_id === rk.metric_id)?.value)
++  const exact = vals.every((v) => typeof v === 'number') && vals.every((v) => v === vals[0])
++  return exact
++    ? { kind: 'tie', text: 'Tie', title: `${tied.join(', ')} have identical values` }
++    : { kind: 'immaterial', text: 'No material difference', title: `${tied.join(', ')} differ by less than the materiality threshold; ${rk.rendered} is lowest only numerically` }
++}
++
+ export function MetricsTable({ report, claims, openClaim }: { report: Report; claims: Claim[]; openClaim: OpenClaim }) {
+   const req = report.request!
+   const mv = claims.filter((c) => c.type === 'metric_value')
+@@ -341,7 +356,7 @@
+                     return (
+                       <td key={s} className="px-4 py-2">
+                         {c ? (
+-                          <button onClick={() => openClaim(c.claim_id)} className={cx('num text-[13px] hover:text-accent hover:underline', rk?.rendered === s && 'font-semibold')}>
++                          <button onClick={() => openClaim(c.claim_id)} className={cx('num text-[13px] hover:text-accent hover:underline', rk?.rendered === s && lowestVerdict(rk, mv).kind === 'best' && 'font-semibold')}>
+                             {c.rendered}
+                           </button>
+                         ) : '-'}
+@@ -349,11 +364,20 @@
+                     )
+                   })}
+                   <td className="px-4 py-2">
+-                    {rk && (
+-                      <button onClick={() => openClaim(rk.claim_id)} className="num text-[13px] font-semibold text-ink hover:text-accent">
+-                        {rk.rendered}
+-                      </button>
+-                    )}
++                    {rk && (() => {
++                      const v = lowestVerdict(rk, mv)
++                      return (
++                        <button
++                          onClick={() => openClaim(rk.claim_id)}
++                          data-testid={`lowest-${m}`}
++                          data-verdict={v.kind}
++                          title={v.title}
++                          className={cx('num text-[13px] hover:text-accent', v.kind === 'best' ? 'font-semibold text-ink' : 'text-ink-2')}
++                        >
++                          {v.text}
++                        </button>
++                      )
++                    })()}
+                   </td>
+                 </tr>
+               )
+@@ -366,7 +390,8 @@
+ }
+ 
+ /* ---------------------------------------------------------------- verified explanation */
+-export function Explanation({ sections, claims, openClaim, verification }: { sections: TokenSection[]; claims: Claim[]; openClaim: OpenClaim; verification: Report['verification'] }) {
++export function Explanation({ sections, claims, openClaim, verification, writer }: { sections: TokenSection[]; claims: Claim[]; openClaim: OpenClaim; verification: Report['verification']; writer?: StageModelUsage }) {
++  const by = writer?.source === 'real_model' || writer?.source === 'real_model_unverified' ? `the AI model (${writer.model})` : writer?.source ? 'a deterministic template (no AI model)' : 'the explainer'
+   const byId = new Map(claims.map((c) => [c.claim_id, c]))
+   return (
+     <Panel className="grid gap-5 p-6" data-testid="explanation">
+@@ -379,7 +404,7 @@
+         )}
+       </header>
+       <p className="-mt-2 text-sm text-muted">
+-        Highlighted values are claims inserted by code. The explainer wrote only the words around them. Click any value for its provenance.
++        <span data-testid="explanation-writer">Highlighted values are claims inserted by code. The words around them were written by {by}.</span> Click any value for its provenance.
+       </p>
+       {sections.map((s) => (
+         <section key={s.id} className="grid gap-2">
+--- before/web/e2e/workflows.spec.ts
++++ after/web/e2e/workflows.spec.ts
+@@ -131,6 +131,45 @@
+   await page.screenshot({ path: join(SHOTS, 'bounded_comparison_D07.png'), fullPage: true })
+ })
+ 
++test('M5 P0: model identity is shown as it is, comparisons are not feasibility checks, ties are not winners', async ({ page }) => {
++  await page.goto('/')
++  // P0-1 header: read from /healthz, no AI model configured in this test server
++  await expect(page.getByTestId('model-mode')).toContainText('none (deterministic)')
++  await expect(page.getByTestId('model-mode')).not.toContainText('mock')
++  await page.getByTestId('request-text').fill('Among S100 and S125, which has lower OCI?')
++  await page.getByTestId('review-toggle').uncheck()
++  await page.getByTestId('run-button').click()
++  await expect(page.getByTestId('outcome-banner')).toHaveAttribute('data-outcome', 'COMPARISON_ONLY')
++  // P0-1 per analysis: who produced each stage, from model_usage
++  await expect(page.getByTestId('model-usage-interpret')).toHaveAttribute('data-source', 'mock')
++  await expect(page.getByTestId('model-usage-interpret')).toContainText('No AI model: deterministic rules')
++  await expect(page.getByTestId('model-usage-explain')).toHaveAttribute('data-source', 'mock')
++  await expect(page.getByTestId('model-usage-explain')).toContainText('No AI model: a deterministic template')
++  await expect(page.getByTestId('explanation-writer')).toContainText('a deterministic template (no AI model)')
++  const trace = page.getByTestId('trace')
++  // the earlier D07 test ran the same question, so this run may be served from the cache (no call row)
++  await expect(trace).toContainText('Template returned: explain')
++  await expect(trace).not.toContainText('Model call:')
++  await expect(trace).not.toContainText('Model returned:')
++  // P0-2: the comparison outcome is described as a comparison, never with a feasible set
++  await expect(trace).toContainText('Outcome: comparison of the tested scenarios')
++  await expect(trace).toContainText('compared S100, S125; no limits were checked; ranked first on your objective: S100')
++  await expect(trace).not.toContainText('feasible set')
++  // P0-3: exact ties read Tie, immaterial differences are not winners, material winners unchanged
++  for (const m of ['ME', 'viol_days_COD']) {
++    await expect(page.getByTestId(`lowest-${m}`)).toHaveAttribute('data-verdict', 'tie')
++    await expect(page.getByTestId(`lowest-${m}`)).toHaveText('Tie')
++  }
++  for (const m of ['PE', 'viol_days_TSS', 'viol_days_BOD5']) {
++    await expect(page.getByTestId(`lowest-${m}`)).toHaveAttribute('data-verdict', 'immaterial')
++    await expect(page.getByTestId(`lowest-${m}`)).toHaveText('No material difference')
++  }
++  await expect(page.getByTestId('lowest-OCI')).toHaveAttribute('data-verdict', 'best')
++  await expect(page.getByTestId('lowest-OCI')).toHaveText('S100')
++  await expect(page.getByTestId('lowest-viol_days_SNH')).toHaveText('S125')
++  await page.screenshot({ path: join(SHOTS, 'm5_D07_after_p0_fixes.png'), fullPage: true })
++})
++
+ test('Unplaced limit number falls back to the structured builder', async ({ page }) => {
+   await page.goto('/')
+   await page.getByTestId('request-text').fill('Ammonia violations must not exceed 10 days.')
+diff --git a/docker-compose.demo.yml b/docker-compose.demo.yml
+new file mode 100644
+index 0000000..f684208
+--- /dev/null
++++ b/docker-compose.demo.yml
+@@ -0,0 +1,40 @@
++# M5 final-demo stack. Same image recipe as docker-compose.yml (M3), but a separate container, port and named volume,
++# so demo history never mixes with the M3 local stack and the two can run side by side.
++#
++#   docker compose -f docker-compose.demo.yml up -d --build      # start (mock mode unless PG_LLM_MODE=hf is set)
++#   curl -s http://127.0.0.1:8080/healthz                         # persistence.mode must be "durable"
++#   docker compose -f docker-compose.demo.yml down                # stop; the named volume and its history remain
++#   docker compose -f docker-compose.demo.yml down -v             # stop AND delete the demo volume (all demo history)
++#
++# Storage: the named volume "processguard-demo-data" is mounted at /data (PG_DATA_DIR in the image). The app reports
++# "durable" only when /data is a mount point with a consistent instance marker; the healthcheck below marks the
++# container unhealthy when storage is not durable, so an ephemeral demo cannot go unnoticed.
++#
++# Model: mock by default. For a real-model demo, export PG_LLM_MODE=hf and HF_TOKEN in the shell that runs
++# `docker compose up` (HF_TOKEN is passed by name only; its value is never written to this file). HF mode also
++# requires model_config.SELECTED, which is unset until the M4 benchmark and freeze; until then the app serves the mock
++# and reports why. The paid-call ledger is written to /data/m4_usage_ledger.sqlite on the same volume.
++name: processguard-demo   # own compose project: never touches the M3 stack in docker-compose.yml
++services:
++  processguard-demo:
++    build: .
++    image: processguard:m5-demo
++    container_name: processguard-demo
++    restart: unless-stopped
++    ports:
++      - "127.0.0.1:8080:8000"
++    environment:
++      - PG_LLM_MODE=${PG_LLM_MODE:-mock}
++      - HF_TOKEN
++    volumes:
++      - processguard-demo-data:/data
++    healthcheck:
++      test: ["CMD", "python", "-c", "import json,sys,urllib.request; h=json.load(urllib.request.urlopen('http://127.0.0.1:8000/healthz')); sys.exit(0 if h['persistence']['mode']=='durable' else 1)"]
++      interval: 10s
++      timeout: 3s
++      start_period: 5s
++      retries: 3
++
++volumes:
++  processguard-demo-data:
++    name: processguard-demo-data
+diff --git a/tests/test_m5_frontend_fixes.py b/tests/test_m5_frontend_fixes.py
+new file mode 100644
+index 0000000..0130b13
+--- /dev/null
++++ b/tests/test_m5_frontend_fixes.py
+@@ -0,0 +1,163 @@
++"""M5 P0 competition-readiness fixes: backend facts the frontend now relies on, and the demo storage configuration.
++Offline: in-memory stores, a transport that refuses to be called, no token, no network."""
++import json
++import re
++import unittest
++
++import _m2
++from _support import ROOT, catalog
++from test_m2_api import Server
++from test_m4_hf_provider import Base, FakeRouter, interp_obj, ok_interp, timeout
++
++from processguard import model_config
++from processguard.budget import Ledger
++from processguard.hf_router import HFRouterProvider
++
++D07 = "Among S100 and S125, which has lower OCI?"
++
++
++def no_network(*a, **k):
++    raise AssertionError("network must not be used")
++
++
++class HealthReportsTheConfiguredModel(unittest.TestCase):
++    """P0-1: the header reads the configured model from /healthz instead of assuming a mock."""
++
++    def test_mock(self):
++        s = Server()
++        try:
++            _, h, _ = s.req("GET", "/healthz")
++        finally:
++            s.close()
++        self.assertEqual((h["provider"], h["model_mode"], h["model"]), ("mock", "mock", "grammar-template-v1"))
++        self.assertFalse(h["circuit_breaker"]["open"])
++
++    def test_hf_provider_reports_its_pinned_id_without_calling_it(self):
++        spec = model_config.CANDIDATES["qwen"]
++        s = Server(provider=HFRouterProvider(spec, Ledger(":memory:"), transport=no_network))
++        try:
++            _, h, _ = s.req("GET", "/healthz")
++        finally:
++            s.close()
++        self.assertEqual((h["provider"], h["model_mode"], h["model"]),
++                         ("huggingface", "provider", "Qwen/Qwen4-35B-A3B:deepinfra"))
++
++
++class PerAnalysisModelUsage(Base):
++    """P0-1: the four sources the Run facts panel distinguishes come from the server, per stage."""
++
++    def src(self, store, aid):
++        return {k: v["source"] for k, v in self.usage(store, aid).items()}
++
++    def test_mock(self):
++        store, orch = _m2.mem_orch()
++        aid = _m2.run_text(orch, D07)
++        from processguard.server.api import App
++        self.assertEqual({k: v["source"] for k, v in App.model_usage(type("A", (), {"store": store})(), aid).items()},
++                         {"interpret": "mock", "explain": "mock"})
++
++    def test_verified_unverified_and_fallback(self):
++        obj = interp_obj(objective={"metric": "OCI", "direction": "minimize", "source_span": "lower OCI"},
++                         comparison_requested=True, scenarios={"ids": ["S100", "S125"], "source_span": "S100 and S125"})
++        store, orch, _ = self.make(FakeRouter(interpret=[ok_interp(obj)]))
++        self.assertEqual(self.src(store, self.run_text(orch, D07))["interpret"], "real_model")
++        store, orch, _ = self.make(FakeRouter(interpret=[ok_interp(obj, headers={})]))
++        self.assertEqual(self.src(store, self.run_text(orch, D07))["interpret"], "real_model_unverified")
++        store, orch, _ = self.make(FakeRouter(interpret=[timeout]))
++        u = self.usage(store, self.run_text(orch, D07))["interpret"]
++        self.assertEqual((u["source"], u["fallback_reason"]), ("deterministic_fallback", "LLM_TIMEOUT"))
++
++
++class RankingClaimFieldsForTies(unittest.TestCase):
++    """P0-3: the All Metrics "Lowest" cell is computed from these existing claim fields only."""
++
++    @classmethod
++    def setUpClass(cls):
++        store, orch = _m2.mem_orch()
++        aid = _m2.run_text(orch, D07)
++        res = orch._analysis(aid)
++        cls.rank = {c.metric_id: c for c in res.claims if c.type == "ranking"}
++        cls.val = {(c.scenario_id, c.metric_id): c.value for c in res.claims if c.type == "metric_value"}
++
++    def verdict(self, m):
++        """Python mirror of web/src/components/Results.tsx lowestVerdict."""
++        r = self.rank[m]
++        tied = r.detail["tied_with_best"]
++        if r.detail["best_is_material"] is not False or len(tied) < 2:
++            return "best"
++        vals = [self.val[(s, m)] for s in tied]
++        return "tie" if all(v == vals[0] for v in vals) else "immaterial"
++
++    def test_exact_ties(self):
++        for m in ("ME", "viol_days_COD"):
++            self.assertEqual(self.val[("S100", m)], self.val[("S125", m)], m)
++            self.assertEqual(self.verdict(m), "tie", m)
++
++    def test_material_winners_unchanged(self):
++        for m in ("OCI", "EQI", "AE", "viol_days_SNH", "viol_days_Ntot"):
++            self.assertEqual(self.verdict(m), "best", m)
++        self.assertEqual(self.rank["OCI"].value, "S100")
++
++    def test_no_numeric_hair_split_is_a_winner(self):
++        for m in ("PE", "viol_days_BOD5", "viol_days_TSS"):
++            self.assertNotEqual(self.val[("S100", m)], self.val[("S125", m)], m)
++            self.assertIn(self.verdict(m), ("immaterial", "best"), m)
++            if self.verdict(m) == "best":   # a winner must clear the catalogue materiality threshold
++                self.assertTrue(self.rank[m].detail["best_is_material"], m)
++
++
++class FrontendSources(unittest.TestCase):
++    """Guards against the specific regressions fixed in M5 (behaviour itself is covered by Playwright)."""
++
++    def read(self, rel):
++        return (ROOT / rel).read_text()
++
++    def test_header_model_label_is_not_hard_coded(self):
++        app = self.read("web/src/App.tsx")
++        self.assertNotIn("deterministic mock", app)
++        self.assertIn("headerModelLabel(health)", app)
++
++    def test_comparison_is_not_described_as_feasibility(self):
++        tr = self.read("web/src/components/Trace.tsx")
++        branch = tr[tr.index("export function outcomeDesc"):]
++        branch = branch[:branch.index("\n}\n")]
++        comp = branch[:branch.index("return { icon: FlagCheckered, tone: p.class === 'INFEASIBLE'")]
++        self.assertIn("COMPARISON_ONLY", comp)
++        shown = re.sub(r"\$\{[^}]*\}", "", comp)           # visible text only, not field names
++        self.assertNotIn("feasib", shown.replace("feasible_set?", ""))
++
++    def test_run_facts_use_per_analysis_usage(self):
++        an = self.read("web/src/pages/Analysis.tsx")
++        self.assertIn("summary.model_usage", an)
++        self.assertNotIn("Model: {summary.provider} ({summary.model})", an)
++
++
++class DemoStorageConfig(unittest.TestCase):
++    """P0-4: the final-demo compose file mounts a named volume and refuses to look healthy when storage is ephemeral."""
++
++    @classmethod
++    def setUpClass(cls):
++        cls.y = (ROOT / "docker-compose.demo.yml").read_text()
++
++    def test_named_volume_at_data(self):
++        self.assertIn("- processguard-demo-data:/data", self.y)
++        self.assertRegex(self.y, r"(?m)^volumes:\n  processguard-demo-data:\n    name: processguard-demo-data$")
++
++    def test_separate_from_the_m3_stack(self):
++        self.assertRegex(self.y, r"(?m)^name: processguard-demo\b")
++        self.assertIn("container_name: processguard-demo", self.y)
++        self.assertNotIn("processguard-data:/data", self.y)
++
++    def test_loopback_only_and_durable_healthcheck(self):
++        self.assertIn('"127.0.0.1:8080:8000"', self.y)
++        self.assertIn("h['persistence']['mode']=='durable'", self.y)
++
++    def test_no_secret_value_and_mock_default(self):
++        self.assertRegex(self.y, r"(?m)^      - HF_TOKEN$")       # passed by name only
++        self.assertNotRegex(self.y, r"HF_TOKEN\s*[=:]\s*\S")
++        self.assertNotRegex(self.y, r"hf_[A-Za-z0-9]{8,}")
++        self.assertIn("PG_LLM_MODE=${PG_LLM_MODE:-mock}", self.y)
++
++
++if __name__ == "__main__":
++    unittest.main()

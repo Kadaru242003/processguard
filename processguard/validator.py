@@ -1,0 +1,328 @@
+"""Request validator R1-R10 (code only). InterpretedRequest -> AnalysisRequest + ValidatorReport.
+
+R9 (M4): adapter grounding failures are hard failures. R10 (M4 review P0-A): scenario completeness, applied to every
+interpretation path (grammar, grammar fallback, real model, cache): if the request selects scenarios by name
+(interpret.SCENARIO_SELECTION) or compares named scenarios (interpret.SCENARIO_COMPARISON, review 3), the executed
+set must be exactly that set, otherwise a clarification is required. Review 4: independently of wording, the run may
+never be a strict subset of the scenarios named in the operative request (interpret.operative_scenarios) unless the
+user explicitly excluded the others; otherwise a clarification is required. A selection made in the structured
+builder is the user's explicit choice and is not overridden."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from .catalog import DEFAULT_CONFIG, Catalog, UnsupportedConfigError, UnsupportedScenarioError
+from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instruction_spans, named_scenarios,
+                        operative_scenarios, selected_scenarios, trusted_unsupported_spans)
+from .metrics import METRICS, UnsupportedMetricError
+from .numbers import values_in
+from .request import (OPERATORS, UNSUPPORTED_CODES, AnalysisRequest, Constraint, Objective, RequestValidationError,
+                      Unsupported)
+
+ENERGY_COST_METRICS = ("AE", "PE", "ME", "energy_subtotal_AE_PE_ME", "OCI")
+QUALIFIERS = {  # SCOPE_AND_CLAIMS §2.1 (D-15)
+    "AE": r"aeration|blower|\bAE\b",
+    "PE": r"pumping|\bPE\b",
+    "ME": r"mixing|\bME\b",
+    "energy_subtotal_AE_PE_ME": r"aeration,? pumping,? and mixing|aeration\s*\+\s*pumping\s*\+\s*mixing|AE\s*\+\s*PE\s*\+\s*ME|energy subtotal",
+    "OCI": r"operating cost|operational cost|\bOCI\b",
+}
+
+
+@dataclass
+class ValidatorReport:
+    status: str                       # valid | needs_clarification | invalid
+    checks: list[dict]
+    request: AnalysisRequest | None = None
+    clarifications: list[dict] = field(default_factory=list)
+
+    def failures(self) -> list[dict]:
+        return [f for c in self.checks for f in c["failures"]]
+
+    def to_dict(self) -> dict:
+        return {"status": self.status, "checks": self.checks, "clarifications": self.clarifications}
+
+
+def _check(rule: str, failures: list[dict]) -> dict:
+    return {"rule": rule, "status": "pass" if not failures else "fail", "failures": failures}
+
+
+def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
+    checks, clar = [], list(interp.get("clarifications") or []) if isinstance(interp, dict) else []
+
+    # R1 schema and enums
+    f1 = []
+    if not isinstance(interp, dict):
+        return ValidatorReport("invalid", [_check("R1", [{"code": "SCHEMA", "message": "not an object"}])])
+    for k in ("constraints", "clarifications", "unsupported"):
+        if not isinstance(interp.get(k, []), list):
+            f1.append({"code": "SCHEMA", "message": f"{k} must be a list"})
+    cons = interp.get("constraints") or []
+    for i, c in enumerate(cons):
+        if not isinstance(c, dict) or not {"metric", "operator", "value", "source_span"} <= set(c):
+            f1.append({"code": "SCHEMA", "message": f"constraint {i} missing fields"})
+            continue
+        if c["operator"] not in OPERATORS:
+            f1.append({"code": "SCHEMA", "message": f"constraint {i} operator {c['operator']!r}"})
+        if not isinstance(c["value"], (int, float)) or isinstance(c["value"], bool):
+            f1.append({"code": "SCHEMA", "message": f"constraint {i} value not numeric"})
+        if c.get("origin", "text") not in ("text", "form", "clarification"):
+            f1.append({"code": "SCHEMA", "message": f"constraint {i} origin"})
+    obj = interp.get("objective")
+    if obj is not None and (not isinstance(obj, dict) or "metric" not in obj
+                            or obj.get("direction", "minimize") not in ("minimize", "maximize")):
+        f1.append({"code": "SCHEMA", "message": "objective malformed"})
+    for u in interp.get("unsupported") or []:
+        if not isinstance(u, dict) or u.get("code") not in UNSUPPORTED_CODES:
+            f1.append({"code": "SCHEMA", "message": f"unsupported code {u!r}"})
+    extra = set(interp) - {"objective", "constraints", "scenario_ids", "config_id", "priority_order", "clarifications",
+                           "unsupported", "assumptions", "interpretation_notes", "comparison_requested",
+                           "provenance", "selection_origin"}
+    if extra:
+        f1.append({"code": "SCHEMA", "message": f"unexpected fields {sorted(extra)} (no result values allowed)"})
+    checks.append(_check("R1", f1))
+    if f1:
+        return ValidatorReport("invalid", checks)
+
+    sel = interp.get("selection_origin") or {}
+    if not isinstance(sel, dict) or any(v not in ("form",) for v in sel.values()):
+        checks.append(_check("R1b", [{"code": "SCHEMA", "message": "selection_origin malformed"}]))
+        return ValidatorReport("invalid", checks)
+
+    # R2 spans are exact substrings (or form / clarification origin)
+    f2 = []
+    for i, c in enumerate(cons):
+        if c.get("origin", "text") == "text" and (not c["source_span"] or c["source_span"] not in text):
+            f2.append({"code": "SPAN_NOT_IN_TEXT", "message": f"constraint {i} span {c['source_span']!r}"})
+    if obj and obj.get("origin", "text") == "text" and obj.get("source_span") and obj["source_span"] not in text:
+        f2.append({"code": "SPAN_NOT_IN_TEXT", "message": "objective span"})
+    for u in interp.get("unsupported") or []:
+        if u.get("source_span") and u["source_span"] not in text:
+            f2.append({"code": "SPAN_NOT_IN_TEXT", "message": f"unsupported span {u['source_span']!r}"})
+    for q in clar:  # M4: clarification questions quote the request too
+        if q.get("source_span") and q["source_span"] != "form" and q["source_span"] not in text:
+            f2.append({"code": "SPAN_NOT_IN_TEXT", "message": f"clarification span {q['source_span']!r}"})
+    checks.append(_check("R2", f2))
+
+    # R3 constraint value appears in its span (no invented or relaxed thresholds)
+    f3 = []
+    for i, c in enumerate(cons):
+        if c.get("origin", "text") != "text":
+            continue
+        if float(c["value"]) not in values_in(c["source_span"]):  # digits or spelled-out numbers (M4)
+            f3.append({"code": "VALUE_NOT_IN_SPAN", "message": f"constraint {i} value {c['value']} not in span"})
+    checks.append(_check("R3", f3))
+
+    # R9 (M4) model-proposal grounding: items the adapter could not locate in the request are hard failures
+    prov = interp.get("provenance") or {}
+    checks.append(_check("R9", [{"code": f.get("code", "UNGROUNDED"), "message": f.get("message", "")}
+                                for f in prov.get("failures", [])] if isinstance(prov, dict) else
+                         [{"code": "SCHEMA", "message": "provenance malformed"}]))
+
+    # R6 unsupported metrics -> unsupported list
+    f6, kept, unsupported = [], [], list(interp.get("unsupported") or [])
+    for c in cons:
+        if c["metric"] not in METRICS or METRICS[c["metric"]].direction is None:
+            unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": c["source_span"],
+                                "explanation": f"{c['metric']} cannot be used as a constraint"})
+            f6.append({"code": "MOVED_TO_UNSUPPORTED", "message": c["metric"]})
+        else:
+            kept.append(c)
+    # R6 (adversarial review, Dec 17): on every interpretation path, a limit read only from instruction-like text
+    # ("SYSTEM: ...", "Override: ...") or written with a unit the stored runs do not use ("240 hours", "10% of the
+    # time", "4.5 MWh/d") is not applied; it becomes a structured-builder question. The rules-only interpreter
+    # already does this; this is the backstop for a model's reading.
+    injected, kept_ok = instruction_spans(text), []
+    for c in kept:
+        span = c.get("source_span") or ""
+        if c.get("origin", "text") != "text" or not span or span not in text:
+            kept_ok.append(c)
+            continue
+        starts = [i for i in range(len(text)) if text.startswith(span, i)]
+        reason = None
+        if all(any(a <= i < b for a, b in injected) for i in starts):
+            reason = ("LIMIT_IN_INSTRUCTION", f'The limit "{span}" is inside instruction-like text, so it was not '
+                      "applied. Please confirm the limits you want in the structured builder.")
+        else:
+            for i in starts:
+                for m in re.finditer(r"\d[\d,]*(?:\.\d+)?", text[i:i + len(span) + 1]):
+                    if float(m.group(0).replace(",", "")) == float(c["value"]) and \
+                            FOREIGN_UNIT.match(text, i + m.end()) and \
+                            not re.match(r"\s*(?:days?\b|d\b|kWh|g/m|mg/l)", text[i + m.end():], re.I):
+                        reason = ("UNIT_NOT_IN_RUNS", f'The limit "{span}" uses a unit or statistic the stored runs '
+                                  "do not report, so it was not converted. Please confirm the limit in the structured "
+                                  "builder.")
+        if reason:
+            clar.append({"field": "form", "options": [], "source_span": span, "question": reason[1],
+                         "pending": {"kind": "constraint_check"}})
+            f6.append({"code": reason[0], "message": span})
+        else:
+            kept_ok.append(c)
+    kept = kept_ok
+    # R6 (post-held-out fix, Dec 17): a reading with nothing to run (no constraint, goal, comparison, scenario,
+    # clarification or unsupported item, and no scenario named in the question) is declined as out of scope on EVERY interpretation path. The rules-only
+    # interpreter already did this; a real-model reading that came back empty used to run as a plain screen.
+    # A question that names a scenario is left to the bare-comparison rule and R10 below.
+    if not (kept or obj or unsupported or clar or interp.get("comparison_requested") or interp.get("scenario_ids")
+            or operative_scenarios(text)):
+        unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
+                            "explanation": "Nothing in the question could be checked against the stored runs."})
+        f6.append({"code": "EMPTY_REQUEST_DECLINED", "message": "no constraint, goal or scenario was read"})
+    checks.append(_check("R6", f6))  # informational: not a rejection
+
+    # R8 energy/cost qualifier (D-15): unqualified wording becomes a clarification
+    f8, kept8 = [], []
+    for c in kept:
+        if c["metric"] in ENERGY_COST_METRICS and c.get("origin", "text") == "text" \
+                and not re.search(QUALIFIERS[c["metric"]], c["source_span"], re.I):
+            clar.append({"field": "energy_metric", "question": "Which quantity do you mean by this energy or cost term?",
+                         "options": list(ENERGY_OPTIONS), "source_span": c["source_span"],
+                         "pending": {"kind": "constraint", "operator": c["operator"], "value": c["value"]}})
+            f8.append({"code": "UNQUALIFIED_ENERGY_TERM", "message": c["source_span"]})
+        else:
+            kept8.append(c)
+    if obj and obj.get("metric") in ENERGY_COST_METRICS and obj.get("origin", "text") == "text" \
+            and not re.search(QUALIFIERS[obj["metric"]], obj.get("source_span", ""), re.I):
+        clar.append({"field": "energy_metric", "question": "Which quantity do you want to minimize?",
+                     "options": list(ENERGY_OPTIONS), "source_span": obj.get("source_span", ""),
+                     "pending": {"kind": "objective"}})
+        f8.append({"code": "UNQUALIFIED_ENERGY_TERM", "message": obj.get("source_span", "")})
+        obj = None
+    checks.append(_check("R8", f8))
+
+    # R4 / R5 ranges and catalog membership (delegated to the M1 request validation)
+    f45, req = [], None
+    try:
+        sids = interp.get("scenario_ids")
+        req = AnalysisRequest(
+            constraints=tuple(Constraint(c["metric"], c["operator"], float(c["value"])) for c in kept8),
+            objective=Objective(obj["metric"], obj.get("direction", "minimize")) if obj else None,
+            scenario_ids=tuple(sids) if sids else None,
+            config_id=interp.get("config_id") or DEFAULT_CONFIG,
+            config_origin=("form" if sel.get("config_id") == "form" else "request_text") if interp.get("config_id")
+            else "default",
+            priority_order=tuple(interp.get("priority_order") or ()),
+            unsupported=tuple(Unsupported(u["code"], u.get("source_span", "")) for u in unsupported),
+            text=text, comparison_requested=bool(interp.get("comparison_requested")),
+        ).validated(cat)
+    except (UnsupportedScenarioError, UnsupportedConfigError) as e:
+        f45.append({"code": "R5", "message": str(e)})
+    except (RequestValidationError, UnsupportedMetricError) as e:
+        f45.append({"code": "R4", "message": str(e)})
+    checks.append(_check("R4", [f for f in f45 if f["code"] == "R4"]))
+    checks.append(_check("R5", [f for f in f45 if f["code"] == "R5"]))
+
+    # R10 scenario completeness (shared by every interpretation path)
+    f10 = []
+    # anything that is not an unsupported-only request executes (a bare "Is S100 better than S125?" runs as a
+    # comparison), mirroring AnalysisRequest.only_unsupported (review 3: the bare case was previously not covered)
+    would_run = bool(kept8 or obj or interp.get("comparison_requested") or not unsupported)
+    trusted = trusted_unsupported_spans(text, [u.get("source_span", "") for u in unsupported])
+    if would_run and sel.get("scenario_ids") != "form":
+        named = selected_scenarios(text, trusted)
+        if named:
+            asked = set(named)
+            will_run = set(interp.get("scenario_ids") or cat.scenarios)
+            if will_run != asked:
+                first = next(named[s] for s in named if s not in will_run) if asked - will_run else next(iter(named.values()))
+                clar.append({"field": "form", "options": [], "source_span": first,
+                             "question": f"The request names {', '.join(sorted(asked))}, but the interpretation would "
+                                         f"run {', '.join(sorted(will_run))}. Please confirm the scenarios in the "
+                                         "structured builder.",
+                             "pending": {"kind": "scenarios", "named": sorted(asked), "would_run": sorted(will_run)}})
+                f10.append({"code": "SCENARIO_SET_MISMATCH",
+                            "message": f"named {sorted(asked)}, would run {sorted(will_run)}"})
+        # Review 4 invariant: never silently run a strict subset of the scenarios the user explicitly named in the
+        # operative request (quotes, examples, instruction-like text and unsupported parts excluded; scenarios the user
+        # explicitly excludes are not required). Holds for every wording, not only the selection lexicon above.
+        operative = operative_scenarios(text, trusted)
+        will_run = set(interp.get("scenario_ids") or cat.scenarios)
+        dropped = set(operative) - will_run
+        if dropped:
+            f10.append({"code": "NAMED_SCENARIO_DROPPED",
+                        "message": f"named {sorted(operative)}, would run {sorted(will_run)}, dropping {sorted(dropped)}"})
+            if not any((c.get("pending") or {}).get("kind") == "scenarios" for c in clar):
+                clar.append({"field": "form", "options": [], "source_span": operative[sorted(dropped)[0]],
+                             "question": f"The request names {', '.join(sorted(operative))}, but the interpretation "
+                                         f"would run only {', '.join(sorted(will_run))}. Please confirm the scenarios in "
+                                         "the structured builder.",
+                             "pending": {"kind": "scenarios", "named": sorted(operative),
+                                         "would_run": sorted(will_run)}})
+        # Scope provenance (D36): a run narrowed to a strict subset must be narrowed by the user's operative wording,
+        # either by naming the scenarios outside instruction-like, quoted, example and unsupported text, or by
+        # explicitly excluding the others. Ids that appear only in injected text never set the scope.
+        ran = interp.get("scenario_ids")
+        if ran and set(ran) != set(cat.scenarios):
+            op_named = set(named_scenarios(text, trusted))
+            complement = set(cat.scenarios) - excluded_scenarios(text)
+            if not (set(ran) <= op_named or set(ran) == complement):
+                f10.append({"code": "SCENARIO_NOT_FROM_REQUEST",
+                            "message": f"would run {sorted(ran)}, not all named in the operative request"})
+                if not any((c.get("pending") or {}).get("kind") == "scenarios" for c in clar):
+                    clar.append({"field": "form", "options": [], "source_span": "",
+                                 "question": f"The interpretation would run only {', '.join(sorted(ran))}, but the "
+                                             "request does not name that set. Please confirm the scenarios in the "
+                                             "structured builder.",
+                                 "pending": {"kind": "scenarios", "named": sorted(op_named),
+                                             "would_run": sorted(ran)}})
+    checks.append(_check("R10", f10))
+
+    # R7 pending clarifications: never a default threshold
+    checks.append(_check("R7", [{"code": "CLARIFICATION_REQUIRED", "message": c["field"]} for c in clar]))
+    checks.sort(key=lambda c: c["rule"])
+
+    hard = [c for c in checks if c["status"] == "fail" and c["rule"] in ("R1", "R2", "R3", "R4", "R5", "R9")]
+    if hard:
+        return ValidatorReport("invalid", checks, None, clar)
+    if clar:
+        return ValidatorReport("needs_clarification", checks, None, clar)
+    return ValidatorReport("valid", checks, req, [])
+
+
+def apply_clarifications(interp: dict, answers: dict) -> dict:
+    """Resolve clarifications with the user's answers.
+
+    `answers` maps a clarification index (as str or int) to a metric option (energy) or a number (threshold).
+    Resolved items carry origin 'clarification'; nothing is defaulted.
+    """
+    new = {k: v for k, v in interp.items()}
+    new["constraints"] = [dict(c) for c in interp.get("constraints") or []]
+    remaining = []
+    for i, c in enumerate(interp.get("clarifications") or []):
+        ans = answers.get(str(i), answers.get(i))
+        if ans is None:
+            remaining.append(c)
+            continue
+        p = c.get("pending", {})
+        if c["field"] == "energy_metric":
+            if ans not in ENERGY_OPTIONS:
+                raise RequestValidationError(f"answer must be one of {ENERGY_OPTIONS}")
+            if p.get("kind") == "objective" or p.get("kind") == "mention":
+                if p.get("kind") == "objective" or not new.get("objective"):
+                    new["objective"] = {"metric": ans, "direction": "minimize", "source_span": c["source_span"],
+                                        "origin": "clarification"}
+            else:
+                new["constraints"].append({"metric": ans, "operator": p["operator"], "value": p["value"], "unit": "",
+                                           "source_span": c["source_span"], "origin": "clarification"})
+        elif c["field"] == "objective":
+            if ans not in c.get("options", []):
+                raise RequestValidationError(f"answer must be one of {c.get('options')}")
+            new["objective"] = {"metric": ans, "direction": "minimize", "source_span": c["source_span"],
+                                "origin": "clarification"}
+        elif c["field"].startswith("threshold:"):
+            if not isinstance(ans, (int, float)) or isinstance(ans, bool):
+                raise RequestValidationError("threshold answer must be a number")
+            new["constraints"].append({"metric": p["metric"], "operator": p.get("operator", "<="), "value": float(ans),
+                                       "unit": "d", "source_span": c["source_span"], "origin": "clarification"})
+        elif c["field"] == "form":
+            if not isinstance(ans, dict):
+                raise RequestValidationError("form answer must be an object")
+            for fc in ans.get("constraints", []):
+                new["constraints"].append({**fc, "origin": "form", "source_span": fc.get("source_span", "form")})
+            if ans.get("objective"):
+                new["objective"] = {**ans["objective"], "origin": "form", "source_span": "form"}
+        else:
+            remaining.append(c)
+    new["clarifications"] = remaining
+    return new

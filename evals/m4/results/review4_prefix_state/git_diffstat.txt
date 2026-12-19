@@ -1,0 +1,19 @@
+ processguard/analysis.py            |  38 ++++++-
+ processguard/explain.py             |  22 +++-
+ processguard/interpret.py           | 200 ++++++++++++++++++++++++++++++++----
+ processguard/outcome.py             |  82 ++++++++++++++-
+ processguard/providers.py           |  16 +--
+ processguard/report.py              |  33 ++++++
+ processguard/request.py             |  11 +-
+ processguard/server/api.py          |  53 +++++++++-
+ processguard/server/orchestrator.py |  56 +++++++---
+ processguard/validator.py           |  58 +++++++++--
+ tests/test_m2_boundaries.py         |   6 +-
+ tests/test_report_and_boundaries.py |   2 +
+ web/e2e/workflows.spec.ts           |  29 ++++++
+ web/src/api.ts                      |  10 ++
+ web/src/components/Parsed.tsx       |   7 +-
+ web/src/components/Results.tsx      |  67 ++++++++++--
+ web/src/labels.ts                   |  13 +++
+ web/src/pages/Analysis.tsx          |   5 +-
+ 18 files changed, 641 insertions(+), 67 deletions(-)

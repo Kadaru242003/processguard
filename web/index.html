@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0f14" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Screen wastewater aeration scenarios against your limits. Every number in the answer traces to a stored BSM2 simulation result and passes an independent verifier." />
+    <meta property="og:title" content="ProcessGuard: aeration scenario screening with verified claims" />
+    <meta property="og:description" content="Ask a plain-language question about BSM2 aeration scenarios. Code decides the outcome; every number traces to a stored result." />
+    <meta property="og:type" content="website" />
+    <title>ProcessGuard</title>
+    <script>
+      // Pick the theme before the first paint: the saved choice, else the system setting.
+      try {
+        var t = localStorage.getItem('pg-theme')
+        document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

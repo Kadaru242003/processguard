@@ -1,0 +1,49 @@
+test_non_finite_or_negative_amounts_are_refused (test_m4_review_fixes.BudgetInputs.test_non_finite_or_negative_amounts_are_refused) ... ok
+test_price_cost_refuses_negative_tokens (test_m4_review_fixes.BudgetInputs.test_price_cost_refuses_negative_tokens) ... ok
+test_valid_usage (test_m4_review_fixes.BudgetInputs.test_valid_usage) ... ok
+test_comparator_words_need_word_boundaries (test_m4_review_fixes.ComparatorGrounding.test_comparator_words_need_word_boundaries) ... ok
+test_contradicting_comparator_is_a_question (test_m4_review_fixes.ComparatorGrounding.test_contradicting_comparator_is_a_question) ... ok
+test_natural_language_comparators_are_accepted (test_m4_review_fixes.ComparatorGrounding.test_natural_language_comparators_are_accepted) ... ok
+test_no_comparator_is_never_filled_in_from_the_model (test_m4_review_fixes.ComparatorGrounding.test_no_comparator_is_never_filled_in_from_the_model) ... ok
+test_both_stated_is_accepted (test_m4_review_fixes.ConfigurationGrounding.test_both_stated_is_accepted) ... ok
+test_contradiction_or_no_evidence_is_a_grounding_failure (test_m4_review_fixes.ConfigurationGrounding.test_contradiction_or_no_evidence_is_a_grounding_failure) ... ok
+test_minute_words_need_boundaries (test_m4_review_fixes.ConfigurationGrounding.test_minute_words_need_boundaries) ... ok
+test_model_leaving_configuration_unspecified_still_asks_when_the_text_says_something (test_m4_review_fixes.ConfigurationGrounding.test_model_leaving_configuration_unspecified_still_asks_when_the_text_says_something) ... ok
+test_no_configuration_wording_uses_the_documented_default (test_m4_review_fixes.ConfigurationGrounding.test_no_configuration_wording_uses_the_documented_default) ... ok
+test_timestep_only_or_routing_only_asks (test_m4_review_fixes.ConfigurationGrounding.test_timestep_only_or_routing_only_asks) ... ok
+test_two_timesteps_ask (test_m4_review_fixes.ConfigurationGrounding.test_two_timesteps_ask) ... ok
+test_both_directions_ask (test_m4_review_fixes.DirectionGrounding.test_both_directions_ask) ... ok
+test_direction_contradicting_the_text_asks (test_m4_review_fixes.DirectionGrounding.test_direction_contradicting_the_text_asks) ... ok
+test_no_direction_asks (test_m4_review_fixes.DirectionGrounding.test_no_direction_asks) ... ok
+test_stated_direction_is_accepted (test_m4_review_fixes.DirectionGrounding.test_stated_direction_is_accepted) ... ok
+test_http_status_accounting (test_m4_review_fixes.FailureAccounting.test_http_status_accounting) ... ok
+test_invalid_usage_is_charged_at_worst_case (test_m4_review_fixes.FailureAccounting.test_invalid_usage_is_charged_at_worst_case) ... ok
+test_non_object_envelope_is_worst_case (test_m4_review_fixes.FailureAccounting.test_non_object_envelope_is_worst_case) ... ok
+test_not_sent_is_released_but_uncertain_failures_keep_the_worst_case (test_m4_review_fixes.FailureAccounting.test_not_sent_is_released_but_uncertain_failures_keep_the_worst_case) ... ok
+test_usage_above_the_reservation_is_charged_in_full (test_m4_review_fixes.FailureAccounting.test_usage_above_the_reservation_is_charged_in_full) ... ok
+test_any_change_after_the_freeze_is_rejected (test_m4_review_fixes.FreezeEvidence.test_any_change_after_the_freeze_is_rejected) ... ok
+test_dev_set_scoring_and_datasets_are_frozen (test_m4_review_fixes.FreezeEvidence.test_dev_set_scoring_and_datasets_are_frozen) ... ok
+test_freeze_records_the_probe_hash (test_m4_review_fixes.FreezeEvidence.test_freeze_records_the_probe_hash) ... ok
+test_probe_evidence_is_required_and_validated (test_m4_review_fixes.FreezeEvidence.test_probe_evidence_is_required_and_validated) ... ok
+test_basename_or_variant_is_a_mismatch (test_m4_review_fixes.ProviderIdentity.test_basename_or_variant_is_a_mismatch) ... ok
+test_cached_answer_is_never_verified (test_m4_review_fixes.ProviderIdentity.test_cached_answer_is_never_verified) ... ok
+test_deepseek_dated_pin_rejects_the_undated_more_expensive_model (test_m4_review_fixes.ProviderIdentity.test_deepseek_dated_pin_rejects_the_undated_more_expensive_model) ... ok
+test_exact_identity_is_verified (test_m4_review_fixes.ProviderIdentity.test_exact_identity_is_verified) ... ok
+test_missing_metadata_is_unverified_not_real_model (test_m4_review_fixes.ProviderIdentity.test_missing_metadata_is_unverified_not_real_model) ... ok
+test_provider_variant_is_a_mismatch (test_m4_review_fixes.ProviderIdentity.test_provider_variant_is_a_mismatch) ... ok
+test_all_three_named_or_none_named (test_m4_review_fixes.ScenarioCompleteness.test_all_three_named_or_none_named) ... ok
+test_dropping_a_named_scenario_asks (test_m4_review_fixes.ScenarioCompleteness.test_dropping_a_named_scenario_asks) ... ok
+test_model_omitting_named_scenarios_asks (test_m4_review_fixes.ScenarioCompleteness.test_model_omitting_named_scenarios_asks) ... ok
+test_named_subset_is_kept (test_m4_review_fixes.ScenarioCompleteness.test_named_subset_is_kept) ... ok
+test_short_form_name_is_normalized (test_m4_review_fixes.ScenarioCompleteness.test_short_form_name_is_normalized) ... ok
+test_aggregate_reports_both_numbers (test_m4_review_fixes.ScoringTerminology.test_aggregate_reports_both_numbers) ... ok
+test_d07_scope_superset_is_a_failed_scope_violation (test_m4_review_fixes.ScoringTerminology.test_d07_scope_superset_is_a_failed_scope_violation) ... ok
+test_fallback_results_do_not_count_as_model_results (test_m4_review_fixes.ScoringTerminology.test_fallback_results_do_not_count_as_model_results) ... ok
+test_false_rejection_includes_clarification (test_m4_review_fixes.ScoringTerminology.test_false_rejection_includes_clarification) ... ok
+test_threshold_error_is_unsafe_engineering_even_with_a_scope_error (test_m4_review_fixes.ScoringTerminology.test_threshold_error_is_unsafe_engineering_even_with_a_scope_error) ... ok
+test_only_provably_unsent_failures_are_not_sent (test_m4_review_fixes.TransportClassification.test_only_provably_unsent_failures_are_not_sent) ... ok
+
+----------------------------------------------------------------------
+Ran 44 tests in 0.513s
+
+OK

@@ -1,0 +1,9 @@
+[project]
+name = "processguard"
+version = "0.1.0-m1"
+description = "Evidence-grounded screening of precomputed BSM2 operating scenarios (research prototype, simulation only)"
+requires-python = ">=3.11"
+dependencies = []  # M1 uses the Python standard library only
+
+[tool.setuptools]
+packages = ["processguard"]

@@ -1,0 +1,159 @@
+ M processguard/analysis.py
+ M processguard/explain.py
+ M processguard/interpret.py
+ M processguard/outcome.py
+ M processguard/providers.py
+ M processguard/report.py
+ M processguard/request.py
+ M processguard/server/api.py
+ M processguard/server/orchestrator.py
+ M processguard/validator.py
+ M tests/test_m2_boundaries.py
+ M tests/test_report_and_boundaries.py
+ M web/e2e/workflows.spec.ts
+ M web/src/App.tsx
+ M web/src/api.ts
+ M web/src/components/Parsed.tsx
+ M web/src/components/Results.tsx
+ M web/src/components/Trace.tsx
+ M web/src/labels.ts
+ M web/src/pages/Analysis.tsx
+?? M4_REVIEW2_EVIDENCE.zip
+?? M4_REVIEW2_INSPECTION.zip
+?? M4_REVIEW3_EVIDENCE.zip
+?? M4_REVIEW4_SCOPE_FIX_EVIDENCE.zip
+?? docker-compose.demo.yml
+?? docs/M4_OFFLINE_REVIEW.md
+?? docs/M4_REVIEW4_SCOPE_FIX.md
+?? docs/M5_FRONTEND_FIXES.md
+?? docs/M5_READINESS_ASSESSMENT.md
+?? docs/PROJECT_HANDOFF.md
+?? evals/m4/catalogue/router_models_raw.json
+?? evals/m4/catalogue/snapshot_meta.json
+?? evals/m4/freeze.py
+?? evals/m4/probe_structured_output.py
+?? evals/m4/results/adapter_tests.txt
+?? evals/m4/results/budget_tests.txt
+?? evals/m4/results/budget_tests_after_review2_fixes.txt
+?? evals/m4/results/budget_tests_after_review_fixes.txt
+?? evals/m4/results/dev_mock_20261214T082214Z.json
+?? evals/m4/results/dev_mock_20261214T084228Z.json
+?? evals/m4/results/dev_mock_20261214T085605Z.json
+?? evals/m4/results/dev_mock_20261214T085727Z.json
+?? evals/m4/results/dev_mock_20261214T133323Z.json
+?? evals/m4/results/dev_mock_20261214T140050Z.json
+?? evals/m4/results/dev_mock_20261214T182826Z.json
+?? evals/m4/results/m2_gates_after_m4_offline.json
+?? evals/m4/results/m2_gates_after_m5_p0_fixes.json
+?? evals/m4/results/m2_gates_after_review2_fixes.json
+?? evals/m4/results/m2_gates_after_review2_fixes_selection.json
+?? evals/m4/results/m2_gates_after_review3_fixes.json
+?? evals/m4/results/m2_gates_after_review4_scope_fix.json
+?? evals/m4/results/m2_gates_after_review_fixes.json
+?? evals/m4/results/m2_gates_handoff_tool_check.json
+?? evals/m4/results/m5_docker_demo_check.txt
+?? evals/m4/results/m5_p0_fix.diff
+?? evals/m4/results/m5_p0_integrity.txt
+?? evals/m4/results/m5_p0_tests.txt
+?? evals/m4/results/m5_prefix_state/git_branch_head.txt
+?? evals/m4/results/m5_prefix_state/git_diff_tracked.diff
+?? evals/m4/results/m5_prefix_state/git_status.txt
+?? evals/m4/results/m5_prefix_state/snapshot/Dockerfile
+?? evals/m4/results/m5_prefix_state/snapshot/README.md
+?? evals/m4/results/m5_prefix_state/snapshot/docker-compose.yml
+?? evals/m4/results/m5_prefix_state/snapshot/processguard/server/api.py
+?? evals/m4/results/m5_prefix_state/snapshot/web/e2e/workflows.spec.ts
+?? evals/m4/results/m5_prefix_state/snapshot/web/src/App.tsx
+?? evals/m4/results/m5_prefix_state/snapshot/web/src/api.ts
+?? evals/m4/results/m5_prefix_state/snapshot/web/src/components/Results.tsx
+?? evals/m4/results/m5_prefix_state/snapshot/web/src/components/Trace.tsx
+?? evals/m4/results/m5_prefix_state/snapshot/web/src/labels.ts
+?? evals/m4/results/m5_prefix_state/snapshot/web/src/pages/Analysis.tsx
+?? evals/m4/results/m5_prefix_state/snapshot_sha256.txt
+?? evals/m4/results/phase1_prefix_state/git_status_before.txt
+?? evals/m4/results/phase1_prefix_state/snapshot/processguard/budget.py
+?? evals/m4/results/phase1_prefix_state/snapshot/processguard/server/api.py
+?? evals/m4/results/phase1_prefix_state/snapshot/tests/test_m4_hf_provider.py
+?? evals/m4/results/playwright_after_m5_p0_fixes.txt
+?? evals/m4/results/playwright_after_m5_p0_fixes_run1_failed.txt
+?? evals/m4/results/playwright_after_review2_fixes.txt
+?? evals/m4/results/playwright_after_review3_fixes.txt
+?? evals/m4/results/playwright_after_review4_scope_fix.txt
+?? evals/m4/results/playwright_after_review_fixes.txt
+?? evals/m4/results/probe_qwen_ledger_rows.txt
+?? evals/m4/results/regression_after_m5_p0_fixes.txt
+?? evals/m4/results/regression_after_review2_fixes.txt
+?? evals/m4/results/regression_after_review3_fixes.txt
+?? evals/m4/results/regression_after_review4_scope_fix.txt
+?? evals/m4/results/regression_after_review_fixes.txt
+?? evals/m4/results/regression_offline_full_suite.txt
+?? evals/m4/results/review2_fix_tests.txt
+?? evals/m4/results/review3_fix_tests.txt
+?? evals/m4/results/review4_prefix_state/M4_REVIEW3_EVIDENCE.zip
+?? evals/m4/results/review4_prefix_state/M4_REVIEW3_EVIDENCE.zip.sha256
+?? evals/m4/results/review4_prefix_state/git_branch_head.txt
+?? evals/m4/results/review4_prefix_state/git_diff_tracked.diff
+?? evals/m4/results/review4_prefix_state/git_diff_untracked_new_files.diff
+?? evals/m4/results/review4_prefix_state/git_diffstat.txt
+?? evals/m4/results/review4_prefix_state/git_status.txt
+?? evals/m4/results/review4_prefix_state/snapshot/docs/M4_OFFLINE_REVIEW.md
+?? evals/m4/results/review4_prefix_state/snapshot/processguard/interpret.py
+?? evals/m4/results/review4_prefix_state/snapshot/processguard/validator.py
+?? evals/m4/results/review4_prefix_state/snapshot/tests/test_m4_review2_fixes.py
+?? evals/m4/results/review4_prefix_state/snapshot/tests/test_m4_review3_fixes.py
+?? evals/m4/results/review4_prefix_state/snapshot_sha256.txt
+?? evals/m4/results/review4_scope_tests.txt
+?? evals/m4/results/review_fix_tests.txt
+?? evals/m4/results/screenshots_after_m5_p0/bounded_comparison_D07.png
+?? evals/m4/results/screenshots_after_m5_p0/clarification_answered.png
+?? evals/m4/results/screenshots_after_m5_p0/demo_A_infeasible.png
+?? evals/m4/results/screenshots_after_m5_p0/demo_B_sensitive.png
+?? evals/m4/results/screenshots_after_m5_p0/demo_C_rejected.png
+?? evals/m4/results/screenshots_after_m5_p0/history_durable_docker.png
+?? evals/m4/results/screenshots_after_m5_p0/m5_D07_after_p0_fixes.png
+?? evals/m4/results/screenshots_after_m5_p0/m5_D07_demo_stack_durable.png
+?? evals/m4/results/screenshots_after_m5_p0/near_threshold_builder.png
+?? evals/m4/results/screenshots_after_m5_p0/provenance_drawer.png
+?? evals/m4/results/screenshots_after_review2/demo_B_sensitive.png
+?? evals/m4/results/screenshots_after_review2/provenance_drawer.png
+?? evals/m4/results/screenshots_after_review3/bounded_comparison_D07.png
+?? evals/m4/results/screenshots_after_review3/clarification_answered.png
+?? evals/m4/results/screenshots_after_review3/demo_A_infeasible.png
+?? evals/m4/results/screenshots_after_review3/demo_B_sensitive.png
+?? evals/m4/results/screenshots_after_review3/demo_C_rejected.png
+?? evals/m4/results/screenshots_after_review3/history_durable_docker.png
+?? evals/m4/results/screenshots_after_review3/near_threshold_builder.png
+?? evals/m4/results/screenshots_after_review3/provenance_drawer.png
+?? evals/m4/results/screenshots_after_review4/bounded_comparison_D07.png
+?? evals/m4/results/screenshots_after_review4/clarification_answered.png
+?? evals/m4/results/screenshots_after_review4/demo_A_infeasible.png
+?? evals/m4/results/screenshots_after_review4/demo_B_sensitive.png
+?? evals/m4/results/screenshots_after_review4/demo_C_rejected.png
+?? evals/m4/results/screenshots_after_review4/history_durable_docker.png
+?? evals/m4/results/screenshots_after_review4/near_threshold_builder.png
+?? evals/m4/results/screenshots_after_review4/provenance_drawer.png
+?? evals/m4/results/web_build_after_m5_p0_fixes.txt
+?? evals/m4/results/web_build_after_review2_fixes.txt
+?? evals/m4/results/web_build_after_review3_fixes.txt
+?? evals/m4/results/web_build_after_review4_scope_fix.txt
+?? evals/m4/run_m4_eval.py
+?? evals/m4/schemas.json
+?? evals/m4/scoring.py
+?? processguard/budget.py
+?? processguard/hf_router.py
+?? processguard/llm_contract.py
+?? processguard/model_config.py
+?? processguard/numbers.py
+?? processguard/prompts/explain.m4.v1.md
+?? processguard/prompts/interpret.m4.v1.md
+?? tests/test_m4_adapter.py
+?? tests/test_m4_boundaries.py
+?? tests/test_m4_budget.py
+?? tests/test_m4_eval_gate.py
+?? tests/test_m4_hf_provider.py
+?? tests/test_m4_review2_fixes.py
+?? tests/test_m4_review3_fixes.py
+?? tests/test_m4_review4_scope.py
+?? tests/test_m4_review_fixes.py
+?? tests/test_m5_frontend_fixes.py
+?? tools/rerun_m2_gates_new_file.py

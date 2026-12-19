@@ -1,0 +1,181 @@
+"""Deterministic report renderer (Markdown). Every result value comes from a claim's `rendered` field.
+
+Sections between DYNAMIC_START and DYNAMIC_END contain only claim-rendered values, claim IDs,
+scenario IDs and labels. Fixed metadata (configuration banner, limitations, provenance appendix)
+lies outside those markers.
+"""
+from __future__ import annotations
+
+import re
+
+from .analysis import AnalysisResult
+from .catalog import Catalog
+from .metrics import METRICS
+
+DYNAMIC_START = "<!-- dynamic:start -->"
+DYNAMIC_END = "<!-- dynamic:end -->"
+
+
+
+_MARKUP = re.compile(r"<[^<>\n]*>?")
+
+
+def _quote(span: str) -> str:
+    """A declined part of the question, quoted in the report with any HTML-like markup replaced (adversarial case I25),
+    so a client that renders the report as markdown never renders markup the user or an attacker typed."""
+    return _MARKUP.sub("[markup removed]", span)
+
+def _cell(c) -> str:
+    return f"{c.rendered} [{c.claim_id}]"
+
+
+CONFIG_ORIGIN_TEXT = {  # M4 review P1-A: never present the application default as the user's choice
+    "default": "application default. The request did not specify a configuration, so the default was applied.",
+    "request_text": "stated in the request.",
+    "form": "selected in the structured builder.",
+    "unrecorded": "not recorded for this request.",
+}
+
+
+def render_report(cat: Catalog, a: AnalysisResult) -> str:
+    req, out = a.request, a.outcome
+    L: list[str] = []
+    L.append("# ProcessGuard decision report (deterministic)")
+    L.append("")
+    L.append("Research prototype. Simulation only. Screening of previously simulated operating scenarios; "
+             "the simulator was not run for this request.")
+    L.append("")
+    L.append(f"- Catalog manifest SHA-256: `{cat.manifest_sha256}`")
+    L.append(f"- Source: `{cat.results_file['path']}` (SHA-256 `{cat.results_file['sha256']}`)")
+    if not req.only_unsupported:
+        cfg = cat.config(req.config_id)
+        w = cat.evaluation_window
+        L.append(f"- Configuration: `{cfg['id']}` (routing {cfg['routing']}, timestep {cfg['timestep_min']} min, "
+                 f"role: {cfg['role']}). {cfg['convergence_note']}")
+        L.append(f"- Configuration source: {CONFIG_ORIGIN_TEXT.get(req.config_origin, CONFIG_ORIGIN_TEXT['unrecorded'])}")
+        L.append(f"- Evaluation window: [{w['start_d']}, {w['end_d']:.5f}) d, span {w['span_d']:.4f} d")
+        L.append("- Scenarios: " + "; ".join(
+            f"{s} = {cat.scenario(s)['label']} (KLa {cat.scenario(s)['kla']})" for s in req.scenario_ids))
+    L.append("")
+    L.append(DYNAMIC_START)
+    L.append("## Outcome")
+    L.append("")
+    L.append(f"**{out.headline}**")
+    L.append("")
+    L.append(f"Outcome class: `{out.cls}`")
+
+    c = out.comparison
+    if c is not None:
+        refs = c.get("claim_refs") or {}
+        L += ["", "## Bounded comparison", ""]
+        L.append(f"- Metric: {METRICS[c['metric']].label} (`{c['metric']}`), {c['better']} is better")
+        L.append(f"- Scope: only the scenarios compared ({', '.join(c['scenarios'])}); not a global best, and no "
+                 "constraint was evaluated")
+        for s in c["scenarios"]:
+            v = (c.get("rendered_values") or {}).get(s, "missing")
+            cid = (refs.get("values") or {}).get(s)
+            L.append(f"- {s}: {v}" + (f" [{cid}]" if cid else ""))
+        if c["status"] == "WINNER":
+            L.append(f"- Result: **{c['winner']}** ranks first; difference to {c['runner_up']}: "
+                     f"{c.get('rendered_difference')} [{refs.get('difference')}]"
+                     + (f"; ranking [{refs['ranking']}]" if refs.get("ranking") else ""))
+        elif c["status"] == "TIE":
+            L.append(f"- Result: tied within the materiality threshold ({', '.join(c['tied'])}); no scenario is ranked ahead")
+        elif c["status"] == "MISSING_VALUE":
+            L.append(f"- Result: no ranking; value missing for {', '.join(c['missing'])}")
+        else:
+            L.append("- Result: no ranking; a comparison needs at least two scenarios")
+
+    if req.unsupported:
+        L.append("")
+        L.append("## Not answerable from the tested scenarios")
+        L.append("")
+        for u in req.unsupported:
+            L.append(f"- `{u.code}`: \"{_quote(u.source_span)}\"")
+        L.append("")
+        L.append("Only the precomputed configurations " + ", ".join(cat.scenarios) +
+                 " can be compared. No value is produced for untested settings, and no interpolation is performed.")
+
+    if a.claims:
+        cr = a.claims_of("constraint_result")
+        if cr:
+            L += ["", "## Constraint screening", ""]
+            hdr = ["Scenario"] + [req.constraints[i].text() for i in range(len(req.constraints))]
+            L.append("| " + " | ".join(hdr) + " |")
+            L.append("|" + "---|" * len(hdr))
+            for s in req.scenario_ids:
+                row = [s]
+                for i in range(len(req.constraints)):
+                    c = next(x for x in cr if x.scenario_id == s and x.constraint["index"] == i)
+                    mark = (f"PASS vs {c.constraint['rendered_threshold']}" if c.constraint["pass"]
+                            else f"FAIL vs {c.constraint['rendered_threshold']}, exceeds by "
+                                 f"{c.constraint['rendered_exceedance']}")
+                    stab = c.sensitivity["result_stability"].replace("_", " ").lower()
+                    row.append(f"{_cell(c)} {mark}; {stab}")
+                L.append("| " + " | ".join(row) + " |")
+            fz = a.claims_of("feasibility")[0]
+            L += ["", f"Feasible set: {fz.rendered} [{fz.claim_id}]; across tested configurations: "
+                      f"{fz.sensitivity['result_stability'].replace('_', ' ').lower()}."]
+
+        sens = a.claims_of("sensitivity")
+        if sens:
+            L += ["", "## Sensitivity warnings", ""]
+            for c in sens:
+                per = c.detail["per_config"]
+                parts = []
+                for k in ("A", "B", "C", "D"):
+                    cfgk = cat.config_by_key(k)
+                    parts.append(f"{cfgk['id']} {c.detail['rendered_per_config'][k]} "
+                                 f"{'pass' if per[k]['pass'] else 'fail'}")
+                L.append(f"- {c.scenario_id}, {c.metric_id}: {c.rendered} [{c.claim_id}] ({'; '.join(parts)}).")
+
+        L += ["", "## Key metrics", ""]
+        mv = a.claims_of("metric_value")
+        hdr = ["Metric"] + list(req.scenario_ids)
+        L.append("| " + " | ".join(hdr) + " |")
+        L.append("|" + "---|" * len(hdr))
+        for m in a.metrics:
+            row = [METRICS[m].label]
+            for s in req.scenario_ids:
+                row.append(_cell(next(x for x in mv if x.scenario_id == s and x.metric_id == m)))
+            L.append("| " + " | ".join(row) + " |")
+
+        L += ["", "## Rankings among tested scenarios", ""]
+        for c in a.claims_of("ranking"):
+            tied = c.detail["tied_with_best"]
+            tie = "" if c.detail["best_is_material"] else f" (tied within materiality: {', '.join(tied)})"
+            L.append(f"- {METRICS[c.metric_id].label}: lowest {c.rendered}{tie} [{c.claim_id}]; "
+                     f"robustness: {c.sensitivity['robustness']}")
+
+        pc = a.claims_of("pareto")
+        if pc:
+            p = pc[0]
+            L += ["", "## Pareto set (EQI, OCI)", "", f"- Non-dominated: {p.rendered} [{p.claim_id}]"]
+            for d in a.claims_of("difference"):
+                if d.detail.get("purpose") == "bounded_comparison":
+                    continue  # listed under "Bounded comparison"
+                L.append(f"- {d.scenario_id} minus {d.detail['minus']}, {d.metric_id}: {d.rendered} [{d.claim_id}]")
+
+        uc = a.claims_of("unconstrained_concern")
+        if uc:
+            L += ["", "## Unconstrained concerns (modeled threshold exceedance you did not constrain)", ""]
+            for c in sorted(uc, key=lambda c: -c.value):
+                L.append(f"- {c.scenario_id}: {METRICS[c.metric_id].label} {c.rendered} [{c.claim_id}]")
+
+        if out.closest_under_priority:
+            L += ["", f"Closest under your stated priority: {out.closest_under_priority}; it still violates a "
+                      "selected constraint."]
+    L.append(DYNAMIC_END)
+
+    L += ["", "## Limitations", ""]
+    for lim in cat.limitations:
+        L.append(f"- {lim['id']}: {lim['text']}")
+
+    if a.claims:
+        L += ["", "## Provenance appendix", "",
+              "| Claim | Type | Rendered | JSON paths | Runs | Run hash recorded |", "|---|---|---|---|---|---|"]
+        for c in a.claims:
+            L.append(f"| {c.claim_id} | {c.type} | {c.rendered} | {', '.join(c.json_paths)} | "
+                     f"{', '.join(c.run_ids)} | {', '.join(sorted(set(c.hash_recorded)))} |")
+    L.append("")
+    return "\n".join(L)

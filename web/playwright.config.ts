@@ -1,0 +1,32 @@
+import { defineConfig } from '@playwright/test'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+// Each run starts the real Python API (mock model, stdlib only) on a fresh, throwaway data directory,
+// serving the production build in web/dist. Nothing is deployed; the server binds 127.0.0.1 only.
+const dataDir = mkdtempSync(join(tmpdir(), 'pg-e2e-'))
+const PORT = 8799
+
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list'], ['json', { outputFile: '../evals/results/playwright.json' }]],
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 1,
+    trace: 'retain-on-failure',
+  },
+  webServer: {
+    command: `${process.env.PG_PYTHON ?? '/opt/homebrew/bin/python3.11'} -m processguard.server.api --port ${PORT}`,
+    cwd: '..',
+    env: { PG_DATA_DIR: dataDir, PG_WEB_DIST: join(process.cwd(), 'dist') },
+    url: `http://127.0.0.1:${PORT}/healthz`,
+    reuseExistingServer: false,
+    timeout: 30_000,
+  },
+})

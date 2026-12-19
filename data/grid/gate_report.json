@@ -1,0 +1,168 @@
+{
+ "metrics_version": 2,
+ "identity_mismatches": [],
+ "definitions": {
+  "window_start": "window_start",
+  "window_last_step_start": "window_last_step_start",
+  "window_span_d": "window_span_d",
+  "n_samples": "n_samples",
+  "EQI": "EQI|tw_left",
+  "fw_mean_SNH": "fw_mean_SNH|qdt",
+  "fw_mean_SNO": "fw_mean_SNO|qdt",
+  "fw_mean_TKN": "fw_mean_TKN|qdt",
+  "fw_mean_Ntot": "fw_mean_Ntot|qdt",
+  "fw_mean_COD": "fw_mean_COD|qdt",
+  "fw_mean_BOD5": null,
+  "fw_mean_TSS": "fw_mean_TSS|qdt",
+  "fw_mean_XS": "fw_mean_XS|qdt",
+  "fw_mean_XND": "fw_mean_XND|qdt",
+  "p95_SNH": null,
+  "p95_Ntot": null,
+  "p95_TSS": null,
+  "viol_days_Ntot": "viol_days_Ntot",
+  "viol_events_Ntot": "viol_events_Ntot|first_counts",
+  "viol_pct_Ntot": "viol_pct_Ntot",
+  "viol_days_COD": "viol_days_COD",
+  "viol_events_COD": "viol_events_COD|edges_only",
+  "viol_pct_COD": "viol_pct_COD",
+  "viol_days_SNH": "viol_days_SNH",
+  "viol_events_SNH": "viol_events_SNH|first_counts",
+  "viol_pct_SNH": "viol_pct_SNH",
+  "viol_days_TSS": "viol_days_TSS",
+  "viol_events_TSS": "viol_events_TSS|edges_only",
+  "viol_pct_TSS": "viol_pct_TSS",
+  "viol_days_BOD5": null,
+  "viol_events_BOD5": null,
+  "viol_pct_BOD5": null,
+  "OCI": "OCI|tw_left",
+  "AE": "AE",
+  "PE": "PE",
+  "ME": "ME",
+  "SP": "SP|tw_left",
+  "EC": "EC",
+  "MP": "MP|tw_left",
+  "HE": "HE|tw_left",
+  "OCI_terms": "OCI_terms",
+  "IQI_package_tw": "IQI_package_tw|tw_left",
+  "EQI_package_tw": "EQI|tw_left",
+  "bypass_to_effluent_m3": "bypass_to_effluent_m3"
+ },
+ "left_out": [
+  "fw_mean_BOD5",
+  "p95_Ntot",
+  "p95_SNH",
+  "p95_TSS",
+  "viol_days_BOD5",
+  "viol_events_BOD5",
+  "viol_pct_BOD5"
+ ],
+ "tolerances": {
+  "trajectory_identity_fields": 1e-09,
+  "aggregate_index_fields": 1e-06,
+  "aggregate_fields": [
+   "EQI",
+   "IQI_package_tw",
+   "OCI",
+   "AE",
+   "PE",
+   "ME",
+   "SP",
+   "EC",
+   "MP",
+   "HE"
+  ],
+  "why": "stored indices are time-weighted means over a data time grid rounded to 5 decimals of a day; the simulation itself must still match to 1e-9 on the trajectory fields"
+ },
+ "identity_match": {
+  "n_samples": {
+   "key": "n_samples",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-09
+  },
+  "window_last_step_start": {
+   "key": "window_last_step_start",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-09
+  },
+  "EQI": {
+   "key": "EQI|tw_left",
+   "max_rel_diff": 1.573456817693399e-16,
+   "tolerance": 1e-06
+  },
+  "IQI_package_tw": {
+   "key": "IQI_package_tw|tw_left",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-06
+  },
+  "OCI": {
+   "key": "OCI|tw_left",
+   "max_rel_diff": 9.144144180777137e-11,
+   "tolerance": 1e-06
+  },
+  "AE": {
+   "key": "AE",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-06
+  },
+  "PE": {
+   "key": "PE",
+   "max_rel_diff": 1.2894970982995266e-16,
+   "tolerance": 1e-06
+  },
+  "ME": {
+   "key": "ME",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-06
+  },
+  "SP": {
+   "key": "SP|tw_left",
+   "max_rel_diff": 1.7513710970119583e-16,
+   "tolerance": 1e-06
+  },
+  "EC": {
+   "key": "EC",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-06
+  },
+  "MP": {
+   "key": "MP|tw_left",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-06
+  },
+  "HE": {
+   "key": "HE|tw_left",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-06
+  },
+  "fw_mean_SNH": {
+   "key": "fw_mean_SNH|qdt",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-09
+  },
+  "fw_mean_SNO": {
+   "key": "fw_mean_SNO|qdt",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-09
+  },
+  "fw_mean_TSS": {
+   "key": "fw_mean_TSS|qdt",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-09
+  },
+  "viol_days_SNH": {
+   "key": "viol_days_SNH",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-09
+  },
+  "viol_days_Ntot": {
+   "key": "viol_days_Ntot",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-09
+  },
+  "bypass_to_effluent_m3": {
+   "key": "bypass_to_effluent_m3",
+   "max_rel_diff": 0.0,
+   "tolerance": 1e-09
+  }
+ }
+}
