@@ -24,17 +24,27 @@ export interface Interpreted {
   constraints: Constraint[]; scenario_ids: string[] | null; config_id: string | null; priority_order: string[] | null
   clarifications: Clarification[]; unsupported: Unsupported[]; assumptions: string[]; interpretation_notes: string
   comparison_requested: boolean
+  selection_origin?: Record<string, string>
 }
 export interface Check { rule: string; status: string; failures: unknown[] | number }
 export interface RequestDict {
   constraints: { metric: string; operator: string; value: number }[]
   objective: { metric: string; direction: string } | null
   scenario_ids: string[]; config_id: string; priority_order: string[]; unsupported: Unsupported[]
+  config_origin?: string
 }
 export interface Flag { code: string; scenario_id: string; constraint_index?: number }
 export interface Outcome {
   cls: OutcomeClass; headline: string; feasible_set: string[]; best: string | null; tied: string[]
   closest_under_priority: string | null; flags: Flag[]
+  /** M4 review 3: a comparison request with an objective ranks only the scenarios in the request. */
+  comparison?: BoundedComparison | null
+}
+export interface BoundedComparison {
+  scope: 'bounded_comparison'; global_optimum: false; metric: string; scenarios: string[]; better: 'lower' | 'higher'
+  status: 'WINNER' | 'TIE' | 'MISSING_VALUE' | 'INVALID_SCOPE'; winner: string | null; runner_up: string | null
+  tied: string[]; missing: string[]; rendered_values?: Record<string, string>; rendered_difference?: string
+  claim_refs?: { values: Record<string, string>; ranking: string | null; outcome: string; difference: string | null }
 }
 export interface Summary {
   id: string; created_at: string; updated_at: string; state: State; mode: string; provider: string; model: string
@@ -43,7 +53,13 @@ export interface Summary {
   verification: { status: string; attempt: number; codes: string[]; checks: Check[]; placeholders_checked: number; assertions_checked: number } | null
   error: { code: string; message: string } | null; catalog_sha256: string; bundle_sha256: string | null
   text: string; form: unknown; explain_attempt: number; test_label: string | null
+  model_usage?: Record<'interpret' | 'explain', StageModelUsage>
+  usage?: AnalysisUsage
 }
+/** Paid model calls for one analysis, priced at the pinned model's catalogue price. Mock and fallback work cost nothing. */
+export interface AnalysisUsage { model_calls: number; input_tokens: number; output_tokens: number; model_latency_ms: number; cost_usd: number }
+export type ModelSource = 'real_model' | 'real_model_unverified' | 'mock' | 'deterministic_fallback' | 'not_called'
+export interface StageModelUsage { source: ModelSource; provider: string | null; model: string | null; fallback_reason: string | null }
 export interface PerConfigDisplay { observed: string; threshold: string; margin: string; operator: string; verdict: 'PASS' | 'FAIL'; precision_raised: boolean }
 export interface Claim {
   claim_id: string; type: string; value: unknown; rendered: string; config_id: string; routing: string
@@ -81,11 +97,22 @@ export interface CatalogInfo {
 }
 export interface Health {
   status: string; catalog: { content_sha256: string; verified: boolean; version: string }
-  model_mode: string; provider: string
+  model_mode: string; provider: string; model?: string | null
+  circuit_breaker?: { open: boolean }
   persistence: { mode: 'durable' | 'ephemeral'; reasons: string[]; data_dir: string | null; boots: number }
   journal_mode: string; test_label: string | null
 }
 export interface Preview { interpreted: Interpreted; validator: { status: string; checks: Check[]; clarifications: Clarification[] }; request: RequestDict | null }
+
+/** The 21-level aeration sweep, shown for context only. The pipeline never reads it (processguard/sweep.py). */
+export interface SweepRow {
+  level_id: string; level: number; rendered_level: string; stored_scenario: string | null
+  values: Record<string, number>; rendered: Record<string, string>; timestep_oci_change: string | null
+}
+export type Sweep =
+  | { status: 'ready'; levels: number; levels_15min: number; columns: { id: string; label: string; unit: string }[]
+      rows: SweepRow[]; sha256: string; used_for_answers: false; note: string }
+  | { status: 'not_ready' | 'unavailable'; used_for_answers: false; message: string }
 
 export class ApiError extends Error {
   status: number
@@ -111,8 +138,10 @@ export const api = {
     }),
   get: (id: string) => call<Summary>(`/api/analyses/${id}`),
   report: (id: string) => call<Report>(`/api/analyses/${id}/report?format=json`),
+  claims: (id: string) => call<{ analysis_id: string; claims: Claim[] }>(`/api/analyses/${id}/claims`),
   confirm: (id: string, patch?: unknown) => call(`/api/analyses/${id}/confirm`, { method: 'POST', body: JSON.stringify(patch ? { patch } : {}) }),
   clarify: (id: string, answers: Record<string, unknown>) => call(`/api/analyses/${id}/clarify`, { method: 'POST', body: JSON.stringify({ answers }) }),
+  sweep: () => call<Sweep>('/api/sweep'),
   recent: (n = 30) => call<{ analyses: Summary[] }>(`/api/analyses?recent=${n}`),
 }
 

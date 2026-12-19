@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from .. import sweep as SWEEP
 from .. import tools as T
 from ..catalog import Catalog
 from ..explain import tokenize_explanation
@@ -25,6 +26,9 @@ from ..request import RequestValidationError
 from ..interpret import grammar_interpret
 from ..validator import apply_clarifications, validate
 from .orchestrator import CircuitBreaker, ConflictError, Orchestrator, req_to_dict, sha
+from .ratelimit import RateLimiter, retry_after_header
+from .visitor import (PUBLIC_EXAMPLES, PublicDemo, csrf_ok, forwarded_proto, public_demo_from_env,
+                      scoped_idempotency_key, session_token, token_hash)
 from .store import APP_VERSION, TERMINAL, Store
 
 MAX_BODY = 64 * 1024
@@ -39,10 +43,36 @@ class Busy(RuntimeError):
     pass
 
 
+def hf_provider_from_env(env=os.environ):
+    """M4: PG_LLM_MODE=hf selects the one pinned Hugging Face model. Anything missing -> mock, with the reason.
+    Only the presence of HF_TOKEN is checked here; its value is read by the client at call time and never logged."""
+    from .. import model_config
+    if not model_config.SELECTED:
+        return MockProvider(), "huggingface requested, but no model is selected yet (M4 benchmark pending); mock in use"
+    if not env.get("HF_TOKEN"):
+        return MockProvider(), "huggingface requested, but HF_TOKEN is not set; mock in use"
+    from ..budget import DEFAULT_LEDGER, DEPLOYMENT_CAP_ENV, Ledger, parse_deployment_cap
+    # Phase 1: fail closed. Paid inference needs an explicit, valid per-deployment cap; otherwise no paid call is
+    # possible and the mock is served with the reason (the value itself is never echoed when it is long).
+    raw_cap = env.get(DEPLOYMENT_CAP_ENV)
+    if raw_cap is None or not raw_cap.strip():
+        return MockProvider(), f"huggingface requested, but {DEPLOYMENT_CAP_ENV} is not set; paid calls disabled, mock in use"
+    try:
+        cap = parse_deployment_cap(raw_cap)
+    except ValueError as e:
+        return MockProvider(), f"huggingface requested, but {e}; paid calls disabled, mock in use"
+    from ..hf_router import HFRouterProvider   # the only network client; imported only in this mode
+    ledger = Ledger(env.get("PG_LEDGER_PATH") or DEFAULT_LEDGER, deployment_cap_usd=cap)
+    return HFRouterProvider(model_config.CANDIDATES[model_config.SELECTED], ledger, run_tag="app"), None
+
+
 def provider_from_env(env=os.environ):
-    """PG_FAULT_INJECTION is honoured only when PG_ENV=test (D-26). Example: 'explain:contradiction,ok'."""
+    """PG_FAULT_INJECTION is honoured only when PG_ENV=test (D-26). Example: 'explain:contradiction,ok'.
+    PG_LLM_MODE=hf (M4) selects the Hugging Face Router provider; the default stays the offline mock."""
     spec = env.get("PG_FAULT_INJECTION")
     if not spec:
+        if env.get("PG_LLM_MODE", "mock") == "hf":
+            return hf_provider_from_env(env)
         return MockProvider(), None
     if env.get("PG_ENV") != "test":
         return MockProvider(), "ignored: PG_FAULT_INJECTION requires PG_ENV=test"
@@ -56,9 +86,22 @@ def provider_from_env(env=os.environ):
 
 
 class App:
+    public: PublicDemo | None = None   # public demo mode off unless __init__ is given a PublicDemo
+    limiter: RateLimiter | None = None
+
     def __init__(self, store: Store, catalog: Catalog, provider=None, test_label: str | None = None,
-                 max_workers: int = 4, max_queue: int = 20, breaker: CircuitBreaker | None = None):
+                 max_workers: int = 4, max_queue: int = 20, breaker: CircuitBreaker | None = None,
+                 rate_limiter: RateLimiter | None = None, public: PublicDemo | None = None):
         self.store, self.cat = store, catalog
+        # Public demo mode (visitor.py): ownership, HTTPS and CSRF. None = local behaviour, unchanged.
+        if public is not None and (not store.public_demo or rate_limiter is None):
+            raise ValueError("public demo mode needs a public-demo store and a rate limiter")
+        if public is None and store.public_demo:
+            raise ValueError("a public-demo store must be served in public demo mode")
+        self.public = public
+        # Phase 1: per-client rate limiting, separate from the global queue below. None = not limited (direct
+        # construction in tests); the server entry point main() builds it from the environment, on by default.
+        self.limiter = rate_limiter
         self.orch = Orchestrator(store, catalog, provider, breaker)
         self.test_label = test_label if test_label == TEST_LABEL else None
         self.provider_note = test_label
@@ -68,6 +111,32 @@ class App:
         self._lock = threading.Lock()
         self.started = time.time()
         self.resumed = self.orch.resume_incomplete()  # restart recovery
+        if public is not None and public.examples:
+            self.seed_public_examples()
+
+    # ------------------------------------------------------------------ public demo ownership
+    def readable(self, a: dict, owner: str | None) -> bool:
+        if self.public is None:
+            return True
+        return a.get("public_example") == 1 or (owner is not None and a.get("owner_hash") == owner)
+
+    def writable(self, a: dict, owner: str | None) -> bool:
+        if self.public is None:
+            return True
+        return owner is not None and a.get("owner_hash") == owner and a.get("public_example") != 1
+
+    def seed_public_examples(self) -> list[str]:
+        """Create the read-only examples once, with the deterministic mock (no spend), and mark them public."""
+        orch = Orchestrator(self.store, self.cat, MockProvider())
+        out = []
+        for text in PUBLIC_EXAMPLES:
+            if self.store.q("SELECT 1 FROM analyses WHERE public_example=1 AND text=?", (text,)):
+                continue
+            aid = orch.create(text, None, False, None, None, no_cache=True)
+            orch.run(aid)
+            self.store.mark_public_example(aid)
+            out.append(aid)
+        return out
 
     def submit(self, fn, *args):
         with self._lock:
@@ -82,6 +151,56 @@ class App:
                 with self._lock:
                     self.pending -= 1
         return self.pool.submit(run)
+
+    def model_usage(self, aid: str) -> dict:
+        """M4: which source produced each stage's output, from the event order. The last producer wins:
+        'real_model' (identity verified), 'real_model_unverified' (response lacked identity metadata), 'mock', or
+        'deterministic_fallback' (grammar interpreter; withheld explanation). A stage answered by the mock or by a
+        fallback is never labelled as the real model. A cached real-model answer carries no fresh route evidence and
+        is therefore labelled 'real_model_unverified'."""
+        calls = self.store.llm_calls(aid)
+        actor = {"interpret": "interpreter", "explain": "explainer"}
+        out = {}
+        for stage in ("interpret", "explain"):
+            last, reason = None, None
+            for e in self.store.events(aid):
+                pl = e["payload"]
+                if e["type"] == "llm.call.completed" and pl.get("stage") == stage:
+                    if pl.get("provider") in ("mock", "fault_injection"):
+                        src = "mock"
+                    elif (pl.get("route") or {}).get("verified") is True:
+                        src = "real_model"            # exact model AND provider identity confirmed by the response
+                    else:
+                        src = "real_model_unverified"  # kept for diagnostics, never counted as a verified result
+                    last = (src, pl.get("provider"), pl.get("model"))
+                elif e["type"] == "fallback.used" and e["stage"] == actor[stage]:
+                    last, reason = ("deterministic_fallback", None, None), pl.get("reason")
+            sc = [c for c in calls if c["stage"] == stage]
+            out[stage] = {"source": last[0] if last else "not_called", "provider": last[1] if last else None,
+                          "model": last[2] if last else None, "fallback_reason": reason,
+                          "providers_called": sorted({c["provider"] for c in sc}),
+                          "calls_ok": len([c for c in sc if c["status"] in ("ok", "cached")]),
+                          "calls_failed": len([c for c in sc if c["status"] == "failed"]),
+                          "attempt_errors": len([c for c in sc if c["status"] == "error"]),
+                          "failure_codes": sorted({c["error_code"] for c in sc if c.get("error_code")})}
+        return out
+
+    def usage(self, aid: str) -> dict:
+        """Model calls, tokens, latency and cost for one analysis, from the recorded calls. Cost uses the pinned
+        model's catalogue price (the same snapshot the spending guard uses); mock and fallback work costs nothing."""
+        from .. import model_config
+        calls = [c for c in self.store.llm_calls(aid) if c["status"] in ("ok", "failed", "error")]
+        paid = [c for c in calls if c["provider"] not in ("mock", "fault_injection")]
+        cost = 0.0
+        for c in paid:
+            spec = next((s for s in model_config.CANDIDATES.values()
+                         if c["model"] in (s.model, s.pinned_id)), None)
+            if spec is not None:
+                cost += spec.catalogue_price.cost(int(c["input_tokens"] or 0), int(c["output_tokens"] or 0))
+        return {"model_calls": len(paid), "input_tokens": sum(int(c["input_tokens"] or 0) for c in paid),
+                "output_tokens": sum(int(c["output_tokens"] or 0) for c in paid),
+                "model_latency_ms": round(sum(float(c["latency_ms"] or 0) for c in paid), 1),
+                "cost_usd": round(cost, 6)}
 
     def summary(self, aid: str) -> dict | None:
         a = self.store.get(aid)
@@ -106,7 +225,9 @@ class App:
                 "error": json.loads(a["error_json"]) if a["error_json"] else None,
                 "catalog_sha256": a["catalog_sha256"], "bundle_sha256": a["bundle_sha256"],
                 "prompt_versions": json.loads(a["prompt_versions_json"]),
-                "events_url": f"/api/analyses/{aid}/events", "test_label": self.test_label}
+                "model_usage": self.model_usage(aid), "usage": self.usage(aid),
+                "events_url": f"/api/analyses/{aid}/events", "test_label": self.test_label,
+                **({"public_example": a.get("public_example") == 1} if self.public is not None else {})}
 
 
 def make_handler(app: App):
@@ -125,6 +246,8 @@ def make_handler(app: App):
             self.send_header("Content-Length", str(len(data)))
             if app.test_label:
                 self.send_header("X-ProcessGuard-Test", "fault-injection")
+            if app.public is not None and "Cache-Control" not in (headers or {}):
+                self.send_header("Cache-Control", "no-store")   # visitor data must not sit in shared caches
             for k, v in (headers or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -132,6 +255,50 @@ def make_handler(app: App):
 
         def _err(self, code, error, message=""):
             self._send(code, {"error": error, "message": message})
+
+        # ---------------------------------------------------------------- public demo: HTTPS, CSRF, sessions
+        def _insecure(self, p: str) -> bool:
+            """True (and 403 sent) when public mode is on and the request did not arrive over HTTPS."""
+            if app.public is None or p == "/healthz":
+                return False
+            if forwarded_proto(self.headers.get("X-Forwarded-Proto"), app.limiter.hops) == "https":
+                return False
+            self._err(403, "HTTPS_REQUIRED", "this demo is served over HTTPS only")
+            return True
+
+        def _owner(self) -> str | None:
+            """The visitor's owner hash from a valid, unexpired session cookie; None otherwise (public mode only)."""
+            if app.public is None:
+                return None
+            tok = session_token(self.headers.get("Cookie"))
+            if tok is None:
+                return None
+            h = token_hash(tok)
+            return h if app.store.session_valid(h) else None
+
+        def _ensure_owner(self) -> tuple[str, dict]:
+            """An owner for a new analysis: the current session, or a new one (with the Set-Cookie header)."""
+            owner = self._owner()
+            if owner is not None:
+                return owner, {}
+            tok, h = app.public.new_token()
+            app.store.session_create(h, app.public.ttl_s)
+            return h, {"Set-Cookie": app.public.set_cookie(tok)}
+
+        def _client(self) -> str:
+            return app.limiter.client_id(self.client_address[0], self.headers.get("X-Forwarded-For"))
+
+        def _rate_limited(self, cls: str) -> bool:
+            """Phase 1: True (and a 429 RATE_LIMITED with Retry-After already sent) when this client is over its
+            limit for this class of request. Distinct from the queue's 429 BUDGET_EXCEEDED."""
+            if app.limiter is None:
+                return False
+            wait = app.limiter.check(self._client(), cls)
+            if wait is None:
+                return False
+            self._send(429, {"error": "RATE_LIMITED", "message": f"too many {cls} requests from this client; "
+                             f"retry in {retry_after_header(wait)} s"}, headers={"Retry-After": retry_after_header(wait)})
+            return True
 
         def _body(self):
             n = int(self.headers.get("Content-Length") or 0)
@@ -150,7 +317,7 @@ def make_handler(app: App):
                 return self._err(404, "NOT_FOUND", path)
             if not f.is_file():
                 # Only the app's own routes fall back to the SPA; anything else stays a real 404.
-                if not re.fullmatch(r"/|/history|/a/an_[0-9a-f]{16}", path.split("?")[0]):
+                if not re.fullmatch(r"/|/history|/tour|/a/an_[0-9a-f]{16}", path.split("?")[0]):
                     return self._err(404, "NOT_FOUND", path)
                 f = root / "index.html"
             ctype = STATIC_TYPES.get(f.suffix, "application/octet-stream")
@@ -162,8 +329,15 @@ def make_handler(app: App):
             u = urlparse(self.path)
             qs = parse_qs(u.query)
             p = u.path.rstrip("/") or "/"
+            if self._insecure(p):
+                return
+            if p == "/mcp":
+                return self._send(405, {"error": "METHOD_NOT_ALLOWED", "message": "MCP: POST one JSON-RPC message"},
+                                  headers={"Allow": "POST"})
             if not (p.startswith("/api") or p == "/healthz"):
                 return self._static(u.path)
+            if p != "/healthz" and self._rate_limited("read"):
+                return
             try:
                 if p == "/healthz":
                     br = app.orch.breaker.state()
@@ -172,9 +346,12 @@ def make_handler(app: App):
                                                     "version": app.cat.raw["catalog_version"]},
                         "model_mode": "mock" if br["open"] or app.orch.provider.name == "mock" else "provider",
                         "provider": app.orch.provider.name, "circuit_breaker": br,
+                        # M5: the configured model id, so the UI never has to assume one (no token, no network)
+                        "model": getattr(app.orch.provider, "model", None),
                         "persistence": app.store.persistence, "schema_versions": app.store.schema_versions(),
                         "journal_mode": app.store.journal_mode, "test_label": app.test_label,
-                        "provider_note": app.provider_note})
+                        "provider_note": app.provider_note, "rate_limit": app.limiter is not None,
+                        "public_demo": app.public is not None})
                 if p == "/api/version":
                     return self._send(200, {"app_version": APP_VERSION, "catalog_version": app.cat.raw["catalog_version"],
                                             "catalog_content_sha256": app.cat.content_sha256,
@@ -204,18 +381,27 @@ def make_handler(app: App):
                             vals[s][m] = {"value": cv.value, "json_paths": list(cv.json_paths)}
                     return self._send(200, {"config_id": cid, "values": vals,
                                             "provenance": {s: app.cat.provenance(s, cid) for s in app.cat.scenarios}})
+                if p == "/api/sweep":   # context only: the pipeline never reads the sweep (processguard/sweep.py)
+                    return self._send(200, SWEEP.load())
                 if p == "/api/analyses":
                     ids = [i for i in (qs.get("ids") or [""])[0].split(",") if i][:100]
                     if not ids and qs.get("recent"):
                         n = max(1, min(100, int((qs.get("recent") or ["20"])[0] or 20)))
-                        ids = [r[0] for r in app.store.q("SELECT id FROM analyses ORDER BY created_at DESC, rowid DESC LIMIT ?", (n,))]
+                        if app.public is None:
+                            ids = [r[0] for r in app.store.q("SELECT id FROM analyses ORDER BY created_at DESC, rowid DESC LIMIT ?", (n,))]
+                        else:   # only this visitor's analyses, then the read-only public examples
+                            owner = self._owner()
+                            ids = (app.store.recent_owned(owner, n) if owner else []) + app.store.public_examples()
+                    if app.public is not None:
+                        owner = self._owner()
+                        ids = [i for i in ids if (r := app.store.get(i)) is not None and app.readable(r, owner)]
                     return self._send(200, {"analyses": [s for s in (app.summary(i) for i in ids) if s]})
                 m = re.fullmatch(r"/api/analyses/(an_[0-9a-f]{16})(?:/(events|claims|trace|report|bundle))?", p)
                 if not m:
                     return self._err(404, "NOT_FOUND", p)
                 aid, sub = m.group(1), m.group(2)
                 a = app.store.get(aid)
-                if a is None:
+                if a is None or not app.readable(a, self._owner()):   # not yours: identical to a missing analysis
                     return self._err(404, "NOT_FOUND", aid)
                 if sub is None:
                     return self._send(200, app.summary(aid))
@@ -262,8 +448,18 @@ def make_handler(app: App):
                         return self._err(500, "INTERNAL", "bundle hash mismatch")
                     return self._send(200, b, headers={"X-Bundle-SHA256": h})
                 if sub == "events":
-                    return self._sse(aid, int(self.headers.get("Last-Event-ID") or (qs.get("after") or ["0"])[0]),
-                                     float((qs.get("timeout") or ["60"])[0]))
+                    last = int(self.headers.get("Last-Event-ID") or (qs.get("after") or ["0"])[0])
+                    tmo = float((qs.get("timeout") or ["60"])[0])
+                    if app.limiter is None:
+                        return self._sse(aid, last, tmo)
+                    client = self._client()
+                    if not app.limiter.open_stream(client):
+                        return self._send(429, {"error": "RATE_LIMITED", "message": "too many open event streams "
+                                                "from this client; close one and retry"}, headers={"Retry-After": "5"})
+                    try:
+                        return self._sse(aid, last, tmo)
+                    finally:
+                        app.limiter.close_stream(client)
             except Exception as e:  # noqa: BLE001
                 return self._err(500, "INTERNAL", f"{type(e).__name__}: {e}")
 
@@ -296,12 +492,22 @@ def make_handler(app: App):
         # ---------------------------------------------------------------- POST
         def do_POST(self):
             p = urlparse(self.path).path.rstrip("/")
+            if self._insecure(p):
+                return
             try:
                 body = self._body()
             except OverflowError:
                 return self._err(413, "VALIDATION_FAILED", "body too large")
             except ValueError:
                 return self._err(400, "VALIDATION_FAILED", "body is not valid JSON")
+            if p == "/mcp":
+                return self._mcp(body)
+            if app.public is not None and not csrf_ok(app.public, self.headers.get("Origin"),
+                                                      self.headers.get("Sec-Fetch-Site")):
+                return self._err(403, "CSRF_REJECTED", "cross-origin or origin-less request refused")
+            # Phase 1: preview is cheap and deterministic; every other API POST starts or resumes an analysis.
+            if p.startswith("/api") and self._rate_limited("preview" if p == "/api/interpret/preview" else "work"):
+                return
             try:
                 if p == "/api/interpret/preview":
                     # Live "what I understood" preview: deterministic grammar + validator only. Nothing is stored,
@@ -321,25 +527,43 @@ def make_handler(app: App):
                         return self._err(400, "VALIDATION_FAILED", "text (string) is required")
                     if len(body["text"]) > 2000:
                         return self._err(413, "VALIDATION_FAILED", "text exceeds 2000 characters")
+                    idem, parent, cookie = self.headers.get("Idempotency-Key"), body.get("parent_analysis_id"), {}
+                    if app.public is not None:
+                        owner, cookie = self._ensure_owner()
+                        idem = scoped_idempotency_key(owner, idem) if idem else None
+                        pa = app.store.get(parent) if isinstance(parent, str) else None
+                        parent = parent if pa is not None and app.readable(pa, owner) else None
                     aid = app.orch.create(body["text"], body.get("form"), bool(body.get("review_before_run", True)),
-                                          self.headers.get("Idempotency-Key"), body.get("parent_analysis_id"))
+                                          idem, parent)
+                    if app.public is not None:
+                        app.store.claim_owner(aid, owner)
+                        if not app.writable(app.store.get(aid), owner):   # defensive: never hand out another's id
+                            return self._err(409, "CONFLICT", "idempotency key already used")
                     if app.store.get(aid)["state"] == "RECEIVED":
                         app.submit(app.orch.run, aid)
                     return self._send(202, {"id": aid, "state": app.store.get(aid)["state"],
-                                            "events_url": f"/api/analyses/{aid}/events"})
+                                            "events_url": f"/api/analyses/{aid}/events"}, headers=cookie)
                 m = re.fullmatch(r"/api/analyses/(an_[0-9a-f]{16})/(confirm|clarify|rerun)", p)
                 if not m:
                     return self._err(404, "NOT_FOUND", p)
                 aid, action = m.groups()
                 a = app.store.get(aid)
-                if a is None:
+                owner = self._owner()
+                if a is None or not app.readable(a, owner):           # not yours: identical to a missing analysis
                     return self._err(404, "NOT_FOUND", aid)
-                if action == "rerun":
+                if action == "rerun":   # a rerun is a NEW analysis owned by the requester (public examples too)
+                    cookie = {}
+                    if app.public is not None:
+                        owner, cookie = self._ensure_owner()
                     new = app.orch.create(a["text"], json.loads(a["form_json"]) if a["form_json"] else None,
                                           bool(a["review_before_run"]), None, aid, no_cache=True)
+                    if app.public is not None:
+                        app.store.claim_owner(new, owner)
                     app.submit(app.orch.run, new)
                     return self._send(202, {"id": new, "state": "RECEIVED", "parent_analysis_id": aid,
-                                            "events_url": f"/api/analyses/{new}/events"})
+                                            "events_url": f"/api/analyses/{new}/events"}, headers=cookie)
+                if not app.writable(a, owner):    # readable but not writable: a public example
+                    return self._err(403, "READ_ONLY", "public examples are read-only; rerun creates your own copy")
                 if action == "confirm":
                     if a["state"] != "VALIDATED" or a["confirmed"]:
                         return self._err(409, "CONFLICT", f"cannot confirm in state {a['state']}")
@@ -368,6 +592,28 @@ def make_handler(app: App):
             except Exception as e:  # noqa: BLE001
                 return self._err(500, "INTERNAL", f"{type(e).__name__}: {e}")
 
+        def _mcp(self, body):
+            """Model Context Protocol (mcp.py). No cookies are read or set, so CSRF does not apply; a browser Origin
+            must still be this deployment's own. Rate limited like any other work request."""
+            from . import mcp
+            if not mcp.origin_allowed(app, self.headers.get("Origin")):
+                return self._err(403, "ORIGIN_REJECTED", "MCP requests from this origin are refused")
+            asks = isinstance(body, dict) and body.get("method") == "tools/call" and \
+                isinstance(body.get("params"), dict) and body["params"].get("name") == "ask_processguard"
+            if self._rate_limited("work" if asks else "read"):   # only an analysis counts as work
+                return
+            try:
+                code, out = mcp.handle(app, body)
+            except Exception as e:  # noqa: BLE001
+                return self._send(200, mcp._rpc_error(body.get("id") if isinstance(body, dict) else None, -32603,
+                                                      f"internal error: {type(e).__name__}"))
+            if out is None:
+                self.send_response(202)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            return self._send(code, out)
+
         @staticmethod
         def _safe(fn, *args):
             try:
@@ -384,11 +630,21 @@ def serve(app: App, host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPS
     return srv
 
 
+CONTAINER_MARKERS = ("/.dockerenv", "/run/.containerenv")   # Docker, Podman
+
+
+def in_container(env=os.environ) -> bool:
+    """True inside a Docker or Podman container, or a Hugging Face Space (its runtime sets SPACE_ID and creates no
+    marker file). Used only to decide whether PG_BIND_HOST may leave loopback."""
+    return any(Path(m).exists() for m in CONTAINER_MARKERS) or bool(env.get("SPACE_ID", "").strip())
+
+
 def bind_host() -> str:
-    """Loopback by default. PG_BIND_HOST is honoured only inside a container (/.dockerenv exists), where the
-    container network is private and docker-compose publishes the port on the host's 127.0.0.1 only."""
+    """Loopback by default. PG_BIND_HOST is honoured only inside a container, where the container network is private
+    and docker-compose publishes the port on the host's 127.0.0.1 only (or, on a Hugging Face Space, the Space's own
+    HTTPS proxy is the only way in)."""
     want = os.environ.get("PG_BIND_HOST", "127.0.0.1")
-    if want != "127.0.0.1" and not Path("/.dockerenv").exists():
+    if want != "127.0.0.1" and not in_container():
         print(f"PG_BIND_HOST={want!r} ignored outside a container; binding 127.0.0.1", flush=True)
         return "127.0.0.1"
     return want
@@ -399,11 +655,15 @@ def main():
     ap.add_argument("--port", type=int, default=8000)
     a = ap.parse_args()
     provider, label = provider_from_env()
-    app = App(Store(), Catalog.load(), provider, label)
+    limiter = RateLimiter.from_env(os.environ)   # Phase 1: on by default; an invalid setting stops the server
+    public = public_demo_from_env(os.environ, limiter, label)   # None unless PG_PUBLIC_DEMO=1; fails closed
+    app = App(Store(public_demo=public is not None), Catalog.load(), provider, label, rate_limiter=limiter,
+              public=public)
     host = bind_host()
     srv = serve(app, host, a.port)
     print(f"ProcessGuard API on http://{host}:{a.port} persistence={app.store.persistence['mode']}"
-          + (f" [{label}]" if label else ""), flush=True)
+          + f" rate_limit={'on' if limiter else 'off'}"
+          + (f" public_demo={public.origin}" if public else "") + (f" [{label}]" if label else ""), flush=True)
     srv.serve_forever()
 
 

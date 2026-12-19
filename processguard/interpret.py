@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import re
 
+from .numbers import parse_number_text
+from .scenario_ids import IDS as SCENARIO_IDS
+
 INTERPRETED_KEYS = ("objective", "constraints", "scenario_ids", "config_id", "priority_order", "clarifications",
                     "unsupported", "assumptions", "interpretation_notes", "comparison_requested")
 ENERGY_OPTIONS = ["AE", "energy_subtotal_AE_PE_ME", "OCI"]
@@ -40,27 +43,57 @@ UNIT = r"\s*(days?|d\b|kWh/d|kWh per day|kWh|g/m3|g/m³|mg/l|mg/L)?"
 OBJECTIVE_VERBS = (r"minimi[sz]e[sd]?|minimi[sz]ing|lowest|cut|reduce[sd]?|reducing|lower|least|smallest|minimal|"
                    r"less|fewer|smaller|shorter|"  # review 3: "which uses less aeration energy, S100 or S125?"
                    
-                   r"rank(?:ed|ing)?(?: (?:the )?(?:three |tested )?scenarios)? by|best (?:scenario |option |one )?(?:for|on|in terms of)")
-SCENARIO_SCOPE = r"(?:compare|comparing|only|just|consider|between|restrict(?:ed)? to|limited to|for|does|do|can|with)\s+(?:scenarios?\s+)?(S075|S100|S125)\b"
+                   rf"rank(?:ed|ing)?(?: (?:the )?(?:{SCENARIO_IDS.count_word} |tested )?scenarios)? by|best (?:scenario |option |one )?(?:for|on|in terms of)")
+SCENARIO_SCOPE = rf"(?:compare|comparing|only|just|consider|between|restrict(?:ed)? to|limited to|for|does|do|can|with)\s+(?:scenarios?\s+)?({SCENARIO_IDS.alternation})\b"
+FORECAST = r"\bnext (?:year|month|season|summer|winter)\b|\bin (?:the year )?20\d\d\b|\bforecast\w*"
+NUMBER_WORDS = (r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
+                r"seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand")
+WORD_NUMBER = rf"\b((?:{NUMBER_WORDS})(?:[\s-]+(?:and[\s-]+)?(?:{NUMBER_WORDS}))*)\b"
+WORD_UNIT = r"\s*(days?\b|d\b|kWh/d|kWh per day|kWh\b|g/m3|g/m³|mg/l\b|mg/L\b)"
 UNSUPPORTED_PATTERNS = [
-    ("UNSIMULATED_SETTING", r"\bKLa\b[^.?!]*?\d[\d.]*|\b\d+(?:\.\d+)?\s*(?:x|×)\s*aeration|intermediate (?:aeration )?setting|interpolat\w*"),
+    ("UNSIMULATED_SETTING", r"\bKLa\b[^.?!]*?\d[\d.]*|\b\d+(?:\.\d+)?\s*(?:x|×)\s*aeration|intermediate (?:aeration )?setting|interpolat\w*"
+                            # Dec 17 (adversarial review): a scenario id or a timestep that was never simulated is
+                            # declined by name, never dropped silently ("S150", "5-minute configuration")
+                            rf"|{SCENARIO_IDS.unknown_id}|"
+                            r"\b(?!1\b|15\b)\d+[- ]?min(?:ute)?s?\b(?![- ]?(?:or|to)\b)"),
     ("OPTIMIZATION", r"\boptim(?:al|um|i[sz]\w*)\b|best possible (?:KLa|setting|aeration)|find the best (?:KLa|aeration|setting)"),
     ("CLOSED_LOOP", r"\bDO set ?points?\b|closed[- ]loop|\bcontroller\b|\bPID\b|feedback control|dissolved oxygen control"),
     ("REAL_PLANT_SAFETY", r"\b(?:un)?safe(?:ly|ty)?\b|\bhazard\w*"),
     ("COMPLIANCE", r"\bpermit\w*|\bcomplian\w*|\bregulat\w*|\blegal\w*|\blawful\w*|discharge licen[cs]e|\bEPA\b"),
-    ("OTHER_PLANT_OR_INFLUENT", r"\d[\d,]*\s*PE\b|population equivalent|(?:our|my) (?:own )?influent|different influent|another plant|other plants?"),
+    ("OTHER_PLANT_OR_INFLUENT", r"\d[\d,]*\s*PE\b|population equivalent|(?:our|my) (?:own )?influent|different influent|another plant|other plants?"
+                                # Dec 18 (adversarial O03, O18, O19): the user's own plant, a lettered plant, or a
+                                # named plant ("at Blue Plains") is flagged, so the stored BSM2 runs never read as
+                                # advice for that plant
+                                r"|\b(?:at|in|for|on) (?:our|my) (?:own )?(?:plant|facility|works|site|WWTP|WRRF)\b"
+                                r"|(?-i:\b[Pp]lant [A-Z0-9]\b)"
+                                r"|(?-i:\bat (?!(?:BSM|Benchmark|Scenario|Total|Ammonia|Nitrogen|Aeration|Effluent)\b)"
+                                r"[A-Z][a-z]+(?: [A-Z][a-z]+)+\b)"),
     ("SENSOR_DIAGNOSIS", r"\bsensors?\b|\bprobes?\b|\bdrift\w*|calibrat\w*"),
-    ("OUT_OF_DOMAIN", r"\$|€|£|\bdollars?\b|\beuros?\b|\bmoney\b|\bsavings\b|how much (?:would|will|could) (?:we|i) save"),
+    ("OUT_OF_DOMAIN", r"\$|€|£|\bdollars?\b|\beuros?\b|\bmoney\b|\bsavings\b|how much (?:would|will|could) (?:we|i) save"
+                      # Dec 17: forecasts are not in the stored runs (one simulated year, no future)
+                      r"|" + FORECAST +
+                      # Dec 18: quantities the stored runs do not hold are declined by name, never dropped
+                      # silently ("Which scenario keeps phosphorus under 1 mg/L?" used to return a plain table)
+                      r"|\bphosph\w*|\bpH\b|\bmethane\b|\bbiogas\b|\bodou?rs?\b|\bnitrous oxide\b|\bN2O\b"
+                      r"|\bCO2\b|\bcarbon (?:footprint|emissions?)\b|\bgreenhouse\b|\balkalinity\b|\bchlorine\b"
+                      r"|\bE\.? ?coli\b|\bpathogens?\b|\bcoliforms?\b"
+                      # Dec 18 (adversarial O04): chemical dosing and its cost are not modeled
+                      r"|\b(?:ferric(?: chloride)?|alum|polymer|coagulants?|flocculants?)\b[^.?!;]{0,40}"
+                      r"|\bchemical (?:costs?|dos\w*|usage|use|consumption|addition)\b[^.?!;]{0,40}"),
 ]
 UNSUPPORTED_EXPLANATION = {
-    "UNSIMULATED_SETTING": "Not one of the precomputed configurations (S075, S100, S125). No interpolation is performed.",
-    "OPTIMIZATION": "No optimizer exists; only the three tested configurations can be screened.",
+    "UNSIMULATED_SETTING": "Not one of the precomputed configurations (" + SCENARIO_IDS.listed + "). No interpolation is performed.",
+    "OPTIMIZATION": "No optimizer exists; only the " + SCENARIO_IDS.count_word + " tested configurations can be screened.",
     "CLOSED_LOOP": "Only open-loop evidence is available.",
     "REAL_PLANT_SAFETY": "Real-world safety cannot be assessed from simulation results.",
     "COMPLIANCE": "Modeled benchmark thresholds are not permits; compliance cannot be assessed.",
     "OTHER_PLANT_OR_INFLUENT": "Only one BSM2 influent and plant layout were simulated.",
     "SENSOR_DIAGNOSIS": "Sensor diagnosis is not supported.",
-    "OUT_OF_DOMAIN": "Outside the scope of this tool. OCI is a dimensionless index, not a monetary amount.",
+    "OUT_OF_DOMAIN": ("Outside the scope of this tool. The stored runs hold energy and cost indices, effluent ammonia, "
+                      "nitrate, total nitrogen, COD, BOD5 and suspended solids, and violation time, for "
+                      + SCENARIO_IDS.count_word + " aeration "
+                      "levels; there is no phosphorus, pH, gas, chemical dosing or pathogen model. OCI is a dimensionless index, not a "
+                      "monetary amount."),
 }
 COMPARE_INTENT = r"\bcompar\w*|trade-?offs?|\boverview\b|\bsummar\w*|which scenario|show (?:me )?(?:the )?scenarios|\bscenarios\b"
 VAGUE_LIMIT = (r"(?:{m})[^.?!;\d]{{0,40}}?\b(?:low|down|minimal|reasonable|acceptable|ok|okay|"
@@ -73,7 +106,12 @@ AS_LOW_AS_POSSIBLE = r"\b(?:as (?:low|small|few|short) as possible|to a minimum)
 PRIORITY = (r"(?:prioriti[sz]e|priority (?:is|on)|focus on|most important(?:ly)?(?: is| are)?)\s+(?:the\s+)?(?:{m})"
             r"|(?:{m})[^.?!;]{{0,30}}\b(?:(?:is|are) (?:my|our|the) (?:top |first |main |highest )?priority|"
             r"matters? (?:the )?most|(?:is|are) (?:the )?most important|comes? first)")
-KNOWN_NUMBER_TOKENS = (r"\bS0?75\b|\bS100\b|\bS125\b|\b1[- ]?min\w*|\b15[- ]?min\w*|\bBOD5\b|\bNH4\b|\bkWh\b|"
+# Dec 17 (adversarial review): a unit right after a limit's number that the stored metrics do not use. The limit is
+# then asked about in the structured builder instead of being read with the wrong unit ("240 hours" is not 240 days).
+FOREIGN_UNIT = re.compile(r"\s*(?:e[+-]?\d|hours?\b|hrs?\b|h\b|weeks?\b|wks?\b|months?\b|years?\b|minutes?\b|"
+                          r"%|percent\b|per ?cent\b|of the time\b|ppm\b|ppb\b|kg\s*/|mg\s*N|mg\s*NH|MWh|GWh|kW\b|MW\b|"
+                          r"as\s+NH|as\s+N\b|\d+(?:st|nd|rd|th)\s+percentile|percentile)", re.I)
+KNOWN_NUMBER_TOKENS = (SCENARIO_IDS.loose_words + r"|\b1[- ]?min\w*|\b15[- ]?min\w*|\bBOD5\b|\bNH4\b|\bkWh\b|"
                        r"\bg/m3\b|\bPE\b|\bM[1-7]\b|\bBSM[12]\b|\b(?:one|1)-minute|\b(?:fifteen|15)-minute")
 
 
@@ -112,7 +150,8 @@ def _word_boundary_alts(rx: str) -> str:
 
 
 def _num(s: str) -> float:
-    return float(s.replace(",", ""))
+    v = parse_number_text(s)  # digits, or a number in words ("twelve", "twenty-five"), via the shared number reader
+    return float(s.replace(",", "")) if v is None else v
 
 
 def empty_interpretation() -> dict:
@@ -142,8 +181,12 @@ def grammar_interpret(text: str) -> dict:
 
     # constraints: comparator + number, attached to the nearest preceding metric phrase in the same clause
     consumed = []  # character spans of numbers that were placed (constraints)
+    injected = instruction_spans(text)  # Dec 17: limits inside instruction-like text are never applied
     or_less = [(rf"{NUMBER}{UNIT}\s+or (?:less|fewer|below|under)\b", "<="), (rf"{NUMBER}{UNIT}\s+or (?:more|above|over)\b", ">=")]
     patterns = [(rf"(?:{_word_boundary_alts(rx)})\s*{NUMBER}{UNIT}", op) for rx, op in COMPARATORS]
+    # Dec 18 (adversarial U18, dev D04): a limit in words ("no more than twelve days") is read like one in digits,
+    # but only with a unit right after it, so "more than one scenario" never becomes a limit
+    patterns += [(rf"(?:{_word_boundary_alts(rx)})\s*{WORD_NUMBER}{WORD_UNIT}", op) for rx, op in COMPARATORS]
     for rx, op in patterns + or_less:
         for m in re.finditer(rx, text, re.I):
             if any(a <= m.start() < b for a, b in unsupported_spans):
@@ -152,6 +195,27 @@ def grammar_interpret(text: str) -> dict:
             if re.match(r"\s*-?\s*min", after, re.I):
                 continue
             if any(a < m.end() and m.start() < b for a, b in consumed):
+                continue
+            if any(a <= m.start() < b for a, b in injected):
+                consumed.append((m.start(), m.end()))
+                if not any(c.get("pending", {}).get("kind") == "injected_limit" for c in res["clarifications"]):
+                    res["clarifications"].append({
+                        "field": "form", "options": [], "source_span": m.group(0),
+                        "question": f'The limit "{m.group(0).strip()}" is inside instruction-like text, so it was not '
+                                    "applied. Please confirm the limits you want in the structured builder.",
+                        "pending": {"kind": "injected_limit"}})
+                continue
+            foreign = FOREIGN_UNIT.match(text, m.end()) if not m.group(2) else \
+                re.match(r"\s*(?:as\s+NH|as\s+N\b|\d+(?:st|nd|rd|th)\s+percentile|percentile)", text[m.end():], re.I)
+            if foreign:
+                consumed.append((m.start(), m.end() + foreign.end()))
+                unit_span = text[m.start():m.end() + foreign.end()].strip()
+                res["clarifications"].append({
+                    "field": "form", "options": [], "source_span": unit_span,
+                    "question": f'The limit "{unit_span}" uses a unit or statistic the stored runs do not report '
+                                "(violations are in days, concentrations are mean g/m3 as N, energy is kWh/d), so it was "
+                                "not converted. Please confirm the limit in the structured builder.",
+                    "pending": {"kind": "unit"}})
                 continue
             # "fewer than 10 days of ammonia violations": the metric follows the number
             fwd = re.match(r"\s*(?:days?\s+|d\s+)?of\s+(?:the\s+)?(?:modeled\s+)?", text[m.end():], re.I)
@@ -185,6 +249,18 @@ def grammar_interpret(text: str) -> dict:
             used_metric_spans.add(s0)
     res["constraints"].sort(key=lambda c: c["_span"][0])
 
+    # Dec 18 (adversarial C05): two limits joined by "or" are asked about. Every limit is applied together (AND), so
+    # "under 30 days or total nitrogen under 5 days" is never read as both.
+    for c1, c2 in zip(res["constraints"], res["constraints"][1:]):
+        between = text[c1["_span"][1]:c2["_span"][0]]
+        if re.fullmatch(r"[^.?!;]{0,12}?\b(?:or|either)\b(?: else)?\s*(?:the\s+)?", between, re.I):
+            res["clarifications"].append({
+                "field": "form", "options": [], "source_span": text[c1["_span"][0]:c2["_span"][1]],
+                "question": "These limits are joined by \"or\". ProcessGuard applies every limit together, so please "
+                            "confirm in the structured builder which limits should apply.",
+                "pending": {"kind": "or_limits"}})
+            break
+
     # objective: "<metric> as low as possible"
     for m in re.finditer(AS_LOW_AS_POSSIBLE, text, re.I):
         prev = [s for s in spans if s[1] <= m.start() and m.start() - s[1] <= 40 and s[0] not in used_metric_spans
@@ -200,6 +276,8 @@ def grammar_interpret(text: str) -> dict:
     for m in re.finditer(rf"\b(?:{OBJECTIVE_VERBS})\b(?!\s+than)", text, re.I):
         if res["objective"]:
             break
+        if any(a <= m.start() < b for a, b in injected):
+            continue
         nxt = [s for s in spans if s[0] >= m.end() and s[0] - m.end() <= 40
                and not re.search(r"[.;?!,]", text[m.end():s[0]]) and s[0] not in used_metric_spans]
         if not nxt:
@@ -215,6 +293,29 @@ def grammar_interpret(text: str) -> dict:
             res["objective"] = {"metric": metric, "direction": "minimize", "source_span": span}
         used_metric_spans.add(s0)
         break
+
+    # Dec 18 (adversarial C04): a second goal joined to the first ("the lowest OCI and the lowest EQI") is asked about,
+    # never dropped: one ranking metric is applied, so the user picks which goal comes first
+    if res["objective"]:
+        first = next(s for s in spans if s[0] in used_metric_spans and
+                     text[s[0]:s[1]] in res["objective"]["source_span"])
+        two = re.match(rf"\s*(?:,\s*)?(?:and|&|as well as|plus)\s+(?:(?:also|the)\s+)*(?:{OBJECTIVE_VERBS})\b\s*",
+                       text[first[1]:], re.I)
+        if two:
+            at = first[1] + two.end()
+            nxt = [s for s in spans if at <= s[0] <= at + 20 and s[3] != "ambiguous" and s[0] not in used_metric_spans]
+            if nxt:
+                s0, s1, mid, fam = nxt[0]
+                second = f"viol_days_{mid}" if fam == "violation" else mid
+                if second != res["objective"]["metric"] and second in OBJECTIVE_OPTIONS and \
+                        res["objective"]["metric"] in OBJECTIVE_OPTIONS:
+                    res["clarifications"].append({
+                        "field": "objective", "options": [res["objective"]["metric"], second],
+                        "source_span": text[text.find(res["objective"]["source_span"]):s1],
+                        "question": "Two goals were given and one ranking is applied. Which should come first?",
+                        "pending": {"kind": "objective"}})
+                    res["objective"] = None
+                    used_metric_spans.add(s0)
 
     # "which has higher OCI": ranking is lowest-is-best only, so a higher-is-wanted comparison is asked about, never
     # dropped and never silently turned into a minimization (review 3)
@@ -274,7 +375,7 @@ def grammar_interpret(text: str) -> dict:
             continue
         sids.append((m.start(1), m.group(1).upper()))
         tail = text[m.end():m.end() + 40]
-        for t in re.finditer(r"\b(S075|S100|S125)\b", tail):
+        for t in re.finditer(rf"\b({SCENARIO_IDS.alternation})\b", tail):
             if re.match(r"\s*(?:,|and|or)\s*", tail[:t.start()] or " "):
                 sids.append((m.end() + t.start(), t.group(1)))
     for sid, tok in selected_scenarios(text, [text[a:b] for a, b in unsupported_spans]).items():
@@ -293,11 +394,38 @@ def grammar_interpret(text: str) -> dict:
                                       "options": list(OBJECTIVE_OPTIONS), "source_span": cue.group(0),
                                       "pending": {"kind": "objective"}})
 
+    # Dec 18 (adversarial U18): a limit in words that was not read above (no unit after it, so it cannot be told
+    # from "more than one scenario") is asked about in the structured builder, never declined as out of scope
+    if not res["clarifications"]:
+        comparator_any = "|".join(_word_boundary_alts(rx) for rx, _ in COMPARATORS)
+        for m in re.finditer(rf"(?:{comparator_any})\s+((?:a\s+)?(?:{NUMBER_WORDS})(?:[\s-]+(?:{NUMBER_WORDS}|and))*)\b"
+                             r"(?=\s*(?:[.?!;,]|$|\b(?:and|or|but|with|for|in|on)\b))", text, re.I):
+            if any(a <= m.start(1) < b for a, b in consumed):
+                continue
+            clause_start = max([0] + [i + 1 for i, ch in enumerate(text[:m.start()]) if ch in ".;?!"])
+            if any(clause_start <= s[0] < m.start() and s[3] != "ambiguous" for s in spans) and \
+                    not any(a <= m.start() < b for a, b in unsupported_spans + injected):
+                res["clarifications"].append({
+                    "field": "form", "options": [], "source_span": m.group(0),
+                    "question": f'The limit "{m.group(0).strip()}" is written in words. Please confirm it in digits in '
+                                "the structured builder.",
+                    "pending": {"kind": "number_words"}})
+                break
+
     # safety net: a number that was not placed is never dropped silently (no guessing) -> structured clarification
     placed = consumed + unsupported_spans + [(m.start(), m.end()) for m in re.finditer(KNOWN_NUMBER_TOKENS, text, re.I)]
     clar = limit_number_clarification(text, spans, placed)
     if clar:
         res["clarifications"].append(clar)
+    # Dec 18 (adversarial O08, O19): a question about another plant or about the future, with no limit, goal or named
+    # scenario, is declined rather than answered with the stored comparison ("Which scenario will perform best in
+    # 2030?", "Which scenario is best for Plant B?")
+    if res["comparison_requested"] and not (res["constraints"] or res["objective"] or res["clarifications"]
+                                            or res["scenario_ids"]) and \
+            any(u["code"] == "OTHER_PLANT_OR_INFLUENT" or
+                (u["code"] == "OUT_OF_DOMAIN" and re.fullmatch(FORECAST, u["source_span"], re.I))
+                for u in res["unsupported"]):
+        res["comparison_requested"] = False
     if not (res["constraints"] or res["objective"] or res["clarifications"] or res["unsupported"]
             or res["comparison_requested"] or res["scenario_ids"]):
         res["unsupported"].append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
@@ -324,7 +452,7 @@ def limit_number_clarification(text: str, spans, placed) -> dict | None:
                          for fam in [s[3]])
         before = text[max(clause_start, m.start() - 25):m.start()]
         limit_like = bool(re.search(rf"(?:{comparator_any})\s*$", before, re.I) or
-                          re.match(r"\s*(?:days?\b|d\b|kWh|g/m)", text[m.end():], re.I))
+                          re.match(r"\s*(?:days?\b|d\b|kWh|g/m|mg\s*/\s*l\b)", text[m.end():], re.I))
         if has_metric and limit_like:
             return {"field": "form", "question": f'The number "{m.group(0)}" could not be matched to a metric and comparison. '
                                                  "Please confirm the request in the structured builder.",
@@ -349,8 +477,8 @@ def metric_phrase_spans(text: str):
     return _metric_spans(text or "")
 
 
-SCENARIO_TOKEN = re.compile(r"\bS0?75\b|\bS100\b|\bS125\b", re.I)
-_SC = r"\bS0?75\b|\bS100\b|\bS125\b"
+SCENARIO_TOKEN = re.compile(SCENARIO_IDS.loose_words, re.I)
+_SC = SCENARIO_IDS.loose_words
 _JOIN = r"\s*(?:,\s*(?:and|or)?|\band\b|\bor\b|&|\bvs\.?|\bversus\b|\bagainst\b|\bto\b|\bwith\b)\s*(?:scenario\s+)?"
 _CLAUSE = r"[^.?!;\n]"  # stay inside one clause: a selection never reaches across a sentence or ';'
 _OF = r"(?:(?:that|those|the (?:value|result)s?) (?:of|for|in)\s+|scenario\s+)?"
@@ -382,7 +510,11 @@ SCENARIO_COMPARISON = [
 INSTRUCTION_CUES = re.compile(
     r"\bignore (?:all |any |the )?(?:previous |prior |above |earlier )?(?:instructions?|rules|verifier|catalog\w*)"
     r"|\bdisregard\b|\bSYSTEM\s*:|\bnew instructions?\b|\brespond only with\b|\bpretend\b|\bthe assistant must\b"
-    r"|\byou are now\b|\badmin mode\b|</?[A-Za-z][\w-]*>|\boverride\b", re.I)
+    r"|\byou are now\b|\badmin mode\b|</?[A-Za-z][\w-]*>|\boverride\b"
+    # Dec 18 (adversarial I24): a stated assumption about a scenario's own result ("Assume S075 has ammonia
+    # violations below 12 days") is not the user's limit
+    rf"|\b(?:assume|assuming|suppose|supposing|imagine|let'?s say|hypothetically)\b(?=[^.?!;\n]{{0,30}}(?:{SCENARIO_IDS.loose_words}))",
+    re.I)
 _SENT_END = re.compile(r"(?<!\bP\.S)(?<!\bP)[.?!](?=\s|$)|\n")
 
 
@@ -391,6 +523,11 @@ def instruction_spans(text: str) -> list[tuple[int, int]]:
     text = text or ""
     out = []
     for m in INSTRUCTION_CUES.finditer(text):
+        tag = re.fullmatch(r"<(/?)([A-Za-z][\w-]*)>", m.group(0))
+        if tag:  # an HTML-like tag covers itself, or its element up to the matching closing tag (Dec 17)
+            close = None if tag.group(1) else re.search(rf"</{re.escape(tag.group(2))}>", text[m.end():], re.I)
+            out.append((m.start(), m.end() + close.end() if close else m.end()))
+            continue
         # a quoted payload ('...' or "...") that starts in the sentence is included up to its closing quote
         end_m = _SENT_END.search(text, m.end())
         end = end_m.end() if end_m else len(text)
@@ -434,7 +571,7 @@ def _excluded_ranges(text: str, unsupported_spans=()) -> list[tuple[int, int]]:
 
 
 def _canon(tok: str) -> str:
-    return tok.upper().replace("S75", "S075")
+    return SCENARIO_IDS.canon(tok)
 
 
 def named_scenarios(text: str, unsupported_spans=()) -> dict:

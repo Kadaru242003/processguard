@@ -40,6 +40,19 @@ export const CONFIG_INFO: Record<string, { key: string; title: string; short: st
   pkg_1min: { key: 'C', title: 'Package bypass routing, 1-minute step', short: 'Package 1-min' },
   pkg_15min: { key: 'D', title: 'Package bypass routing, 15-minute step', short: 'Package 15-min' },
 }
+// M4 review: an application default is never presented as the user's choice
+export const CONFIG_ORIGIN_LABEL: Record<string, string> = {
+  default: 'Application default. Your request did not specify a configuration.',
+  request_text: 'Stated in your request',
+  form: 'Selected in the builder',
+  unrecorded: 'Source not recorded',
+}
+export function configOrigin(request?: { config_origin?: string } | null, interp?: { config_id: string | null; selection_origin?: Record<string, string> } | null): string {
+  if (request?.config_origin) return request.config_origin
+  if (!interp) return 'unrecorded'
+  if (!interp.config_id) return 'default'
+  return interp.selection_origin?.config_id === 'form' ? 'form' : 'request_text'
+}
 export const CONFIG_BY_KEY: Record<string, string> = { A: 'ref_1min', B: 'ref_15min', C: 'pkg_1min', D: 'pkg_15min' }
 
 export const SCENARIO_INFO: Record<string, string> = {
@@ -48,14 +61,14 @@ export const SCENARIO_INFO: Record<string, string> = {
   S125: '1.25x aeration',
 }
 
-export const OUTCOME_INFO: Record<string, { title: string; tone: 'fail' | 'pass' | 'neutral' | 'sens' }> = {
-  INFEASIBLE: { title: 'Infeasible. No tested scenario meets all your limits.', tone: 'fail' },
-  FEASIBLE_UNIQUE: { title: 'Exactly one tested scenario meets all your limits.', tone: 'pass' },
-  FEASIBLE_BEST: { title: 'Several scenarios meet your limits. One ranks best on your objective.', tone: 'pass' },
-  FEASIBLE_TIE: { title: 'Several scenarios meet your limits and tie on your objective.', tone: 'pass' },
-  FEASIBLE_NO_OBJECTIVE: { title: 'Several scenarios meet your limits. No objective was set, so none is ranked.', tone: 'pass' },
-  COMPARISON_ONLY: { title: 'Comparison of the tested scenarios.', tone: 'neutral' },
-  NOT_ANSWERABLE: { title: 'Not answerable from the tested scenarios.', tone: 'neutral' },
+export const OUTCOME_INFO: Record<string, { label: string; title: string; tone: 'fail' | 'pass' | 'neutral' | 'sens' }> = {
+  INFEASIBLE: { label: 'No scenario passes', title: 'Infeasible. No tested scenario meets all your limits.', tone: 'fail' },
+  FEASIBLE_UNIQUE: { label: 'One scenario passes', title: 'Exactly one tested scenario meets all your limits.', tone: 'pass' },
+  FEASIBLE_BEST: { label: 'Best passing scenario', title: 'Several scenarios meet your limits. One ranks best on your objective.', tone: 'pass' },
+  FEASIBLE_TIE: { label: 'Several pass, tied', title: 'Several scenarios meet your limits and tie on your objective.', tone: 'pass' },
+  FEASIBLE_NO_OBJECTIVE: { label: 'Several pass', title: 'Several scenarios meet your limits. No objective was set, so none is ranked.', tone: 'pass' },
+  COMPARISON_ONLY: { label: 'Comparison', title: 'Comparison of the tested scenarios.', tone: 'neutral' },
+  NOT_ANSWERABLE: { label: 'Not answerable', title: 'Not answerable from the tested scenarios.', tone: 'neutral' },
 }
 
 export const STABILITY_LABEL: Record<string, string> = {
@@ -86,9 +99,40 @@ export const UNSUPPORTED_LABEL: Record<string, string> = {
 
 export const STAGES: { id: string; title: string; blurb: string }[] = [
   { id: 'interpret', title: 'Interpret', blurb: 'Your words become a structured request. Every number keeps its source span.' },
-  { id: 'validate', title: 'Validate', blurb: 'Eight code rules. No invented thresholds; vague terms trigger a question.' },
+  { id: 'validate', title: 'Validate', blurb: 'Ten code rules. No invented thresholds; vague terms trigger a question.' },
   { id: 'tools', title: 'Compute', blurb: 'Deterministic tools read precomputed BSM2 results. Nothing is simulated or interpolated.' },
   { id: 'outcome', title: 'Decide', blurb: 'Feasibility, ranking and sensitivity are decided in code, then frozen as claims.' },
   { id: 'explain', title: 'Explain', blurb: 'The explainer may only reference claims. It cannot write its own numbers.' },
   { id: 'verify', title: 'Verify', blurb: 'Eleven independent checks. Any failure means repair or a deterministic fallback.' },
 ]
+
+// M5: who actually produced each stage of an analysis, from the server's per-analysis model_usage. Never assumed.
+export type ModelTone = 'pass' | 'sens' | 'neutral'
+export function modelSourceLabel(stage: 'interpret' | 'explain', u?: { source: string; model: string | null; fallback_reason: string | null } | null): { text: string; tone: ModelTone } {
+  const what = stage === 'interpret' ? 'deterministic rules' : 'a deterministic template'
+  switch (u?.source) {
+    case 'real_model':
+      return { text: `AI model ${u.model}, identity verified`, tone: 'pass' }
+    case 'real_model_unverified':
+      return { text: `AI model ${u.model}, identity not confirmed by the router`, tone: 'sens' }
+    case 'mock':
+      return { text: `No AI model: ${what}`, tone: 'neutral' }
+    case 'deterministic_fallback':
+      return { text: `AI model unavailable${u.fallback_reason ? ` (${u.fallback_reason})` : ''}; ${what} used instead`, tone: 'sens' }
+    case 'not_called':
+      return { text: 'Not needed for this result', tone: 'neutral' }
+    default:
+      return { text: 'Not recorded', tone: 'neutral' }
+  }
+}
+
+// M5: the header describes the configured provider from /healthz, not a hard-coded value.
+export function headerModelLabel(h: { provider: string; model?: string | null; circuit_breaker?: { open: boolean } }): { label: string; title: string; tone: ModelTone } {
+  if (h.provider === 'mock')
+    return { label: 'none (deterministic)', tone: 'neutral', title: 'No AI model is configured. Interpretation uses deterministic rules and explanations use a deterministic template.' }
+  if (h.provider === 'fault_injection')
+    return { label: 'test fault injection', tone: 'sens', title: 'Test build: the model is replaced by deliberately faulty responses.' }
+  if (h.circuit_breaker?.open)
+    return { label: 'unavailable, rules in use', tone: 'sens', title: `${h.model ?? h.provider} failed repeatedly; deterministic rules are used until it recovers.` }
+  return { label: h.model ?? h.provider, tone: 'neutral', title: 'Configured AI model. Each analysis shows whether this model actually answered and whether its identity was verified.' }
+}

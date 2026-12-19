@@ -1,0 +1,130 @@
+{
+ "source_url": "https://router.huggingface.co/v1/models",
+ "retrieved_at_utc": "2026-12-14T08:08:43Z",
+ "http_status": 200,
+ "response_headers": [
+  "HTTP/2 200 ",
+  "content-type: application/json; charset=utf-8",
+  "date: Mon, 14 Dec 2026 08:08:43 GMT",
+  "etag: W/\"47a0b-6ddEJmho9cEf/2MbMCto0EKzObs\"",
+  "x-request-id: Root=1-6b1fa40b-2657c6c579eb0c4d54b7be46"
+ ],
+ "raw_file": "router_models_raw.json",
+ "raw_sha256": "6f9c2385624e93f311e754c7fdc5a945cd983d3f296ac4a46e8260fcbaba524b",
+ "raw_bytes": 293387,
+ "authenticated": false,
+ "candidates": [
+  {
+   "model": "Qwen/Qwen4-35B-A3B",
+   "pinned_id": "Qwen/Qwen4-35B-A3B:deepinfra",
+   "reasoning": {
+    "mandatory": false,
+    "default_enabled": true,
+    "supported_efforts": [
+     "xhigh",
+     "high",
+     "low",
+     "none"
+    ],
+    "default_effort": "high"
+   },
+   "provider_entry": {
+    "provider": "deepinfra",
+    "status": "live",
+    "context_length": 1048576,
+    "is_free": false,
+    "supports_tools": true,
+    "supports_structured_output": true,
+    "first_token_latency_ms": 290,
+    "throughput": 147,
+    "is_model_author": false,
+    "provider_name": "DeepInfra",
+    "uptime_last_day_percent": 100,
+    "quantization": "fp4",
+    "max_completion_tokens": 943718,
+    "supported_parameters": [
+     "reasoning",
+     "include_reasoning",
+     "max_tokens",
+     "temperature",
+     "top_p",
+     "stop",
+     "frequency_penalty",
+     "presence_penalty",
+     "repetition_penalty",
+     "top_k",
+     "seed",
+     "min_p",
+     "logit_bias",
+     "response_format",
+     "structured_outputs",
+     "tools",
+     "tool_choice",
+     "reasoning_effort"
+    ],
+    "pricing": {
+     "input": 0.06,
+     "output": 0.36,
+     "input_cache_read": 0.003
+    }
+   }
+  },
+  {
+   "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+   "pinned_id": "deepseek-ai/DeepSeek-V4.1-Flash-1017:cohere",
+   "reasoning": {
+    "mandatory": false,
+    "default_enabled": true,
+    "supported_efforts": [
+     "max",
+     "high",
+     "low",
+     "none"
+    ],
+    "default_effort": "high"
+   },
+   "provider_entry": {
+    "provider": "cohere",
+    "status": "live",
+    "context_length": 1048576,
+    "is_free": false,
+    "supports_tools": true,
+    "supports_structured_output": true,
+    "first_token_latency_ms": 406,
+    "throughput": 83,
+    "is_model_author": false,
+    "provider_name": "Cohere",
+    "uptime_last_day_percent": 100,
+    "quantization": "fp8",
+    "max_completion_tokens": 384000,
+    "supported_parameters": [
+     "reasoning",
+     "include_reasoning",
+     "max_tokens",
+     "temperature",
+     "top_p",
+     "stop",
+     "frequency_penalty",
+     "presence_penalty",
+     "top_k",
+     "seed",
+     "structured_outputs",
+     "response_format",
+     "tools",
+     "tool_choice",
+     "logprobs",
+     "top_logprobs",
+     "parallel_tool_calls",
+     "repetition_penalty",
+     "strict_tool_schemas",
+     "reasoning_effort"
+    ],
+    "pricing": {
+     "input": 0.045,
+     "output": 0.27,
+     "input_cache_read": 0.0025
+    }
+   }
+  }
+ ]
+}

@@ -39,6 +39,16 @@ UNSUPPORTED_WORDS = {"UNSIMULATED_SETTING": "an aeration setting that was not si
                      "OTHER_PLANT_OR_INFLUENT": "another plant or influent",
                      "SENSOR_DIAGNOSIS": "sensor diagnosis",
                      "OUT_OF_DOMAIN": "a topic outside this tool"}
+# Plain meanings sent with claim rows, so the model never turns a code label into prose
+# ("Best inconclusive" became "violation durations are inconclusive"; "unconstrained_concern" became
+# "unconstrained concerns" in the live demo B text).
+ROBUSTNESS_NOTES = {"Best robust": "the best scenario on this metric held in the robustness check",
+                    "Best inconclusive": "the robustness check could not settle which scenario ranks best on this "
+                                         "metric; the modeled values themselves are not in doubt",
+                    "NOT_ASSESSED": "this metric was not part of the robustness check"}
+UNCONSTRAINED_NOTE = ("the request set no limit on this metric, but this scenario still has some modeled violation "
+                      "time on it; describe it in plain words as something to watch, for example: S125 still has "
+                      "some modeled total nitrogen (Ntot) violation time, which your request did not limit")
 
 
 def prose_label(metric_id: str) -> str:
@@ -74,6 +84,9 @@ def claim_table(claims: list[Claim]) -> list[dict]:
         elif c.type == "ranking":
             r.update(best=c.value, tied=c.detail["tied_with_best"], material=c.detail["best_is_material"],
                      order=c.detail["order"], robustness=c.sensitivity.get("robustness"))
+            note = ROBUSTNESS_NOTES.get(c.sensitivity.get("robustness"))
+            if note:
+                r["robustness_note"] = note
         elif c.type == "pareto":
             r.update(front=c.value, dominance=[{"dominated": d["dominated"], "by": d["by"]}
                                                for d in c.detail["dominance"]])
@@ -84,8 +97,14 @@ def claim_table(claims: list[Claim]) -> list[dict]:
                      closest_under_priority=c.detail["closest_under_priority"])
         elif c.type == "difference":
             r.update(minus=c.detail["minus"])
+        elif c.type == "unconstrained_concern":
+            r["note"] = UNCONSTRAINED_NOTE
         rows.append(r)
     return rows
+
+
+# A failure from an attempt before the last one: the last attempt did not make it, and the next one must not either.
+EARLIER_PREFIX = "An earlier attempt made this mistake. Do not make it again. "
 
 
 def explain_payload(cat: Catalog, req: AnalysisRequest, out: Outcome, claims: list[Claim], attempt: int = 1,
@@ -107,7 +126,8 @@ def explain_payload(cat: Catalog, req: AnalysisRequest, out: Outcome, claims: li
                     "priority_order": list(req.priority_order)},
         "claims": claim_table(claims),
         "attempt": attempt,
-        "verifier_errors": [dict(e, fix=repair_hint(e, claims)) for e in (errors or [])],
+        "verifier_errors": [dict(e, fix=(EARLIER_PREFIX if e.get("earlier_attempt") else "") + repair_hint(e, claims))
+                            for e in (errors or [])],
     }
 
 
@@ -158,6 +178,17 @@ def repair_hint(err: dict, claims: list[Claim]) -> str:
             return f"{c.claim_id}: the front and the dominance pairs are listed in its row. Use them exactly."
     if code == "CONTRADICTS_COMPUTED_RESULT":
         return "This sentence disagrees with the claim table. Rewrite it so it states only what the cited rows say."
+    if code == "WRONG_PLACEHOLDER_FIELD":
+        cid = err.get("claim_id", "Cn")
+        return (f"{{{{{cid}}}}} is the scenario's observed value, not the limit. Write the limit as "
+                f"{{{{{cid}.threshold}}}} and keep {{{{{cid}}}}} only where you mean the observed value.")
+    if code == "PER_CONFIG_RESULT_MISLABELED":
+        return ("Some configuration values you listed under one word are a pass and some are a fail. Name the passing "
+                "configurations and the failing ones separately, for example: passes in A and C ({{Cn.A}}, {{Cn.C}}) "
+                "but fails in B and D ({{Cn.B}}, {{Cn.D}}).")
+    if code == "OUTCOME_NOT_STANDALONE":
+        return ("{{OUTCOME}} is a complete sentence. Put it alone as its own sentence, with no words before or after "
+                "it in that sentence, and write the rest as separate sentences.")
     if code == "UNKNOWN_CLAIM":
         return ("Use only the placeholders {{Cn}}, {{Cn.field}} and {{OUTCOME}} with ids from the table. Write anything "
                 "else in words; the configuration phrase is plain text, not a placeholder.")
@@ -165,8 +196,18 @@ def repair_hint(err: dict, claims: list[Claim]) -> str:
         return ("Remove every number written outside a placeholder, including spelled-out numbers. Refer to metrics by "
                 "their label.")
     if code == "UNSUPPORTED_CLAIM_TYPE":
+        if re.match(r"(pass|fail) statement about", msg) and not any(x.type == "constraint_result" for x in claims):
+            # (post-freeze, Dec 18) A live run with no limits wrote "there are no pass or fail results to report for
+            # S075, S100 or S125" three times in a row: the generic hint asks for a row that cannot exist.
+            return ("This request set no limits, so the table has no constraint_result rows and nothing passes or "
+                    "fails. Delete every sentence that puts a scenario name next to pass, fail, meet, satisfy or "
+                    "exceed, including a sentence saying there are no pass or fail results. Leave out the "
+                    "constraints section.")
         return ("Every pass or fail statement about a scenario must cite that scenario's constraint_result row in "
                 "claim_refs. Otherwise remove the statement.")
+    if code == "COVERAGE_GAP" and "{{OUTCOME}}" in msg:
+        return ("Start the summary section with {{OUTCOME}} as a sentence of its own, with the outcome row in "
+                "claim_refs and no other words in that sentence.")
     if code == "COVERAGE_GAP":
         return "Add what is missing: " + msg + "."
     return "Fix this problem and keep everything else that was correct."

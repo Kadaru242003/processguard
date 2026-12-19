@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
+# Public demo mode only (PG_PUBLIC_DEMO=1): visitor ownership. Never applied to a local or M3 database.
+PUBLIC_MIGRATIONS = Path(__file__).resolve().parent / "migrations_public"
 APP_VERSION = "0.2.0-m2"
 TERMINAL = ("COMPLETED", "COMPLETED_FALLBACK", "REJECTED_UNSUPPORTED", "FAILED")
 
@@ -26,8 +28,11 @@ class StorageError(RuntimeError):
 
 
 class Store:
-    def __init__(self, data_dir: str | os.PathLike | None = None, mount_check=os.path.ismount):
-        """`data_dir=None` -> PG_DATA_DIR; ':memory:' -> in-memory database (always ephemeral)."""
+    def __init__(self, data_dir: str | os.PathLike | None = None, mount_check=os.path.ismount,
+                 public_demo: bool = False):
+        """`data_dir=None` -> PG_DATA_DIR; ':memory:' -> in-memory database (always ephemeral).
+        `public_demo=True` also applies the visitor-ownership migrations. A database that already holds them refuses
+        to open without public_demo, so visitor data can never be served by a server without ownership checks."""
         data_dir = data_dir if data_dir is not None else os.environ.get("PG_DATA_DIR")
         if not data_dir:
             raise StorageError("PG_DATA_DIR is not set")
@@ -45,16 +50,24 @@ class Store:
         self.journal_mode = self.conn.execute("PRAGMA journal_mode=WAL").fetchone()[0]
         self.conn.execute("PRAGMA synchronous=NORMAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
+        self.public_demo = bool(public_demo)
         self.applied_now = self.migrate()
+        if self.public_demo:
+            self.applied_now += self.migrate(PUBLIC_MIGRATIONS)
+        else:
+            public_versions = {f.stem for f in PUBLIC_MIGRATIONS.glob("*.sql")}
+            if public_versions & set(self.schema_versions()):
+                self.conn.close()
+                raise StorageError("this database holds public-demo visitor data; it opens only with PG_PUBLIC_DEMO=1")
         self.persistence = self._detect_persistence(mount_check)
 
     # ----------------------------------------------------------------------------- migrations
-    def migrate(self) -> list[str]:
+    def migrate(self, folder: Path = MIGRATIONS) -> list[str]:
         applied = []
         with self._lock:
             self.conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
             done = {r[0] for r in self.conn.execute("SELECT version FROM schema_migrations")}
-            for f in sorted(MIGRATIONS.glob("*.sql")):
+            for f in sorted(folder.glob("*.sql")):
                 v = f.stem
                 if v in done:
                     continue
@@ -205,3 +218,31 @@ class Store:
 
     def llm_calls(self, aid) -> list[dict]:
         return [dict(r) for r in self.q("SELECT * FROM llm_calls WHERE analysis_id=? ORDER BY id", (aid,))]
+
+    # ----------------------------------------------------------------------------- visitor ownership (public mode)
+    def session_create(self, token_hash: str, ttl_s: float) -> None:
+        import time as _t
+        with self._lock:
+            self.conn.execute("DELETE FROM visitor_sessions WHERE expires_at <= ?", (_t.time(),))
+            self.conn.execute("INSERT INTO visitor_sessions (token_hash, created_at, expires_at) VALUES (?, ?, ?)",
+                              (token_hash, now(), _t.time() + ttl_s))
+
+    def session_valid(self, token_hash: str) -> bool:
+        import time as _t
+        return bool(self.q("SELECT 1 FROM visitor_sessions WHERE token_hash=? AND expires_at > ?",
+                           (token_hash, _t.time())))
+
+    def claim_owner(self, aid: str, owner_hash: str) -> None:
+        """Set the owner of a just-created analysis. Never changes an owned row or a public example."""
+        self.x("UPDATE analyses SET owner_hash=? WHERE id=? AND owner_hash IS NULL AND public_example=0",
+               (owner_hash, aid))
+
+    def recent_owned(self, owner_hash: str, n: int) -> list[str]:
+        return [r[0] for r in self.q("SELECT id FROM analyses WHERE owner_hash=? AND public_example=0 "
+                                     "ORDER BY created_at DESC, rowid DESC LIMIT ?", (owner_hash, n))]
+
+    def public_examples(self) -> list[str]:
+        return [r[0] for r in self.q("SELECT id FROM analyses WHERE public_example=1 ORDER BY created_at, rowid")]
+
+    def mark_public_example(self, aid: str) -> None:
+        self.x("UPDATE analyses SET public_example=1, owner_hash=NULL WHERE id=?", (aid,))

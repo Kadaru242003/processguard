@@ -94,6 +94,8 @@ class Boundaries(unittest.TestCase):
         for f in self.SRC:
             text = code_only(f)
             for b in banned:
+                if f.name == "hf_router.py" and b.startswith(r"\bimport\s+(socket"):
+                    continue  # M4: the single, opt-in model client (checked separately in test_m4_boundaries)
                 self.assertIsNone(re.search(b, text), f"{f.name}: {b}")
         self.assertIsNotNone(re.search(r"interpol", "x = interpolate(a)"))  # the scan itself works
 

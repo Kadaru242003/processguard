@@ -6,6 +6,8 @@ lies outside those markers.
 """
 from __future__ import annotations
 
+import re
+
 from .analysis import AnalysisResult
 from .catalog import Catalog
 from .metrics import METRICS
@@ -14,8 +16,25 @@ DYNAMIC_START = "<!-- dynamic:start -->"
 DYNAMIC_END = "<!-- dynamic:end -->"
 
 
+
+_MARKUP = re.compile(r"<[^<>\n]*>?")
+
+
+def _quote(span: str) -> str:
+    """A declined part of the question, quoted in the report with any HTML-like markup replaced (adversarial case I25),
+    so a client that renders the report as markdown never renders markup the user or an attacker typed."""
+    return _MARKUP.sub("[markup removed]", span)
+
 def _cell(c) -> str:
     return f"{c.rendered} [{c.claim_id}]"
+
+
+CONFIG_ORIGIN_TEXT = {  # M4 review P1-A: never present the application default as the user's choice
+    "default": "application default. The request did not specify a configuration, so the default was applied.",
+    "request_text": "stated in the request.",
+    "form": "selected in the structured builder.",
+    "unrecorded": "not recorded for this request.",
+}
 
 
 def render_report(cat: Catalog, a: AnalysisResult) -> str:
@@ -33,6 +52,7 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
         w = cat.evaluation_window
         L.append(f"- Configuration: `{cfg['id']}` (routing {cfg['routing']}, timestep {cfg['timestep_min']} min, "
                  f"role: {cfg['role']}). {cfg['convergence_note']}")
+        L.append(f"- Configuration source: {CONFIG_ORIGIN_TEXT.get(req.config_origin, CONFIG_ORIGIN_TEXT['unrecorded'])}")
         L.append(f"- Evaluation window: [{w['start_d']}, {w['end_d']:.5f}) d, span {w['span_d']:.4f} d")
         L.append("- Scenarios: " + "; ".join(
             f"{s} = {cat.scenario(s)['label']} (KLa {cat.scenario(s)['kla']})" for s in req.scenario_ids))
@@ -44,12 +64,34 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
     L.append("")
     L.append(f"Outcome class: `{out.cls}`")
 
+    c = out.comparison
+    if c is not None:
+        refs = c.get("claim_refs") or {}
+        L += ["", "## Bounded comparison", ""]
+        L.append(f"- Metric: {METRICS[c['metric']].label} (`{c['metric']}`), {c['better']} is better")
+        L.append(f"- Scope: only the scenarios compared ({', '.join(c['scenarios'])}); not a global best, and no "
+                 "constraint was evaluated")
+        for s in c["scenarios"]:
+            v = (c.get("rendered_values") or {}).get(s, "missing")
+            cid = (refs.get("values") or {}).get(s)
+            L.append(f"- {s}: {v}" + (f" [{cid}]" if cid else ""))
+        if c["status"] == "WINNER":
+            L.append(f"- Result: **{c['winner']}** ranks first; difference to {c['runner_up']}: "
+                     f"{c.get('rendered_difference')} [{refs.get('difference')}]"
+                     + (f"; ranking [{refs['ranking']}]" if refs.get("ranking") else ""))
+        elif c["status"] == "TIE":
+            L.append(f"- Result: tied within the materiality threshold ({', '.join(c['tied'])}); no scenario is ranked ahead")
+        elif c["status"] == "MISSING_VALUE":
+            L.append(f"- Result: no ranking; value missing for {', '.join(c['missing'])}")
+        else:
+            L.append("- Result: no ranking; a comparison needs at least two scenarios")
+
     if req.unsupported:
         L.append("")
         L.append("## Not answerable from the tested scenarios")
         L.append("")
         for u in req.unsupported:
-            L.append(f"- `{u.code}`: \"{u.source_span}\"")
+            L.append(f"- `{u.code}`: \"{_quote(u.source_span)}\"")
         L.append("")
         L.append("Only the precomputed configurations " + ", ".join(cat.scenarios) +
                  " can be compared. No value is produced for untested settings, and no interpolation is performed.")
@@ -110,6 +152,8 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
             p = pc[0]
             L += ["", "## Pareto set (EQI, OCI)", "", f"- Non-dominated: {p.rendered} [{p.claim_id}]"]
             for d in a.claims_of("difference"):
+                if d.detail.get("purpose") == "bounded_comparison":
+                    continue  # listed under "Bounded comparison"
                 L.append(f"- {d.scenario_id} minus {d.detail['minus']}, {d.metric_id}: {d.rendered} [{d.claim_id}]")
 
         uc = a.claims_of("unconstrained_concern")

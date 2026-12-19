@@ -1,0 +1,40 @@
+# M5 final-demo stack. Same image recipe as docker-compose.yml (M3), but a separate container, port and named volume,
+# so demo history never mixes with the M3 local stack and the two can run side by side.
+#
+#   docker compose -f docker-compose.demo.yml up -d --build      # start (mock mode unless PG_LLM_MODE=hf is set)
+#   curl -s http://127.0.0.1:8080/healthz                         # persistence.mode must be "durable"
+#   docker compose -f docker-compose.demo.yml down                # stop; the named volume and its history remain
+#   docker compose -f docker-compose.demo.yml down -v             # stop AND delete the demo volume (all demo history)
+#
+# Storage: the named volume "processguard-demo-data" is mounted at /data (PG_DATA_DIR in the image). The app reports
+# "durable" only when /data is a mount point with a consistent instance marker; the healthcheck below marks the
+# container unhealthy when storage is not durable, so an ephemeral demo cannot go unnoticed.
+#
+# Model: mock by default. For a real-model demo, export PG_LLM_MODE=hf and HF_TOKEN in the shell that runs
+# `docker compose up` (HF_TOKEN is passed by name only; its value is never written to this file). HF mode also
+# requires model_config.SELECTED, which is unset until the M4 benchmark and freeze; until then the app serves the mock
+# and reports why. The paid-call ledger is written to /data/m4_usage_ledger.sqlite on the same volume.
+name: processguard-demo   # own compose project: never touches the M3 stack in docker-compose.yml
+services:
+  processguard-demo:
+    build: .
+    image: processguard:m5-demo
+    container_name: processguard-demo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8000"
+    environment:
+      - PG_LLM_MODE=${PG_LLM_MODE:-mock}
+      - HF_TOKEN
+    volumes:
+      - processguard-demo-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,sys,urllib.request; h=json.load(urllib.request.urlopen('http://127.0.0.1:8000/healthz')); sys.exit(0 if h['persistence']['mode']=='durable' else 1)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+
+volumes:
+  processguard-demo-data:
+    name: processguard-demo-data

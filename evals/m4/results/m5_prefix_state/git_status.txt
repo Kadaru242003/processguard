@@ -1,0 +1,48 @@
+ M processguard/analysis.py
+ M processguard/explain.py
+ M processguard/interpret.py
+ M processguard/outcome.py
+ M processguard/providers.py
+ M processguard/report.py
+ M processguard/request.py
+ M processguard/server/api.py
+ M processguard/server/orchestrator.py
+ M processguard/validator.py
+ M tests/test_m2_boundaries.py
+ M tests/test_report_and_boundaries.py
+ M web/e2e/workflows.spec.ts
+ M web/src/api.ts
+ M web/src/components/Parsed.tsx
+ M web/src/components/Results.tsx
+ M web/src/labels.ts
+ M web/src/pages/Analysis.tsx
+?? M4_REVIEW2_EVIDENCE.zip
+?? M4_REVIEW2_INSPECTION.zip
+?? M4_REVIEW3_EVIDENCE.zip
+?? M4_REVIEW4_SCOPE_FIX_EVIDENCE.zip
+?? docs/M4_OFFLINE_REVIEW.md
+?? docs/M4_REVIEW4_SCOPE_FIX.md
+?? docs/M5_READINESS_ASSESSMENT.md
+?? evals/m4/catalogue/
+?? evals/m4/freeze.py
+?? evals/m4/probe_structured_output.py
+?? evals/m4/results/
+?? evals/m4/run_m4_eval.py
+?? evals/m4/schemas.json
+?? evals/m4/scoring.py
+?? processguard/budget.py
+?? processguard/hf_router.py
+?? processguard/llm_contract.py
+?? processguard/model_config.py
+?? processguard/numbers.py
+?? processguard/prompts/explain.m4.v1.md
+?? processguard/prompts/interpret.m4.v1.md
+?? tests/test_m4_adapter.py
+?? tests/test_m4_boundaries.py
+?? tests/test_m4_budget.py
+?? tests/test_m4_eval_gate.py
+?? tests/test_m4_hf_provider.py
+?? tests/test_m4_review2_fixes.py
+?? tests/test_m4_review3_fixes.py
+?? tests/test_m4_review4_scope.py
+?? tests/test_m4_review_fixes.py

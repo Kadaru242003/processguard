@@ -1,0 +1,164 @@
+// Typed client for the ProcessGuard REST API and SSE event stream.
+// Rule: the UI never formats or rounds result numbers. Every displayed value is a backend `rendered` string,
+// and every PASS/FAIL label is the backend verdict computed from unrounded values.
+
+export type State =
+  | 'RECEIVED' | 'INTERPRETING' | 'VALIDATED' | 'EXECUTING_TOOLS' | 'OUTCOME_DECIDED' | 'EXPLAINING'
+  | 'VERIFYING' | 'REPAIRING' | 'AWAITING_CLARIFICATION' | 'COMPLETED' | 'COMPLETED_FALLBACK'
+  | 'REJECTED_UNSUPPORTED' | 'FAILED'
+
+export const TERMINAL: State[] = ['COMPLETED', 'COMPLETED_FALLBACK', 'REJECTED_UNSUPPORTED', 'FAILED']
+
+export type OutcomeClass = 'NOT_ANSWERABLE' | 'INFEASIBLE' | 'FEASIBLE_UNIQUE' | 'FEASIBLE_BEST' | 'FEASIBLE_TIE'
+  | 'FEASIBLE_NO_OBJECTIVE' | 'COMPARISON_ONLY'
+
+export interface Constraint { metric: string; operator: string; value: number; source_span?: string; origin?: string; unit?: string }
+export interface Clarification {
+  field: string; question: string; options: string[]; source_span?: string
+  pending?: { kind: string; operator?: string; value?: number; metric?: string }
+  failures?: { code: string; message: string }[]
+}
+export interface Unsupported { code: string; source_span: string; explanation: string }
+export interface Interpreted {
+  objective: { metric: string; direction: string; source_span: string; origin?: string } | null
+  constraints: Constraint[]; scenario_ids: string[] | null; config_id: string | null; priority_order: string[] | null
+  clarifications: Clarification[]; unsupported: Unsupported[]; assumptions: string[]; interpretation_notes: string
+  comparison_requested: boolean
+  selection_origin?: Record<string, string>
+}
+export interface Check { rule: string; status: string; failures: unknown[] | number }
+export interface RequestDict {
+  constraints: { metric: string; operator: string; value: number }[]
+  objective: { metric: string; direction: string } | null
+  scenario_ids: string[]; config_id: string; priority_order: string[]; unsupported: Unsupported[]
+  config_origin?: string
+}
+export interface Flag { code: string; scenario_id: string; constraint_index?: number }
+export interface Outcome {
+  cls: OutcomeClass; headline: string; feasible_set: string[]; best: string | null; tied: string[]
+  closest_under_priority: string | null; flags: Flag[]
+  /** M4 review 3: a comparison request with an objective ranks only the scenarios in the request. */
+  comparison?: BoundedComparison | null
+}
+export interface BoundedComparison {
+  scope: 'bounded_comparison'; global_optimum: false; metric: string; scenarios: string[]; better: 'lower' | 'higher'
+  status: 'WINNER' | 'TIE' | 'MISSING_VALUE' | 'INVALID_SCOPE'; winner: string | null; runner_up: string | null
+  tied: string[]; missing: string[]; rendered_values?: Record<string, string>; rendered_difference?: string
+  claim_refs?: { values: Record<string, string>; ranking: string | null; outcome: string; difference: string | null }
+}
+export interface Summary {
+  id: string; created_at: string; updated_at: string; state: State; mode: string; provider: string; model: string
+  review_before_run: boolean; confirmed: boolean; interpreted: Interpreted | null; clarifications: Clarification[]
+  validator: { status: string; checks: Check[] } | null; request: RequestDict | null; outcome: Outcome | null
+  verification: { status: string; attempt: number; codes: string[]; checks: Check[]; placeholders_checked: number; assertions_checked: number } | null
+  error: { code: string; message: string } | null; catalog_sha256: string; bundle_sha256: string | null
+  text: string; form: unknown; explain_attempt: number; test_label: string | null
+}
+export interface PerConfigDisplay { observed: string; threshold: string; margin: string; operator: string; verdict: 'PASS' | 'FAIL'; precision_raised: boolean }
+export interface Claim {
+  claim_id: string; type: string; value: unknown; rendered: string; config_id: string; routing: string
+  timestep_min: number; source_file: string; source_sha256: string; json_paths: string[]; run_ids: string[]
+  run_artifact_sha256s: string[]; hash_recorded: string[]
+  evaluation_window: { start_d: number; end_d: number; span_d: number; span_d_by_run?: Record<string, number> }
+  sensitivity: {
+    result_stability?: string; robustness?: string; robustness_decision?: string
+    per_config_values?: Record<string, number>; per_config_pass?: Record<string, boolean>
+    per_config_display?: Record<string, PerConfigDisplay>
+  }
+  result_ref: string; scenario_id: string | null; metric_id: string | null; unit: string | null
+  display_decimals: number | null
+  constraint: {
+    index: number; operator: string; threshold: number; pass: boolean; verdict: 'PASS' | 'FAIL'
+    near_threshold: boolean; precision_raised: boolean; rendered_threshold: string; rendered_exceedance: string
+    rendered_margin: string
+  } | null
+  derived_from: { formula: string; inputs: string[] } | null
+  detail: Record<string, unknown>
+}
+export type Part = { t: 'text'; v: string } | { t: 'outcome'; v: string } | { t: 'claim'; id: string; field: string | null; v: string }
+export interface TokenSection { id: string; title: string; segments: { parts: Part[]; claim_refs: string[] }[] }
+export interface Report extends Summary {
+  claims: Claim[]; explanation_tokens: TokenSection[] | null; deterministic_report_md: string; final_report_md: string
+}
+export interface PgEvent { seq: number; ts: string; type: string; stage: string | null; payload: Record<string, unknown>; duration_ms: number | null }
+export interface CatalogInfo {
+  scenarios: { id: string; label: string; kla: number[] }[]
+  configs: { id: string; results_key: string; routing: string; timestep_min: number; role: string }[]
+  metrics: { id: string; label: string; unit: string }[]
+  content_sha256: string
+  evaluation_window: Record<string, unknown>
+  limitations: { id?: string; text?: string }[] | unknown[]
+}
+export interface Health {
+  status: string; catalog: { content_sha256: string; verified: boolean; version: string }
+  model_mode: string; provider: string
+  persistence: { mode: 'durable' | 'ephemeral'; reasons: string[]; data_dir: string | null; boots: number }
+  journal_mode: string; test_label: string | null
+}
+export interface Preview { interpreted: Interpreted; validator: { status: string; checks: Check[]; clarifications: Clarification[] }; request: RequestDict | null }
+
+export class ApiError extends Error {
+  status: number
+  code: string
+  constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(path, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } })
+  const ct = r.headers.get('Content-Type') || ''
+  const body = ct.includes('json') ? await r.json() : await r.text()
+  if (!r.ok) throw new ApiError(r.status, (body as { error?: string }).error || 'ERROR', (body as { message?: string }).message || String(body))
+  return body as T
+}
+
+export const api = {
+  health: () => call<Health>('/healthz'),
+  catalog: () => call<CatalogInfo>('/api/catalog'),
+  preview: (text: string) => call<Preview>('/api/interpret/preview', { method: 'POST', body: JSON.stringify({ text }) }),
+  create: (text: string, opts: { form?: unknown; review: boolean }) =>
+    call<{ id: string; state: State }>('/api/analyses', {
+      method: 'POST', body: JSON.stringify({ text, form: opts.form, review_before_run: opts.review }),
+    }),
+  get: (id: string) => call<Summary>(`/api/analyses/${id}`),
+  report: (id: string) => call<Report>(`/api/analyses/${id}/report?format=json`),
+  confirm: (id: string, patch?: unknown) => call(`/api/analyses/${id}/confirm`, { method: 'POST', body: JSON.stringify(patch ? { patch } : {}) }),
+  clarify: (id: string, answers: Record<string, unknown>) => call(`/api/analyses/${id}/clarify`, { method: 'POST', body: JSON.stringify({ answers }) }),
+  recent: (n = 30) => call<{ analyses: Summary[] }>(`/api/analyses?recent=${n}`),
+}
+
+/** Stream persisted events with Server-Sent Events over fetch (supports every event type and resume by seq). */
+export function streamEvents(id: string, after: number, onEvent: (e: PgEvent) => void, onEnd: (state: State) => void): () => void {
+  const ctrl = new AbortController()
+  ;(async () => {
+    try {
+      const r = await fetch(`/api/analyses/${id}/events?after=${after}`, { signal: ctrl.signal, headers: { Accept: 'text/event-stream' } })
+      if (!r.body) return
+      const reader = r.body.getReader()
+      const dec = new TextDecoder()
+      let buf = ''
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buf += dec.decode(value, { stream: true })
+        let i: number
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, i)
+          buf = buf.slice(i + 2)
+          let type = 'message'
+          let data = ''
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event: ')) type = line.slice(7)
+            else if (line.startsWith('data: ')) data += line.slice(6)
+          }
+          if (!data) continue
+          const parsed = JSON.parse(data)
+          if (type === 'stream.end') { onEnd(parsed.state); return }
+          onEvent(parsed as PgEvent)
+        }
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') console.error('event stream error', e)
+    }
+  })()
+  return () => ctrl.abort()
+}

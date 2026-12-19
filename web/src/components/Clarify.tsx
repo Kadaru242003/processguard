@@ -1,14 +1,36 @@
 import { HandPalm } from '@phosphor-icons/react'
 import { useState } from 'react'
-import type { CatalogInfo, Clarification } from '../api'
+import type { CatalogInfo, Clarification, Interpreted } from '../api'
 import { ENERGY_OPTION_HELP, OP_LABEL, metricLabel } from '../labels'
 import { Builder, type FormRequest } from './Builder'
 import { Button, Panel, cx } from '../ui'
 
 /** One card per open question. Nothing is defaulted: the run waits until every question is answered. */
-export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, error }: {
+/**
+ * Builder start values for a form question: keep what was read cleanly (objective, configuration,
+ * scenarios, priority and any limit outside a question) and leave out every limit the question is
+ * about, so a held-back limit is never pre-filled.
+ */
+export function builderStart(interp: Interpreted | null | undefined, clarifications: Clarification[]): Partial<FormRequest> | undefined {
+  if (!interp) return undefined
+  const spans = clarifications.map((c) => (c.source_span || '').toLowerCase()).filter(Boolean)
+  const held = (span?: string) => {
+    const s = (span || '').toLowerCase()
+    return !s || spans.some((q) => q.includes(s) || s.includes(q))
+  }
+  return {
+    constraints: interp.constraints.filter((c) => !held(c.source_span)).map((c) => ({ metric: c.metric, operator: c.operator, value: c.value })),
+    objective: interp.objective?.metric || undefined,
+    config_id: interp.config_id || undefined,
+    scenario_ids: interp.scenario_ids || undefined,
+    priority_order: interp.priority_order || undefined,
+  }
+}
+
+export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, error, interpreted }: {
   text: string; clarifications: Clarification[]; catalog: CatalogInfo | null
   onSubmit: (answers: Record<string, unknown>) => void; busy: boolean; error: string
+  interpreted?: Interpreted | null
 }) {
   const [answers, setAnswers] = useState<Record<string, unknown>>({})
   const formQ = clarifications.find((c) => c.field === 'form')
@@ -86,7 +108,7 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
             {formQ.source_span && <> The part not understood: <q className="font-medium">{formQ.source_span}</q>.</>}
           </p>
           <p className="text-sm text-muted">Set the limits explicitly below. Your original words stay attached to this analysis: <q>{text}</q></p>
-          <Builder catalog={catalog} submitLabel="Use these limits" busy={busy} onSubmit={(f: FormRequest) => onSubmit({ form: f })} />
+          <Builder catalog={catalog} initial={builderStart(interpreted, clarifications)} submitLabel="Use these limits" busy={busy} onSubmit={(f: FormRequest) => onSubmit({ form: f })} />
           {error && <span role="alert" className="text-sm font-medium text-fail">{error}</span>}
         </div>
       )}

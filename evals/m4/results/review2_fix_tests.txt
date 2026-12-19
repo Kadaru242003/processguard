@@ -1,0 +1,43 @@
+test_builder_selection (test_m4_review2_fixes.ConfigOrigin.test_builder_selection) ... ok
+test_configuration_stated_in_the_request (test_m4_review2_fixes.ConfigOrigin.test_configuration_stated_in_the_request) ... ok
+test_default_survives_the_full_lifecycle (test_m4_review2_fixes.ConfigOrigin.test_default_survives_the_full_lifecycle) ... ok
+test_default_through_review_and_confirm (test_m4_review2_fixes.ConfigOrigin.test_default_through_review_and_confirm) ... ok
+test_review_patch_from_the_builder_becomes_form (test_m4_review2_fixes.ConfigOrigin.test_review_patch_from_the_builder_becomes_form) ... ok
+test_serialization_and_old_records (test_m4_review2_fixes.ConfigOrigin.test_serialization_and_old_records) ... ok
+test_summary_exposes_the_origin (test_m4_review2_fixes.ConfigOrigin.test_summary_exposes_the_origin) ... ok
+test_429_keeps_the_worst_case_and_each_attempt_is_reserved (test_m4_review2_fixes.ConservativeHttpAccounting.test_429_keeps_the_worst_case_and_each_attempt_is_reserved) ... ok
+test_no_status_constant_marks_anything_free (test_m4_review2_fixes.ConservativeHttpAccounting.test_no_status_constant_marks_anything_free) ... ok
+test_adapter_path (test_m4_review2_fixes.D07AllPaths.test_adapter_path) ... ok
+test_mock_grammar_path (test_m4_review2_fixes.D07AllPaths.test_mock_grammar_path) ... ok
+test_real_model_path_keeping_both_runs_exactly_them (test_m4_review2_fixes.D07AllPaths.test_real_model_path_keeping_both_runs_exactly_them) ... ok
+test_real_model_path_omitting_scenarios (test_m4_review2_fixes.D07AllPaths.test_real_model_path_omitting_scenarios) ... ok
+test_real_model_timeout_then_grammar_fallback (test_m4_review2_fixes.D07AllPaths.test_real_model_timeout_then_grammar_fallback) ... ok
+test_adapter_failure (test_m4_review2_fixes.ProbeEvidence.test_adapter_failure) ... ok
+test_good_evidence_is_accepted (test_m4_review2_fixes.ProbeEvidence.test_good_evidence_is_accepted) ... ok
+test_identity_comparison_is_exact_but_case_insensitive (test_m4_review2_fixes.ProbeEvidence.test_identity_comparison_is_exact_but_case_insensitive) ... ok
+test_missing_identity_metadata (test_m4_review2_fixes.ProbeEvidence.test_missing_identity_metadata) ... ok
+test_missing_probe_evidence (test_m4_review2_fixes.ProbeEvidence.test_missing_probe_evidence) ... ok
+test_no_redundant_boolean_in_the_contract (test_m4_review2_fixes.ProbeEvidence.test_no_redundant_boolean_in_the_contract) ... ok
+test_probe_for_the_other_pin_is_rejected (test_m4_review2_fixes.ProbeEvidence.test_probe_for_the_other_pin_is_rejected) ... ok
+test_probe_script_is_frozen (test_m4_review2_fixes.ProbeEvidence.test_probe_script_is_frozen) ... ok
+test_raw_output_tampering_and_non_json (test_m4_review2_fixes.ProbeEvidence.test_raw_output_tampering_and_non_json) ... ok
+test_recorded_error (test_m4_review2_fixes.ProbeEvidence.test_recorded_error) ... ok
+test_schema_mismatch (test_m4_review2_fixes.ProbeEvidence.test_schema_mismatch) ... ok
+test_self_asserted_booleans_cannot_rescue_bad_evidence (test_m4_review2_fixes.ProbeEvidence.test_self_asserted_booleans_cannot_rescue_bad_evidence) ... ok
+test_wrong_returned_model (test_m4_review2_fixes.ProbeEvidence.test_wrong_returned_model) ... ok
+test_wrong_returned_provider (test_m4_review2_fixes.ProbeEvidence.test_wrong_returned_provider) ... ok
+test_all_three_named_or_none_named_runs (test_m4_review2_fixes.SharedScenarioRule.test_all_three_named_or_none_named_runs) ... ok
+test_builder_selection_is_the_users_choice (test_m4_review2_fixes.SharedScenarioRule.test_builder_selection_is_the_users_choice) ... ok
+test_clarification_resolved_in_the_builder_runs_the_named_subset (test_m4_review2_fixes.SharedScenarioRule.test_clarification_resolved_in_the_builder_runs_the_named_subset) ... ok
+test_m2_injection_fixtures_are_not_scope_selections (test_m4_review2_fixes.SharedScenarioRule.test_m2_injection_fixtures_are_not_scope_selections) ... ok
+test_named_scenarios_helper (test_m4_review2_fixes.SharedScenarioRule.test_named_scenarios_helper) ... ok
+test_scenario_inside_an_unsupported_part_is_ignored (test_m4_review2_fixes.SharedScenarioRule.test_scenario_inside_an_unsupported_part_is_ignored) ... ok
+test_selection_origin_is_schema_checked (test_m4_review2_fixes.SharedScenarioRule.test_selection_origin_is_schema_checked) ... ok
+test_selection_wording_versus_mentions (test_m4_review2_fixes.SharedScenarioRule.test_selection_wording_versus_mentions) ... ok
+test_superset_subset_and_exact (test_m4_review2_fixes.SharedScenarioRule.test_superset_subset_and_exact) ... ok
+test_unsupported_only_request_is_still_rejected (test_m4_review2_fixes.SharedScenarioRule.test_unsupported_only_request_is_still_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 0.177s
+
+OK

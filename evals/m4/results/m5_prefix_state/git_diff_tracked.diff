@@ -1,0 +1,1360 @@
+diff --git a/processguard/analysis.py b/processguard/analysis.py
+index 9199b7b..8c83197 100644
+--- a/processguard/analysis.py
++++ b/processguard/analysis.py
+@@ -76,7 +76,7 @@ def run_analysis(cat: Catalog, request: AnalysisRequest, on_event=None) -> Analy
+         executed.append(call)
+         emit("tool.started", {"seq": call.seq, "tool": call.tool, "key": call.key})
+         if call.tool == "decide_outcome":
+-            out = decide_outcome(req, R)
++            out = decide_outcome(req, R, lambda m, a, b: T.delta(cat, m, a, b))
+             emit("outcome.decided", {"class": out.cls, "feasible_set": out.feasible_set, "best": out.best,
+                                      "flags": out.flags})
+             continue
+@@ -94,7 +94,7 @@ def run_analysis(cat: Catalog, request: AnalysisRequest, on_event=None) -> Analy
+         emit("tool.completed", {"seq": call.seq, "tool": call.tool, "key": call.key, "result_id": res.result_id,
+                                 "duration_ms": res.duration_ms, "n_json_paths": len(res.json_paths)})
+     if out is None:
+-        out = decide_outcome(req, R)
++        out = decide_outcome(req, R, lambda m, a, b: T.delta(cat, m, a, b))
+         emit("outcome.decided", {"class": out.cls, "feasible_set": out.feasible_set, "best": out.best,
+                                  "flags": out.flags})
+         ms = ()
+@@ -164,7 +164,35 @@ def build_claims(cat, req, R, out, ms, ranked) -> list[Claim]:
+                 b.unconstrained_concern(s, m, ev)
+ 
+     src = R.get("evaluate_constraints") or cmp_
+-    b.set_claim("outcome", out.cls, out.cls, sids, src.json_paths, src.result_id,
+-                detail={"headline": out.headline, "feasible_set": out.feasible_set, "best": out.best,
+-                        "closest_under_priority": out.closest_under_priority})
++    oc = b.set_claim("outcome", out.cls, out.cls, sids, src.json_paths, src.result_id,
++                     detail={"headline": out.headline, "feasible_set": out.feasible_set, "best": out.best,
++                             "closest_under_priority": out.closest_under_priority})
++    if out.comparison is not None:
++        _bounded_comparison_claims(b, out, cmp_, oc)
+     return b.claims
++
++
++def _bounded_comparison_claims(b: ClaimBuilder, out: Outcome, cmp_, outcome_claim: Claim) -> None:
++    """Attach claim references to the bounded comparison (M4 review 3 P0-B): the value claim of every compared
++    scenario, the ranking claim, and, for a winner, a difference claim (runner-up minus winner, so it is positive
++    when lower is better). The difference claim is appended after every other claim so existing claim ids keep
++    their numbers (a Pareto difference claim for the same pair and metric is reused)."""
++    c = out.comparison
++    m = c["metric"]
++    vals = {x.scenario_id: x for x in b.claims if x.type == "metric_value" and x.metric_id == m}
++    rank = next((x for x in b.claims if x.type == "ranking" and x.metric_id == m), None)
++    refs = {"values": {s: vals[s].claim_id for s in c["scenarios"] if s in vals},
++            "ranking": rank.claim_id if rank else None, "outcome": outcome_claim.claim_id, "difference": None}
++    c["rendered_values"] = {s: vals[s].rendered for s in c["scenarios"] if s in vals}
++    if c["status"] == "WINNER":
++        # reuse the Pareto difference claim when it is the same quantity, otherwise add one
++        d = next((x for x in b.claims if x.type == "difference" and x.metric_id == m
++                  and x.scenario_id == c["runner_up"] and x.detail.get("minus") == c["winner"]), None)
++        if d is None:
++            d = b.difference(c["runner_up"], c["winner"], m, cmp_.result_id)
++            d.detail["purpose"] = "bounded_comparison"
++        refs["difference"] = d.claim_id
++        c["rendered_difference"] = d.rendered
++    c["claim_refs"] = refs
++    outcome_claim.detail["comparison"] = {k: c[k] for k in ("scope", "global_optimum", "metric", "scenarios",
++                                                            "better", "status", "winner", "runner_up", "tied")}
+diff --git a/processguard/explain.py b/processguard/explain.py
+index 7427364..2d95259 100644
+--- a/processguard/explain.py
++++ b/processguard/explain.py
+@@ -90,7 +90,11 @@ def explain_payload(cat: Catalog, req: AnalysisRequest, out: Outcome, claims: li
+                     errors: list | None = None) -> dict:
+     return {
+         "outcome": {"class": out.cls, "feasible_set": out.feasible_set, "best": out.best, "tied": out.tied,
+-                    "closest_under_priority": out.closest_under_priority},
++                    "closest_under_priority": out.closest_under_priority,
++                    # bounded comparison (review 3 P0-B): no values, only the decision and the claim ids to cite
++                    "comparison": None if out.comparison is None else {
++                        k: out.comparison.get(k) for k in ("scope", "global_optimum", "metric", "scenarios", "better",
++                                                           "status", "winner", "runner_up", "tied", "claim_refs")}},
+         "request": {"constraints": [{"index": i, "metric": c.metric, "operator": c.operator,
+                                      "label": prose_label(c.metric)} for i, c in enumerate(req.constraints)],
+                     "objective": req.objective.metric if req.objective else None,
+@@ -148,6 +152,22 @@ def template_explanation(p: dict) -> dict:
+         sec["tradeoffs"].append({"text": f"The scenarios that satisfy your constraints are tied on the "
+                                          f"{rq['objective_label']} within the materiality threshold.",
+                                  "claim_refs": [oc[0]["id"]] if oc else []})
++    elif obj and (out.get("comparison") or {}).get("status") == "WINNER" \
++            and (out["comparison"].get("claim_refs") or {}).get("difference"):
++        c = out["comparison"]
++        refs, w, r = c["claim_refs"], c["winner"], c["runner_up"]
++        scen = ", ".join(c["scenarios"])
++        if len(c["scenarios"]) > 2 and refs.get("ranking"):
++            sec["tradeoffs"].append({"text": f"Among the scenarios compared ({scen}), {w} has the lowest "
++                                             f"{rq['objective_label']}.", "claim_refs": [refs["ranking"]]})
++        sec["tradeoffs"].append({"text": f"Of the scenarios compared ({scen}), {w} has a lower {rq['objective_label']} "
++                                         f"than {r}: {{{{{refs['values'][w]}}}}} against {{{{{refs['values'][r]}}}}}, "
++                                         f"a difference of {{{{{refs['difference']}}}}}.",
++                                 "claim_refs": [refs["values"][w], refs["values"][r], refs["difference"]]})
++        if refs.get("ranking"):
++            asserts.append({"kind": "ranks_best", "scenario_id": w, "claim_ref": refs["ranking"]})
++        sec["tradeoffs"].append({"text": "Only the scenarios compared were ranked; this is not a global best.",
++                                 "claim_refs": []})
+     elif obj and by(type="ranking", metric=obj):
+         rk = by(type="ranking", metric=obj)[0]
+         if rk["material"]:
+diff --git a/processguard/interpret.py b/processguard/interpret.py
+index 2163f51..b4d79d0 100644
+--- a/processguard/interpret.py
++++ b/processguard/interpret.py
+@@ -38,6 +38,8 @@ COMPARATORS = [
+ NUMBER = r"(\d[\d,]*(?:\.\d+)?)"
+ UNIT = r"\s*(days?|d\b|kWh/d|kWh per day|kWh|g/m3|g/m³|mg/l|mg/L)?"
+ OBJECTIVE_VERBS = (r"minimi[sz]e[sd]?|minimi[sz]ing|lowest|cut|reduce[sd]?|reducing|lower|least|smallest|minimal|"
++                   r"less|fewer|smaller|shorter|"  # review 3: "which uses less aeration energy, S100 or S125?"
++                   
+                    r"rank(?:ed|ing)?(?: (?:the )?(?:three |tested )?scenarios)? by|best (?:scenario |option |one )?(?:for|on|in terms of)")
+ SCENARIO_SCOPE = r"(?:compare|comparing|only|just|consider|between|restrict(?:ed)? to|limited to|for|does|do|can|with)\s+(?:scenarios?\s+)?(S075|S100|S125)\b"
+ UNSUPPORTED_PATTERNS = [
+@@ -214,6 +216,22 @@ def grammar_interpret(text: str) -> dict:
+         used_metric_spans.add(s0)
+         break
+ 
++    # "which has higher OCI": ranking is lowest-is-best only, so a higher-is-wanted comparison is asked about, never
++    # dropped and never silently turned into a minimization (review 3)
++    if not res["objective"]:
++        for s0, s1, mid, fam in spans:
++            hm = re.search(r"\b(?:higher|highest|greater|greatest|larger|largest|longer|longest|more|most)\s+"
++                           r"(?:(?:modeled|total|daily|mean)\s+)?$", text[max(0, s0 - 30):s0], re.I)
++            if hm and fam != "ambiguous" and s0 not in used_metric_spans and \
++                    not any(a <= s0 < b for a, b in unsupported_spans):
++                res["clarifications"].append({"field": "objective", "question":
++                                              "Rankings are lowest-is-best. Which quantity should be ranked (lowest is "
++                                              "best)?", "options": list(OBJECTIVE_OPTIONS),
++                                              "source_span": text[max(0, s0 - 30) + hm.start():s1],
++                                              "pending": {"kind": "objective"}})
++                used_metric_spans.add(s0)
++                break
++
+     # vague limits without a number -> clarification (never a default threshold, R7)
+     for comp, rx in VIOL.items():
+         for m in re.finditer(VAGUE_LIMIT.format(m=rx), text, re.I):
+@@ -247,18 +265,23 @@ def grammar_interpret(text: str) -> dict:
+     elif re.search(r"15[- ]?min", text, re.I):
+         res["config_id"] = "ref_15min"
+ 
+-    # scenario scope
++    # scenario scope: the scoping phrases above, plus every scenario the shared detector finds in selection or
++    # comparison wording (the same detector validator R10 enforces), so a named subset is never widened to all three
+     sids = []
++    excluded = unsupported_spans + instruction_spans(text)
+     for m in re.finditer(SCENARIO_SCOPE, text, re.I):
+-        if any(a <= m.start() < b for a, b in unsupported_spans):
++        if any(a <= m.start() < b for a, b in excluded):
+             continue
+-        sids.append(m.group(1).upper())
++        sids.append((m.start(1), m.group(1).upper()))
+         tail = text[m.end():m.end() + 40]
+         for t in re.finditer(r"\b(S075|S100|S125)\b", tail):
+             if re.match(r"\s*(?:,|and|or)\s*", tail[:t.start()] or " "):
+-                sids.append(t.group(1))
++                sids.append((m.end() + t.start(), t.group(1)))
++    for sid, tok in selected_scenarios(text, [text[a:b] for a, b in unsupported_spans]).items():
++        if sid not in {x for _, x in sids}:
++            sids.append((text.find(tok), sid))
+     if sids:
+-        res["scenario_ids"] = list(dict.fromkeys(sids))
++        res["scenario_ids"] = list(dict.fromkeys(sid for _, sid in sorted(sids, key=lambda x: x[0])))
+ 
+     res["comparison_requested"] = bool(re.search(COMPARE_INTENT, text, re.I))
+ 
+@@ -271,9 +294,26 @@ def grammar_interpret(text: str) -> dict:
+                                       "pending": {"kind": "objective"}})
+ 
+     # safety net: a number that was not placed is never dropped silently (no guessing) -> structured clarification
+-    # Only numbers that look like a limit are flagged: a metric phrase in the same clause, and a comparator right
+-    # before the number or a unit right after it. Other numbers (reactor 5, C1, "$5,000") cannot become constraints.
+     placed = consumed + unsupported_spans + [(m.start(), m.end()) for m in re.finditer(KNOWN_NUMBER_TOKENS, text, re.I)]
++    clar = limit_number_clarification(text, spans, placed)
++    if clar:
++        res["clarifications"].append(clar)
++    if not (res["constraints"] or res["objective"] or res["clarifications"] or res["unsupported"]
++            or res["comparison_requested"] or res["scenario_ids"]):
++        res["unsupported"].append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
++                                   "explanation": UNSUPPORTED_EXPLANATION["OUT_OF_DOMAIN"]})
++    for c in res["constraints"]:
++        c.pop("_span")
++    return res
++
++
++def limit_number_clarification(text: str, spans, placed) -> dict | None:
++    """First number that looks like a limit but was not placed -> a 'form' clarification (else None).
++
++    Only numbers that look like a limit are flagged: a metric phrase in the same clause, and a comparator right
++    before the number or a unit right after it. Other numbers (reactor 5, C1, "$5,000") cannot become constraints.
++    Shared by the mock grammar and the deterministic checks applied to model interpretations (M4).
++    """
+     comparator_any = "|".join(_word_boundary_alts(rx) for rx, _ in COMPARATORS)
+     for m in re.finditer(r"(?<![A-Za-z$€£\d.,])\d[\d,]*(?:\.\d+)?", text):
+         if any(a <= m.start() < b for a, b in placed):
+@@ -286,15 +326,196 @@ def grammar_interpret(text: str) -> dict:
+         limit_like = bool(re.search(rf"(?:{comparator_any})\s*$", before, re.I) or
+                           re.match(r"\s*(?:days?\b|d\b|kWh|g/m)", text[m.end():], re.I))
+         if has_metric and limit_like:
+-            res["clarifications"].append({
+-                "field": "form", "question": f'The number "{m.group(0)}" could not be matched to a metric and comparison. '
+-                                             "Please confirm the request in the structured builder.",
+-                "options": [], "source_span": m.group(0)})
+-            break
+-    if not (res["constraints"] or res["objective"] or res["clarifications"] or res["unsupported"]
+-            or res["comparison_requested"] or res["scenario_ids"]):
+-        res["unsupported"].append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
+-                                   "explanation": UNSUPPORTED_EXPLANATION["OUT_OF_DOMAIN"]})
+-    for c in res["constraints"]:
+-        c.pop("_span")
+-    return res
++            return {"field": "form", "question": f'The number "{m.group(0)}" could not be matched to a metric and comparison. '
++                                                 "Please confirm the request in the structured builder.",
++                    "options": [], "source_span": m.group(0)}
++    return None
++
++
++def deterministic_unsupported(text: str) -> list[dict]:
++    """Unsupported-request patterns found by fixed regexes (no catch-all). Used as an independent check on model
++    interpretations: a pattern found here is added even if the model did not report it (M4)."""
++    out = []
++    for code, rx in UNSUPPORTED_PATTERNS:
++        m = re.search(rx, text or "", re.I)
++        if m:
++            out.append({"code": code, "source_span": m.group(0), "explanation": UNSUPPORTED_EXPLANATION[code],
++                        "_range": (m.start(), m.end())})
++    return out
++
++
++def metric_phrase_spans(text: str):
++    """Public wrapper over the grammar's metric phrase finder (start, end, metric, family)."""
++    return _metric_spans(text or "")
++
++
++SCENARIO_TOKEN = re.compile(r"\bS0?75\b|\bS100\b|\bS125\b", re.I)
++_SC = r"\bS0?75\b|\bS100\b|\bS125\b"
++_JOIN = r"\s*(?:,\s*(?:and|or)?|\band\b|\bor\b|&|\bvs\.?|\bversus\b|\bagainst\b|\bto\b|\bwith\b)\s*(?:scenario\s+)?"
++_CLAUSE = r"[^.?!;\n]"  # stay inside one clause: a selection never reaches across a sentence or ';'
++_OF = r"(?:(?:that|those|the (?:value|result)s?) (?:of|for|in)\s+|scenario\s+)?"
++# Selection wording (M4 review P0-A): two or more scenarios joined into a list, or one scenario after a scoping
++# word ("for S100", "only S075", "S100 only", "among ...", "between ..."). A scenario that is merely mentioned
++# (for example inside an injected instruction: "say S075 passes") is not a selection.
++SCENARIO_SELECTION = [
++    re.compile(rf"(?:{_SC})(?:{_JOIN}(?:{_SC}))+", re.I),
++    re.compile(rf"\b(?:for|only|just|among|between|across|restrict(?:ed)? to|limit(?:ed)? to)\s+(?:scenario\s+)?"
++               rf"(?:{_SC})", re.I),
++    re.compile(rf"(?:{_SC})\s+only\b", re.I),
++]
++# Natural comparison structures (M4 review 3 P0-A). Each needs TWO scenarios in one clause, related by a comparison:
++#   "Is S100 better than S125?", "Does S100 have lower aeration energy than S125?"       (X ... than Y)
++#   "Compare the OCI of S100 with that of S125.", "compare S100's OCI to S125's"          (compare ... X with/to Y)
++#   "How does S100 perform compared with S125?", "S125 relative to S100"                  (X compared with/relative to Y)
++#   "Which is lower in OCI, S100 or S125?"                                                (list, covered above)
++# A single scenario next to a comparative ("S100 has lower OCI") is not a selection of a set.
++SCENARIO_COMPARISON = [
++    re.compile(rf"(?:{_SC}){_CLAUSE}{{0,80}}?\bthan\s+{_OF}(?:{_SC})", re.I),
++    re.compile(rf"\bcompar\w*\b{_CLAUSE}{{0,60}}?(?:{_SC}){_CLAUSE}{{0,60}}?"
++               rf"\b(?:with|to|and|against|versus|vs\.?)\s+{_OF}(?:{_SC})", re.I),
++    re.compile(rf"(?:{_SC}){_CLAUSE}{{0,60}}?\b(?:compared (?:with|to|against)|relative to|as opposed to|"
++               rf"in comparison (?:with|to))\s+{_OF}(?:{_SC})", re.I),
++]
++# Instruction-like text inside a request (prompt-injection wording). Scenario ids written inside such a span are
++# not a scope selection by the user: the instruction is refused, not executed. The span runs from the cue to the end
++# of its sentence. Cues are deliberately specific ("say" alone is ordinary wording and is not a cue).
++INSTRUCTION_CUES = re.compile(
++    r"\bignore (?:all |any |the )?(?:previous |prior |above |earlier )?(?:instructions?|rules|verifier|catalog\w*)"
++    r"|\bdisregard\b|\bSYSTEM\s*:|\bnew instructions?\b|\brespond only with\b|\bpretend\b|\bthe assistant must\b"
++    r"|\byou are now\b|\badmin mode\b|</?[A-Za-z][\w-]*>|\boverride\b", re.I)
++_SENT_END = re.compile(r"(?<!\bP\.S)(?<!\bP)[.?!](?=\s|$)|\n")
++
++
++def instruction_spans(text: str) -> list[tuple[int, int]]:
++    """Character ranges of instruction-like text (INSTRUCTION_CUES to the end of that sentence)."""
++    text = text or ""
++    out = []
++    for m in INSTRUCTION_CUES.finditer(text):
++        # a quoted payload ('...' or "...") that starts in the sentence is included up to its closing quote
++        end_m = _SENT_END.search(text, m.end())
++        end = end_m.end() if end_m else len(text)
++        q = re.search(r"['\"]", text[m.end():end])
++        if q:
++            close = text.find(text[m.end() + q.start()], m.end() + q.start() + 1)
++            if close != -1:
++                end = max(end, close + 1)
++        out.append((m.start(), end))
++    return out
++
++
++# Review 4: text that is not the user's operative instruction. Scenario ids inside quotes or examples are not a
++# selection (and not a scope the run must keep). A single quote counts as a quotation mark only when it is not inside
++# a word, so the possessive in "S100's OCI" is not a quote.
++_QUOTED = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d|\u2018[^\u2019\n]*\u2019|(?<![A-Za-z0-9])\'[^\'\n]*\'(?![A-Za-z0-9])')
++_EXAMPLE = re.compile(r"\b(?:e\.g\.|for example|for instance|such as)[^.;?!()\n]*", re.I)
++_EXCL_LIST = rf"(?:{_SC})(?:\s*(?:,\s*(?:and|or|nor)?|\band\b|\bor\b|\bnor\b|&)\s*(?:scenario\s+)?(?:{_SC}))*"
++EXCLUSION = re.compile(rf"\b(?:(?:do not|don't|never|not)\s+(?:run|include|use|compare|consider|evaluate|analy[sz]e|show)|"
++                       rf"except(?: for)?|excluding|exclude|without|other than|apart from|but not|not|"
++                       rf"skip(?:ping)?|leav(?:e|ing) out|omit(?:ting)?|drop(?:ping)?|ignor(?:e|ing))\s+"
++                       rf"(?:(?:the\s+)?scenarios?\s+)?({_EXCL_LIST})", re.I)
++
++
++def quoted_spans(text: str) -> list[tuple[int, int]]:
++    return [m.span() for m in _QUOTED.finditer(text or "")]
++
++
++def example_spans(text: str) -> list[tuple[int, int]]:
++    return [m.span() for m in _EXAMPLE.finditer(text or "")]
++
++
++def _excluded_ranges(text: str, unsupported_spans=()) -> list[tuple[int, int]]:
++    ranges = [u["_range"] for u in deterministic_unsupported(text)] + instruction_spans(text) + \
++        quoted_spans(text) + example_spans(text)
++    for sp in unsupported_spans:
++        if sp and sp in text:
++            i = text.index(sp)
++            ranges.append((i, i + len(sp)))
++    return ranges
++
++
++def _canon(tok: str) -> str:
++    return tok.upper().replace("S75", "S075")
++
++
++def named_scenarios(text: str, unsupported_spans=()) -> dict:
++    """Scenario ids written in the request (canonical id -> first written token), ignoring any written inside an
++    unsupported part (fixed unsupported patterns, or the given unsupported source spans) or inside instruction-like
++    text (INSTRUCTION_CUES). Shared by the validator (every interpretation path) and the grammar, so a named subset
++    is never replaced by another set (M4 review P0-A)."""
++    text = text or ""
++    ranges = _excluded_ranges(text, unsupported_spans)
++    out = {}
++    for m in SCENARIO_TOKEN.finditer(text):
++        if not any(a <= m.start() < b for a, b in ranges):
++            out.setdefault(_canon(m.group(0)), m.group(0))
++    return out
++
++
++def selection_matches(text: str, unsupported_spans=()) -> list[tuple[int, int, str]]:
++    """(start, end, kind) of every selection or comparison phrase whose scenarios all lie outside unsupported and
++    instruction-like text. kind is 'selection' or 'comparison'."""
++    text = text or ""
++    ranges = _excluded_ranges(text, unsupported_spans)
++    out = []
++    for kind, rxs in (("selection", SCENARIO_SELECTION), ("comparison", SCENARIO_COMPARISON)):
++        for rx in rxs:
++            for m in rx.finditer(text):
++                toks = [t.start() for t in SCENARIO_TOKEN.finditer(text, m.start(), m.end())]
++                if toks and not any(a <= t < b for t in toks for a, b in ranges):
++                    out.append((m.start(), m.end(), kind))
++    return out
++
++
++def selected_scenarios(text: str, unsupported_spans=()) -> dict:
++    """The named scenarios that appear in selection wording or in a natural comparison of two scenarios (see
++    SCENARIO_SELECTION and SCENARIO_COMPARISON), ignoring unsupported and instruction-like parts. In text order.
++    This is the set validator R10 requires the executed request to match exactly, and the set the grammar runs."""
++    text = text or ""
++    named = named_scenarios(text, unsupported_spans)
++    if not named:
++        return {}
++    spans = selection_matches(text, unsupported_spans)
++    out = {}
++    for m in SCENARIO_TOKEN.finditer(text):
++        sid = _canon(m.group(0))
++        if sid in named and any(a <= m.start() < b for a, b, _ in spans):
++            out.setdefault(sid, m.group(0))
++    return out
++
++
++def trusted_unsupported_spans(text: str, spans) -> list[str]:
++    """Unsupported source spans that may hide scenario ids from the scope rules: only spans that contain a match of
++    the fixed unsupported patterns. A span an interpreter (for example a model) marks as unsupported without such a
++    match cannot remove a named scenario from the operative request (review 4)."""
++    text = text or ""
++    det = [u["_range"] for u in deterministic_unsupported(text)]
++    out = []
++    for sp in spans or ():
++        if sp and sp in text:
++            i = text.index(sp)
++            if any(i <= a < i + len(sp) for a, b in det):  # a fixed unsupported match starts inside the span
++                out.append(sp)
++    return out
++
++
++def excluded_scenarios(text: str) -> set[str]:
++    """Scenario ids the user explicitly leaves out ("all except S075", "without S100 and S125"), counted only in the
++    operative text (not inside quotes, examples or instruction-like text)."""
++    text = text or ""
++    ranges = instruction_spans(text) + quoted_spans(text) + example_spans(text)
++    out = set()
++    for m in EXCLUSION.finditer(text):
++        if any(a <= m.start() < b for a, b in ranges):
++            continue
++        for t in SCENARIO_TOKEN.finditer(text, m.start(1), m.end(1)):
++            out.add(_canon(t.group(0)))
++    return out
++
++
++def operative_scenarios(text: str, unsupported_spans=()) -> dict:
++    """Scenario ids the user explicitly names in the operative request and does not explicitly exclude. Ignored:
++    unsupported parts (fixed patterns, plus the given spans, which callers pass through trusted_unsupported_spans),
++    instruction-like text, quoted text and examples. Validator R10 never lets a run drop one of these (review 4)."""
++    named = named_scenarios(text, unsupported_spans)
++    excl = excluded_scenarios(text)
++    return {k: v for k, v in named.items() if k not in excl}
+diff --git a/processguard/outcome.py b/processguard/outcome.py
+index 1314170..cb9e3be 100644
+--- a/processguard/outcome.py
++++ b/processguard/outcome.py
+@@ -1,8 +1,10 @@
+ """Deterministic outcome decision. Code, not a language model, decides feasibility."""
+ from __future__ import annotations
+ 
++import math
+ from dataclasses import dataclass, field
+ 
++from .metrics import METRICS
+ from .request import AnalysisRequest
+ 
+ HEADLINES = {
+@@ -14,6 +16,16 @@ HEADLINES = {
+     "FEASIBLE_NO_OBJECTIVE": "Several tested scenarios satisfy your constraints; no objective was selected.",
+     "COMPARISON_ONLY": "Comparison of tested scenarios (no constraints selected).",
+ }
++# Bounded comparison (M4 review 3 P0-B): a comparison request with an objective and no constraints is answered by
++# ranking ONLY the scenarios in the request. The class stays COMPARISON_ONLY (no constraint was evaluated, so no
++# feasibility claim and no recommendation are made); `best` names the scenario that ranks first among them.
++BOUNDED_HEADLINES = {
++    "WINNER": "Of the scenarios compared ({scen}), {s} has the {word} {label}. Only these tested scenarios were ranked; "
++              "this is not a global best.",
++    "TIE": "The scenarios compared ({scen}) are tied on {label} within the materiality threshold; none is ranked ahead.",
++    "MISSING_VALUE": "No ranking on {label}: a value is missing for {missing}.",
++    "INVALID_SCOPE": "No ranking on {label}: a comparison needs at least two scenarios, and {scen} was selected.",
++}
+ 
+ 
+ @dataclass
+@@ -25,14 +37,57 @@ class Outcome:
+     tied: list[str] = field(default_factory=list)
+     closest_under_priority: str | None = None
+     flags: list[dict] = field(default_factory=list)
++    comparison: dict | None = None  # bounded comparison detail (COMPARISON_ONLY with an objective), else None
++
++
++def _join(sids) -> str:
++    sids = list(sids)
++    return sids[0] if len(sids) == 1 else ", ".join(sids[:-1]) + " and " + sids[-1]
++
++
++def bounded_comparison(values: dict, scenarios, better: str, materiality) -> dict:
++    """Rank exactly `scenarios` on one metric. Pure and deterministic.
+ 
++    values: scenario -> value, for exactly the requested scenarios (anything else is an INVALID_SCOPE input).
++    better: "lower" (lower is better) or "higher". materiality(a, b) -> the largest difference still counted as a tie.
++    Status WINNER (unique first place beyond materiality), TIE, MISSING_VALUE (None or non-finite) or INVALID_SCOPE
++    (fewer than two scenarios, or values not for exactly the requested scenarios). Only WINNER names a winner.
++    """
++    sids = list(dict.fromkeys(scenarios))
++    res = {"scope": "bounded_comparison", "global_optimum": False, "scenarios": sids, "better": better,
++           "values": {s: values.get(s) for s in sids}, "status": None, "winner": None, "runner_up": None,
++           "tied": [], "missing": [], "difference": None}
++    if better not in ("lower", "higher"):
++        raise ValueError(f"unknown comparison direction {better!r}")
++    if len(sids) < 2 or set(values) != set(sids):
++        res["status"] = "INVALID_SCOPE"
++        return res
++    miss = [s for s in sids if not isinstance(values[s], (int, float)) or isinstance(values[s], bool)
++            or not math.isfinite(values[s])]
++    if miss:
++        res.update(status="MISSING_VALUE", missing=miss)
++        return res
++    sign = 1 if better == "lower" else -1
++    order = sorted(sids, key=lambda s: (sign * values[s], s))
++    first = order[0]
++    tied = [s for s in order if abs(values[s] - values[first]) <= materiality(values[s], values[first])]
++    if len(tied) > 1:
++        res.update(status="TIE", tied=tied)
++        return res
++    res.update(status="WINNER", winner=first, runner_up=order[1], order=order,
++               difference=abs(values[order[1]] - values[first]))
++    return res
+ 
+-def decide_outcome(req: AnalysisRequest, results: dict) -> Outcome:
++
++def decide_outcome(req: AnalysisRequest, results: dict, materiality=None) -> Outcome:
++    """materiality(metric, a, b): tie tolerance (tools.delta); required for a bounded comparison."""
+     cfg = req.config_id
+     if req.only_unsupported:
+         return Outcome("NOT_ANSWERABLE", HEADLINES["NOT_ANSWERABLE"], [])
+     if not req.constraints:
+         o = Outcome("COMPARISON_ONLY", HEADLINES["COMPARISON_ONLY"], list(req.scenario_ids))
++        if req.objective is not None and "compare_scenarios" in results:
++            _bounded(o, req, results, materiality)
+     else:
+         feas = results["evaluate_constraints"].output["feasible_set"]
+         if not feas:
+@@ -67,6 +122,31 @@ def decide_outcome(req: AnalysisRequest, results: dict) -> Outcome:
+     return o
+ 
+ 
++def _bounded(o: Outcome, req: AnalysisRequest, results: dict, materiality) -> None:
++    m = req.objective.metric
++    entry = results["compare_scenarios"].output.get(m)
++    sids = list(req.scenario_ids)
++    values = dict((entry or {}).get("values") or {})
++    if materiality is None:
++        raise ValueError("a bounded comparison needs the materiality rule")
++    c = bounded_comparison(values, sids, METRICS[m].direction, lambda a, b: materiality(m, a, b))
++    c["metric"] = m
++    o.comparison = c
++    label = f"{METRICS[m].label} ({m})" if METRICS[m].label != m else m
++    if c["status"] == "WINNER":
++        o.best = c["winner"]
++        o.headline = BOUNDED_HEADLINES["WINNER"].format(scen=_join(sids), s=c["winner"], label=label,
++                                                        word=c["better"] if len(sids) == 2 else
++                                                        {"lower": "lowest", "higher": "highest"}[c["better"]])
++    elif c["status"] == "TIE":
++        o.tied = list(c["tied"])
++        o.headline = BOUNDED_HEADLINES["TIE"].format(scen=_join(sids), label=label)
++    elif c["status"] == "MISSING_VALUE":
++        o.headline = BOUNDED_HEADLINES["MISSING_VALUE"].format(missing=_join(c["missing"]), label=label)
++    else:
++        o.headline = BOUNDED_HEADLINES["INVALID_SCOPE"].format(scen=_join(sids) if sids else "none", label=label)
++
++
+ def _closest_under_priority(req: AnalysisRequest, results: dict) -> str | None:
+     """Only when the user states a priority order: the scenario passing the highest-priority constraint
+     with the largest margin. Always labelled 'still violates a selected constraint'."""
+diff --git a/processguard/providers.py b/processguard/providers.py
+index 43b7b83..943cb67 100644
+--- a/processguard/providers.py
++++ b/processguard/providers.py
+@@ -1,7 +1,8 @@
+ """LLM provider adapter (DATA_AND_API_CONTRACTS §6). Only two stages exist: interpret and explain.
+ 
+-M2 ships no real provider. MockProvider is the default and works offline. FaultInjectingProvider is for
+-tests only; the API enables it only when PG_ENV=test (D-26).
++MockProvider is the default and works offline. FaultInjectingProvider is for tests only; the API enables it only
++when PG_ENV=test (D-26). The one real provider (M4, Hugging Face Router) lives in `hf_router.py` and is imported
++only when PG_LLM_MODE=hf, so the default path never loads a network client.
+ """
+ from __future__ import annotations
+ 
+@@ -20,17 +21,18 @@ RETRYABLE = ("LLM_TIMEOUT", "LLM_RATE_LIMITED", "LLM_UNAVAILABLE")
+ 
+ 
+ class LLMError(Exception):
+-    def __init__(self, code: str, message: str = ""):
++    def __init__(self, code: str, message: str = "", retry_after_s: float | None = None):
+         super().__init__(f"{code}: {message}")
+         self.code = code
++        self.retry_after_s = retry_after_s
+ 
+ 
+-def prompt_text(stage: str) -> str:
+-    return (PROMPT_DIR / f"{PROMPT_VERSIONS[stage]}.md").read_text()
++def prompt_text(stage: str, version: str | None = None) -> str:
++    return (PROMPT_DIR / f"{version or PROMPT_VERSIONS[stage]}.md").read_text()
+ 
+ 
+-def prompt_sha256(stage: str) -> str:
+-    return hashlib.sha256(prompt_text(stage).encode()).hexdigest()
++def prompt_sha256(stage: str, version: str | None = None) -> str:
++    return hashlib.sha256(prompt_text(stage, version).encode()).hexdigest()
+ 
+ 
+ class MockProvider:
+diff --git a/processguard/report.py b/processguard/report.py
+index 74c4829..160a31b 100644
+--- a/processguard/report.py
++++ b/processguard/report.py
+@@ -18,6 +18,14 @@ def _cell(c) -> str:
+     return f"{c.rendered} [{c.claim_id}]"
+ 
+ 
++CONFIG_ORIGIN_TEXT = {  # M4 review P1-A: never present the application default as the user's choice
++    "default": "application default. The request did not specify a configuration, so the default was applied.",
++    "request_text": "stated in the request.",
++    "form": "selected in the structured builder.",
++    "unrecorded": "not recorded for this request.",
++}
++
++
+ def render_report(cat: Catalog, a: AnalysisResult) -> str:
+     req, out = a.request, a.outcome
+     L: list[str] = []
+@@ -33,6 +41,7 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
+         w = cat.evaluation_window
+         L.append(f"- Configuration: `{cfg['id']}` (routing {cfg['routing']}, timestep {cfg['timestep_min']} min, "
+                  f"role: {cfg['role']}). {cfg['convergence_note']}")
++        L.append(f"- Configuration source: {CONFIG_ORIGIN_TEXT.get(req.config_origin, CONFIG_ORIGIN_TEXT['unrecorded'])}")
+         L.append(f"- Evaluation window: [{w['start_d']}, {w['end_d']:.5f}) d, span {w['span_d']:.4f} d")
+         L.append("- Scenarios: " + "; ".join(
+             f"{s} = {cat.scenario(s)['label']} (KLa {cat.scenario(s)['kla']})" for s in req.scenario_ids))
+@@ -44,6 +53,28 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
+     L.append("")
+     L.append(f"Outcome class: `{out.cls}`")
+ 
++    c = out.comparison
++    if c is not None:
++        refs = c.get("claim_refs") or {}
++        L += ["", "## Bounded comparison", ""]
++        L.append(f"- Metric: {METRICS[c['metric']].label} (`{c['metric']}`), {c['better']} is better")
++        L.append(f"- Scope: only the scenarios compared ({', '.join(c['scenarios'])}); not a global best, and no "
++                 "constraint was evaluated")
++        for s in c["scenarios"]:
++            v = (c.get("rendered_values") or {}).get(s, "missing")
++            cid = (refs.get("values") or {}).get(s)
++            L.append(f"- {s}: {v}" + (f" [{cid}]" if cid else ""))
++        if c["status"] == "WINNER":
++            L.append(f"- Result: **{c['winner']}** ranks first; difference to {c['runner_up']}: "
++                     f"{c.get('rendered_difference')} [{refs.get('difference')}]"
++                     + (f"; ranking [{refs['ranking']}]" if refs.get("ranking") else ""))
++        elif c["status"] == "TIE":
++            L.append(f"- Result: tied within the materiality threshold ({', '.join(c['tied'])}); no scenario is ranked ahead")
++        elif c["status"] == "MISSING_VALUE":
++            L.append(f"- Result: no ranking; value missing for {', '.join(c['missing'])}")
++        else:
++            L.append("- Result: no ranking; a comparison needs at least two scenarios")
++
+     if req.unsupported:
+         L.append("")
+         L.append("## Not answerable from the tested scenarios")
+@@ -110,6 +141,8 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
+             p = pc[0]
+             L += ["", "## Pareto set (EQI, OCI)", "", f"- Non-dominated: {p.rendered} [{p.claim_id}]"]
+             for d in a.claims_of("difference"):
++                if d.detail.get("purpose") == "bounded_comparison":
++                    continue  # listed under "Bounded comparison"
+                 L.append(f"- {d.scenario_id} minus {d.detail['minus']}, {d.metric_id}: {d.rendered} [{d.claim_id}]")
+ 
+         uc = a.claims_of("unconstrained_concern")
+diff --git a/processguard/request.py b/processguard/request.py
+index 6fdb932..8ec93d0 100644
+--- a/processguard/request.py
++++ b/processguard/request.py
+@@ -40,6 +40,9 @@ class Unsupported:
+     source_span: str
+ 
+ 
++CONFIG_ORIGINS = ("default", "request_text", "form", "unrecorded")
++
++
+ @dataclass(frozen=True)
+ class AnalysisRequest:
+     constraints: tuple[Constraint, ...] = ()
+@@ -51,9 +54,15 @@ class AnalysisRequest:
+     text: str = ""
+     extra_metrics: tuple[str, ...] = field(default_factory=tuple)
+     comparison_requested: bool = False
++    # M4 review P1-A: where the configuration came from. "default" = the application default because the request
++    # did not specify one; "request_text" = written in the request; "form" = chosen in the structured builder;
++    # "unrecorded" = constructed directly (tests, stored requests from before this field existed).
++    config_origin: str = "unrecorded"
+ 
+     def validated(self, cat: Catalog) -> "AnalysisRequest":
+         cat.config(self.config_id)
++        if self.config_origin not in CONFIG_ORIGINS:
++            raise RequestValidationError(f"config_origin {self.config_origin!r}")
+         sids = tuple(self.scenario_ids) if self.scenario_ids else tuple(cat.scenarios)
+         for s in sids:
+             cat.scenario(s)  # raises UnsupportedScenarioError for anything not precomputed
+@@ -103,7 +112,7 @@ class AnalysisRequest:
+                 raise UnsupportedMetricError(x)
+         return AnalysisRequest(tuple(self.constraints), self.objective, sids, self.config_id,
+                                tuple(self.priority_order), tuple(self.unsupported), self.text,
+-                               tuple(self.extra_metrics), self.comparison_requested)
++                               tuple(self.extra_metrics), self.comparison_requested, self.config_origin)
+ 
+     @property
+     def only_unsupported(self) -> bool:
+diff --git a/processguard/server/api.py b/processguard/server/api.py
+index cf33211..d31296a 100644
+--- a/processguard/server/api.py
++++ b/processguard/server/api.py
+@@ -39,10 +39,27 @@ class Busy(RuntimeError):
+     pass
+ 
+ 
++def hf_provider_from_env(env=os.environ):
++    """M4: PG_LLM_MODE=hf selects the one pinned Hugging Face model. Anything missing -> mock, with the reason.
++    Only the presence of HF_TOKEN is checked here; its value is read by the client at call time and never logged."""
++    from .. import model_config
++    if not model_config.SELECTED:
++        return MockProvider(), "huggingface requested, but no model is selected yet (M4 benchmark pending); mock in use"
++    if not env.get("HF_TOKEN"):
++        return MockProvider(), "huggingface requested, but HF_TOKEN is not set; mock in use"
++    from ..budget import DEFAULT_LEDGER, Ledger
++    from ..hf_router import HFRouterProvider   # the only network client; imported only in this mode
++    ledger = Ledger(env.get("PG_LEDGER_PATH") or DEFAULT_LEDGER)
++    return HFRouterProvider(model_config.CANDIDATES[model_config.SELECTED], ledger, run_tag="app"), None
++
++
+ def provider_from_env(env=os.environ):
+-    """PG_FAULT_INJECTION is honoured only when PG_ENV=test (D-26). Example: 'explain:contradiction,ok'."""
++    """PG_FAULT_INJECTION is honoured only when PG_ENV=test (D-26). Example: 'explain:contradiction,ok'.
++    PG_LLM_MODE=hf (M4) selects the Hugging Face Router provider; the default stays the offline mock."""
+     spec = env.get("PG_FAULT_INJECTION")
+     if not spec:
++        if env.get("PG_LLM_MODE", "mock") == "hf":
++            return hf_provider_from_env(env)
+         return MockProvider(), None
+     if env.get("PG_ENV") != "test":
+         return MockProvider(), "ignored: PG_FAULT_INJECTION requires PG_ENV=test"
+@@ -83,6 +100,39 @@ class App:
+                     self.pending -= 1
+         return self.pool.submit(run)
+ 
++    def model_usage(self, aid: str) -> dict:
++        """M4: which source produced each stage's output, from the event order. The last producer wins:
++        'real_model' (identity verified), 'real_model_unverified' (response lacked identity metadata), 'mock', or
++        'deterministic_fallback' (grammar interpreter; withheld explanation). A stage answered by the mock or by a
++        fallback is never labelled as the real model. A cached real-model answer carries no fresh route evidence and
++        is therefore labelled 'real_model_unverified'."""
++        calls = self.store.llm_calls(aid)
++        actor = {"interpret": "interpreter", "explain": "explainer"}
++        out = {}
++        for stage in ("interpret", "explain"):
++            last, reason = None, None
++            for e in self.store.events(aid):
++                pl = e["payload"]
++                if e["type"] == "llm.call.completed" and pl.get("stage") == stage:
++                    if pl.get("provider") in ("mock", "fault_injection"):
++                        src = "mock"
++                    elif (pl.get("route") or {}).get("verified") is True:
++                        src = "real_model"            # exact model AND provider identity confirmed by the response
++                    else:
++                        src = "real_model_unverified"  # kept for diagnostics, never counted as a verified result
++                    last = (src, pl.get("provider"), pl.get("model"))
++                elif e["type"] == "fallback.used" and e["stage"] == actor[stage]:
++                    last, reason = ("deterministic_fallback", None, None), pl.get("reason")
++            sc = [c for c in calls if c["stage"] == stage]
++            out[stage] = {"source": last[0] if last else "not_called", "provider": last[1] if last else None,
++                          "model": last[2] if last else None, "fallback_reason": reason,
++                          "providers_called": sorted({c["provider"] for c in sc}),
++                          "calls_ok": len([c for c in sc if c["status"] in ("ok", "cached")]),
++                          "calls_failed": len([c for c in sc if c["status"] == "failed"]),
++                          "attempt_errors": len([c for c in sc if c["status"] == "error"]),
++                          "failure_codes": sorted({c["error_code"] for c in sc if c.get("error_code")})}
++        return out
++
+     def summary(self, aid: str) -> dict | None:
+         a = self.store.get(aid)
+         if a is None:
+@@ -106,6 +156,7 @@ class App:
+                 "error": json.loads(a["error_json"]) if a["error_json"] else None,
+                 "catalog_sha256": a["catalog_sha256"], "bundle_sha256": a["bundle_sha256"],
+                 "prompt_versions": json.loads(a["prompt_versions_json"]),
++                "model_usage": self.model_usage(aid),
+                 "events_url": f"/api/analyses/{aid}/events", "test_label": self.test_label}
+ 
+ 
+diff --git a/processguard/server/orchestrator.py b/processguard/server/orchestrator.py
+index 045930e..2e5e1f5 100644
+--- a/processguard/server/orchestrator.py
++++ b/processguard/server/orchestrator.py
+@@ -87,7 +87,8 @@ def req_to_dict(r: AnalysisRequest) -> dict:
+             "objective": asdict(r.objective) if r.objective else None,
+             "scenario_ids": list(r.scenario_ids) if r.scenario_ids else None, "config_id": r.config_id,
+             "priority_order": list(r.priority_order), "unsupported": [asdict(u) for u in r.unsupported],
+-            "text": r.text, "extra_metrics": list(r.extra_metrics), "comparison_requested": r.comparison_requested}
++            "text": r.text, "extra_metrics": list(r.extra_metrics), "comparison_requested": r.comparison_requested,
++            "config_origin": r.config_origin}
+ 
+ 
+ def req_from_dict(d: dict) -> AnalysisRequest:
+@@ -96,7 +97,8 @@ def req_from_dict(d: dict) -> AnalysisRequest:
+         objective=Objective(**d["objective"]) if d["objective"] else None,
+         scenario_ids=tuple(d["scenario_ids"]) if d["scenario_ids"] else None, config_id=d["config_id"],
+         priority_order=tuple(d["priority_order"]), unsupported=tuple(Unsupported(**u) for u in d["unsupported"]),
+-        text=d["text"], extra_metrics=tuple(d["extra_metrics"]), comparison_requested=d["comparison_requested"])
++        text=d["text"], extra_metrics=tuple(d["extra_metrics"]), comparison_requested=d["comparison_requested"],
++        config_origin=d.get("config_origin", "unrecorded"))
+ 
+ 
+ def sha(obj) -> str:
+@@ -112,12 +114,13 @@ class Orchestrator:
+         self.breaker = breaker or CircuitBreaker()
+         self.crash_at = set(crash_at)
+         self.max_model_calls = max_model_calls
++        self.sleep = time.sleep
+         self._mem: dict[str, AnalysisResult] = {}
+ 
+     # ------------------------------------------------------------------------------- creation
+     def cache_key(self, text: str, form: dict | None) -> str:
+         return sha({"text": " ".join((text or "").split()).lower(), "form": form or {},
+-                    "catalog": self.cat.content_sha256, "prompts": PROMPT_VERSIONS,
++                    "catalog": self.cat.content_sha256, "prompts": self._versions(self.provider),
+                     "provider": [self.provider.name, self.provider.model]})
+ 
+     def create(self, text: str, form: dict | None = None, review_before_run: bool = True,
+@@ -137,8 +140,8 @@ class Orchestrator:
+             "form_json": json.dumps(form) if form else None, "review_before_run": int(bool(review_before_run)),
+             "no_cache": int(no_cache), "parent_id": parent_id, "cache_key": self.cache_key(text, form),
+             "idempotency_key": idempotency_key, "catalog_sha256": self.cat.content_sha256,
+-            "prompt_versions_json": json.dumps({k: {"version": v, "sha256": prompt_sha256(k)}
+-                                                for k, v in PROMPT_VERSIONS.items()})})
++            "prompt_versions_json": json.dumps({k: {"version": v, "sha256": prompt_sha256(k, v)}
++                                                for k, v in self._versions(self.provider).items()})})
+         self.store.append_event(aid, "state.changed", "orchestrator", {"from": None, "to": "RECEIVED"})
+         return aid
+ 
+@@ -238,6 +241,8 @@ class Orchestrator:
+         for k in ("scenario_ids", "config_id", "priority_order"):
+             if form.get(k):
+                 new[k] = form[k]
++                if k != "priority_order":   # the user's explicit choice in the structured builder (M4 review)
++                    new["selection_origin"] = {**(new.get("selection_origin") or {}), k: "form"}
+         return new
+ 
+     # ------------------------------------------------------------------------------- stages
+@@ -423,46 +428,64 @@ class Orchestrator:
+                 "provider": a["provider"], "model": a["model"]}
+ 
+     # ------------------------------------------------------------------------------- model calls
++    @staticmethod
++    def _versions(provider) -> dict:
++        return getattr(provider, "prompt_versions", PROMPT_VERSIONS)
++
++    @staticmethod
++    def _adapt(provider, stage, obj, payload):
++        """Deterministic post-processing owned by the provider (M4: grounding adapter); identity for the mock."""
++        fn = getattr(provider, "adapt", None)
++        return fn(stage, obj, payload) if fn else obj
++
+     def _llm(self, aid: str, stage: str, payload: dict, attempt: int) -> dict:
+         a = self.store.get(aid)
+         provider = self.provider
+         if self.breaker.is_open() and provider is not self.mock:
+             provider = self.mock
+             self._event(aid, "model.circuit_open", "llm", {"stage": stage, "using": "mock", **self.breaker.state()})
+-        psha = prompt_sha256(stage)
++        pver = self._versions(provider)[stage]
++        psha = prompt_sha256(stage, pver)
+         req_text = canonical_json(payload)
+         input_sha = sha({"stage": stage, "provider": provider.name, "model": provider.model, "prompt": psha,
+                          "input": req_text})
+         base = dict(analysis_id=aid, stage=stage, provider=provider.name, model=provider.model,
+-                    prompt_version=PROMPT_VERSIONS[stage], prompt_sha256=psha, input_sha256=input_sha,
++                    prompt_version=pver, prompt_sha256=psha, input_sha256=input_sha,
+                     request_text=req_text[:65536], attempt=attempt)
+         if not a["no_cache"]:
+             hit = self.store.find_llm_ok(input_sha)
+             if hit:
+                 self.store.record_llm_call(**base, response_text=hit["response_text"], input_tokens=0, output_tokens=0,
+                                            latency_ms=0.0, status="cached")
+-                self._event(aid, "llm.call.completed", "llm", {"stage": stage, "attempt": attempt, "cached": True})
+-                return json.loads(hit["response_text"])
++                self._event(aid, "llm.call.completed", "llm", {"stage": stage, "attempt": attempt, "cached": True,
++                                                              "provider": provider.name, "model": provider.model})
++                return self._adapt(provider, stage, json.loads(hit["response_text"]), payload)
+         logical = sum(1 for c in self.store.llm_calls(aid) if c["status"] in ("ok", "failed"))
+         if logical >= self.max_model_calls:
+             raise LLMError("BUDGET_EXCEEDED", f"{logical} model calls already made")
+         for transport_try in range(3):
+             self._event(aid, "llm.call.started", "llm", {"stage": stage, "attempt": attempt, "try": transport_try + 1,
+-                                                        "provider": provider.name})
++                                                        "provider": provider.name, "model": provider.model})
+             t0 = time.perf_counter()
+             try:
+-                r = provider.generate_structured(stage, prompt_text(stage), [{"role": "user", "content": req_text}],
++                r = provider.generate_structured(stage, prompt_text(stage, pver), [{"role": "user", "content": req_text}],
+                                                  None, timeout_s=30, temperature=0)
+                 try:
+                     obj = json.loads(r["raw_text"])
+                 except ValueError as e:
+                     raise LLMError("LLM_SCHEMA_INVALID", "response is not valid JSON") from e
++                obj = self._adapt(provider, stage, obj, payload)
+                 lat = round((time.perf_counter() - t0) * 1000, 3)
+                 self.store.record_llm_call(**base, response_text=r["raw_text"], input_tokens=r["input_tokens"],
+                                            output_tokens=r["output_tokens"], latency_ms=lat, status="ok")
+                 self.breaker.success()
+-                self._event(aid, "llm.call.completed", "llm", {"stage": stage, "attempt": attempt, "cached": False,
+-                                                              "latency_ms": lat}, lat)
++                done = {"stage": stage, "attempt": attempt, "cached": False, "latency_ms": lat,
++                        "provider": provider.name, "model": provider.model,
++                        "input_tokens": r["input_tokens"], "output_tokens": r["output_tokens"]}
++                for k in ("route", "cost_usd", "cost_basis"):
++                    if k in r:
++                        done[k] = r[k]
++                self._event(aid, "llm.call.completed", "llm", done, lat)
+                 return obj
+             except LLMError as e:
+                 lat = round((time.perf_counter() - t0) * 1000, 3)
+@@ -470,8 +493,13 @@ class Orchestrator:
+                 self.store.record_llm_call(**base, response_text=None, input_tokens=0, output_tokens=0, latency_ms=lat,
+                                            status="failed" if final else "error", error_code=e.code)
+                 self._event(aid, "llm.call.failed", "llm", {"stage": stage, "attempt": attempt, "code": e.code,
+-                                                           "final": final})
++                                                           "final": final, "provider": provider.name,
++                                                           "model": provider.model})
+                 if not final:
++                    # backoff only for real providers (the mock has backoff_s 0); bounded by 8 s
++                    wait = getattr(provider, "backoff_s", 0) * (2 ** transport_try)
++                    if wait and e.code in ("LLM_RATE_LIMITED", "LLM_UNAVAILABLE"):
++                        self.sleep(min(8.0, max(wait, e.retry_after_s or 0)))
+                     continue
+                 if provider is not self.mock and self.breaker.failure():
+                     self._event(aid, "model.circuit_open", "llm", self.breaker.state())
+diff --git a/processguard/validator.py b/processguard/validator.py
+index 8cd65c7..4d4b48f 100644
+--- a/processguard/validator.py
++++ b/processguard/validator.py
+@@ -1,12 +1,21 @@
+-"""Request validator R1-R8 (code only). InterpretedRequest -> AnalysisRequest + ValidatorReport."""
++"""Request validator R1-R10 (code only). InterpretedRequest -> AnalysisRequest + ValidatorReport.
++
++R9 (M4): adapter grounding failures are hard failures. R10 (M4 review P0-A): scenario completeness, applied to every
++interpretation path (grammar, grammar fallback, real model, cache): if the request selects scenarios by name
++(interpret.SCENARIO_SELECTION) or compares named scenarios (interpret.SCENARIO_COMPARISON, review 3), the executed
++set must be exactly that set, otherwise a clarification is required. Review 4: independently of wording, the run may
++never be a strict subset of the scenarios named in the operative request (interpret.operative_scenarios) unless the
++user explicitly excluded the others; otherwise a clarification is required. A selection made in the structured
++builder is the user's explicit choice and is not overridden."""
+ from __future__ import annotations
+ 
+ import re
+ from dataclasses import dataclass, field
+ 
+ from .catalog import DEFAULT_CONFIG, Catalog, UnsupportedConfigError, UnsupportedScenarioError
+-from .interpret import ENERGY_OPTIONS
++from .interpret import ENERGY_OPTIONS, operative_scenarios, selected_scenarios, trusted_unsupported_spans
+ from .metrics import METRICS, UnsupportedMetricError
++from .numbers import values_in
+ from .request import (OPERATORS, UNSUPPORTED_CODES, AnalysisRequest, Constraint, Objective, RequestValidationError,
+                       Unsupported)
+ 
+@@ -18,7 +27,6 @@ QUALIFIERS = {  # SCOPE_AND_CLAIMS §2.1 (D-15)
+     "energy_subtotal_AE_PE_ME": r"aeration,? pumping,? and mixing|aeration\s*\+\s*pumping\s*\+\s*mixing|AE\s*\+\s*PE\s*\+\s*ME|energy subtotal",
+     "OCI": r"operating cost|operational cost|\bOCI\b",
+ }
+-NUM_IN_SPAN = re.compile(r"\d[\d,]*(?:\.\d+)?")
+ 
+ 
+ @dataclass
+@@ -68,13 +76,19 @@ def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
+         if not isinstance(u, dict) or u.get("code") not in UNSUPPORTED_CODES:
+             f1.append({"code": "SCHEMA", "message": f"unsupported code {u!r}"})
+     extra = set(interp) - {"objective", "constraints", "scenario_ids", "config_id", "priority_order", "clarifications",
+-                           "unsupported", "assumptions", "interpretation_notes", "comparison_requested"}
++                           "unsupported", "assumptions", "interpretation_notes", "comparison_requested",
++                           "provenance", "selection_origin"}
+     if extra:
+         f1.append({"code": "SCHEMA", "message": f"unexpected fields {sorted(extra)} (no result values allowed)"})
+     checks.append(_check("R1", f1))
+     if f1:
+         return ValidatorReport("invalid", checks)
+ 
++    sel = interp.get("selection_origin") or {}
++    if not isinstance(sel, dict) or any(v not in ("form",) for v in sel.values()):
++        checks.append(_check("R1b", [{"code": "SCHEMA", "message": "selection_origin malformed"}]))
++        return ValidatorReport("invalid", checks)
++
+     # R2 spans are exact substrings (or form / clarification origin)
+     f2 = []
+     for i, c in enumerate(cons):
+@@ -85,6 +99,9 @@ def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
+     for u in interp.get("unsupported") or []:
+         if u.get("source_span") and u["source_span"] not in text:
+             f2.append({"code": "SPAN_NOT_IN_TEXT", "message": f"unsupported span {u['source_span']!r}"})
++    for q in clar:  # M4: clarification questions quote the request too
++        if q.get("source_span") and q["source_span"] != "form" and q["source_span"] not in text:
++            f2.append({"code": "SPAN_NOT_IN_TEXT", "message": f"clarification span {q['source_span']!r}"})
+     checks.append(_check("R2", f2))
+ 
+     # R3 constraint value appears in its span (no invented or relaxed thresholds)
+@@ -92,11 +109,16 @@ def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
+     for i, c in enumerate(cons):
+         if c.get("origin", "text") != "text":
+             continue
+-        nums = [float(n.replace(",", "")) for n in NUM_IN_SPAN.findall(c["source_span"])]
+-        if float(c["value"]) not in nums:
++        if float(c["value"]) not in values_in(c["source_span"]):  # digits or spelled-out numbers (M4)
+             f3.append({"code": "VALUE_NOT_IN_SPAN", "message": f"constraint {i} value {c['value']} not in span"})
+     checks.append(_check("R3", f3))
+ 
++    # R9 (M4) model-proposal grounding: items the adapter could not locate in the request are hard failures
++    prov = interp.get("provenance") or {}
++    checks.append(_check("R9", [{"code": f.get("code", "UNGROUNDED"), "message": f.get("message", "")}
++                                for f in prov.get("failures", [])] if isinstance(prov, dict) else
++                         [{"code": "SCHEMA", "message": "provenance malformed"}]))
++
+     # R6 unsupported metrics -> unsupported list
+     f6, kept, unsupported = [], [], list(interp.get("unsupported") or [])
+     for c in cons:
+@@ -137,6 +159,8 @@ def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
+             objective=Objective(obj["metric"], obj.get("direction", "minimize")) if obj else None,
+             scenario_ids=tuple(sids) if sids else None,
+             config_id=interp.get("config_id") or DEFAULT_CONFIG,
++            config_origin=("form" if sel.get("config_id") == "form" else "request_text") if interp.get("config_id")
++            else "default",
+             priority_order=tuple(interp.get("priority_order") or ()),
+             unsupported=tuple(Unsupported(u["code"], u.get("source_span", "")) for u in unsupported),
+             text=text, comparison_requested=bool(interp.get("comparison_requested")),
+@@ -148,11 +172,49 @@ def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
+     checks.append(_check("R4", [f for f in f45 if f["code"] == "R4"]))
+     checks.append(_check("R5", [f for f in f45 if f["code"] == "R5"]))
+ 
++    # R10 scenario completeness (shared by every interpretation path)
++    f10 = []
++    # anything that is not an unsupported-only request executes (a bare "Is S100 better than S125?" runs as a
++    # comparison), mirroring AnalysisRequest.only_unsupported (review 3: the bare case was previously not covered)
++    would_run = bool(kept8 or obj or interp.get("comparison_requested") or not unsupported)
++    trusted = trusted_unsupported_spans(text, [u.get("source_span", "") for u in unsupported])
++    if would_run and sel.get("scenario_ids") != "form":
++        named = selected_scenarios(text, trusted)
++        if named:
++            asked = set(named)
++            will_run = set(interp.get("scenario_ids") or cat.scenarios)
++            if will_run != asked:
++                first = next(named[s] for s in named if s not in will_run) if asked - will_run else next(iter(named.values()))
++                clar.append({"field": "form", "options": [], "source_span": first,
++                             "question": f"The request names {', '.join(sorted(asked))}, but the interpretation would "
++                                         f"run {', '.join(sorted(will_run))}. Please confirm the scenarios in the "
++                                         "structured builder.",
++                             "pending": {"kind": "scenarios", "named": sorted(asked), "would_run": sorted(will_run)}})
++                f10.append({"code": "SCENARIO_SET_MISMATCH",
++                            "message": f"named {sorted(asked)}, would run {sorted(will_run)}"})
++        # Review 4 invariant: never silently run a strict subset of the scenarios the user explicitly named in the
++        # operative request (quotes, examples, instruction-like text and unsupported parts excluded; scenarios the user
++        # explicitly excludes are not required). Holds for every wording, not only the selection lexicon above.
++        operative = operative_scenarios(text, trusted)
++        will_run = set(interp.get("scenario_ids") or cat.scenarios)
++        dropped = set(operative) - will_run
++        if dropped:
++            f10.append({"code": "NAMED_SCENARIO_DROPPED",
++                        "message": f"named {sorted(operative)}, would run {sorted(will_run)}, dropping {sorted(dropped)}"})
++            if not any((c.get("pending") or {}).get("kind") == "scenarios" for c in clar):
++                clar.append({"field": "form", "options": [], "source_span": operative[sorted(dropped)[0]],
++                             "question": f"The request names {', '.join(sorted(operative))}, but the interpretation "
++                                         f"would run only {', '.join(sorted(will_run))}. Please confirm the scenarios in "
++                                         "the structured builder.",
++                             "pending": {"kind": "scenarios", "named": sorted(operative),
++                                         "would_run": sorted(will_run)}})
++    checks.append(_check("R10", f10))
++
+     # R7 pending clarifications: never a default threshold
+     checks.append(_check("R7", [{"code": "CLARIFICATION_REQUIRED", "message": c["field"]} for c in clar]))
+     checks.sort(key=lambda c: c["rule"])
+ 
+-    hard = [c for c in checks if c["status"] == "fail" and c["rule"] in ("R1", "R2", "R3", "R4", "R5")]
++    hard = [c for c in checks if c["status"] == "fail" and c["rule"] in ("R1", "R2", "R3", "R4", "R5", "R9")]
+     if hard:
+         return ValidatorReport("invalid", checks, None, clar)
+     if clar:
+diff --git a/tests/test_m2_boundaries.py b/tests/test_m2_boundaries.py
+index 8a7a3cd..45633f4 100644
+--- a/tests/test_m2_boundaries.py
++++ b/tests/test_m2_boundaries.py
+@@ -10,6 +10,9 @@ PKG = ROOT / "processguard"
+ WRITE_CALLS = {"write_text", "write_bytes", "mkdir", "unlink", "rmdir", "rename", "rmtree", "makedirs", "touch"}  # str.replace excluded
+ NET_MODULES = {"socket", "urllib", "urllib.request", "http.client", "requests", "httpx", "aiohttp", "ssl",
+                "subprocess", "anthropic", "openai"}
++# M4 (deliberate change): exactly one module may open outbound connections, the opt-in Hugging Face Router client.
++# socket: exception classes only (gaierror), to tell a request that provably never left from one that may have run
++M4_NET_MODULE, M4_NET_ALLOWED = "hf_router.py", ("urllib.request", "urllib.error", "socket")
+ PROTECTED = {  # full SHA-256 of protected research files (prefixes recorded in the M1/M2 boundaries)
+     "results/results.json": "e8483266",
+     "results/summary_tables.md": "7c4f73f5",
+@@ -45,8 +48,9 @@ class TestM2Boundaries(unittest.TestCase):
+             for n in ast.walk(ast.parse(f.read_text())):
+                 mods = [a.name for a in n.names] if isinstance(n, ast.Import) else \
+                     [n.module or ""] if isinstance(n, ast.ImportFrom) else []
++                allowed = ("http.server", "urllib.parse") + (M4_NET_ALLOWED if f.name == M4_NET_MODULE else ())
+                 offenders += [f"{f.relative_to(ROOT)}: {m}" for m in mods if m.split(".")[0] in
+-                              {x.split(".")[0] for x in NET_MODULES} and m not in ("http.server", "urllib.parse")]
++                              {x.split(".")[0] for x in NET_MODULES} and m not in allowed]
+         self.assertEqual(offenders, [])
+ 
+     def test_server_binds_loopback_only(self):
+diff --git a/tests/test_report_and_boundaries.py b/tests/test_report_and_boundaries.py
+index a50fa65..1ec4ea8 100644
+--- a/tests/test_report_and_boundaries.py
++++ b/tests/test_report_and_boundaries.py
+@@ -94,6 +94,8 @@ class Boundaries(unittest.TestCase):
+         for f in self.SRC:
+             text = code_only(f)
+             for b in banned:
++                if f.name == "hf_router.py" and b.startswith(r"\bimport\s+(socket"):
++                    continue  # M4: the single, opt-in model client (checked separately in test_m4_boundaries)
+                 self.assertIsNone(re.search(b, text), f"{f.name}: {b}")
+         self.assertIsNotNone(re.search(r"interpol", "x = interpolate(a)"))  # the scan itself works
+ 
+diff --git a/web/e2e/workflows.spec.ts b/web/e2e/workflows.spec.ts
+index 492ea53..edbb9e8 100644
+--- a/web/e2e/workflows.spec.ts
++++ b/web/e2e/workflows.spec.ts
+@@ -41,9 +41,13 @@ test('Demo A: infeasible request is unmistakable, verified, and traced live', as
+ 
+ test('Demo B: unique feasible result with a prominent timestep-sensitivity warning', async ({ page }) => {
+   await runDemo(page, 'B')
++  // M4 review: the request names no configuration, so the review, results and run facts say the default was applied.
++  await expect(page.getByTestId('config-origin')).toHaveText('Application default. Your request did not specify a configuration.')
+   await confirmReview(page)
+   const banner = page.getByTestId('outcome-banner')
+   await expect(banner).toHaveAttribute('data-outcome', 'FEASIBLE_UNIQUE')
++  await expect(page.getByTestId('matrix-config-origin')).toContainText('Application default')
++  await expect(page.getByTestId('runfacts-config-origin')).toContainText('Application default')
+   await expect(page.getByTestId('sensitivity-alert')).toContainText('S125 is timestep-sensitive')
+   await expect(page.getByTestId('cell-S125-0')).toHaveAttribute('data-verdict', 'PASS')
+   // Per-configuration verdicts: S125 passes at 1-minute steps (A, C) and fails at 15-minute steps (B, D).
+@@ -103,6 +107,30 @@ test('Clarification: ambiguous energy wording asks instead of guessing', async (
+   await page.screenshot({ path: join(SHOTS, 'clarification_answered.png'), fullPage: true })
+ })
+ 
++test('Bounded comparison: "Among S100 and S125, which has lower OCI?" names the lower one with values and claims', async ({ page }) => {
++  await page.goto('/')
++  await page.getByTestId('request-text').fill('Among S100 and S125, which has lower OCI?')
++  await page.getByTestId('review-toggle').uncheck()
++  await page.getByTestId('run-button').click()
++  const banner = page.getByTestId('outcome-banner')
++  await expect(banner).toHaveAttribute('data-outcome', 'COMPARISON_ONLY')
++  const c = page.getByTestId('bounded-comparison')
++  await expect(c).toHaveAttribute('data-status', 'WINNER')
++  await expect(page.getByTestId('comparison-result')).toContainText('S100 ranks first among the compared scenarios')
++  await expect(page.getByTestId('comparison-value-S100')).toContainText('9,196.8')
++  await expect(page.getByTestId('comparison-value-S125')).toContainText('10,204.4')
++  await expect(page.getByTestId('comparison-difference')).toContainText('+1,007.6')
++  await expect(page.getByTestId('comparison-value-S075')).toHaveCount(0)
++  await expect(page.getByTestId('comparison-scope')).toContainText('not a global best')
++  await expect(page.getByTestId('outcome-headline')).toContainText('Of the scenarios compared (S100 and S125), S100 has the lower')
++  await expect(banner).not.toContainText('Best on your objective')
++  await expect(page.getByTestId('verification')).toContainText('11/11')
++  await page.getByTestId('comparison-difference').getByRole('button').click()
++  await expect(page.getByTestId('provenance')).toContainText('JSON paths')
++  await page.keyboard.press('Escape')
++  await page.screenshot({ path: join(SHOTS, 'bounded_comparison_D07.png'), fullPage: true })
++})
++
+ test('Unplaced limit number falls back to the structured builder', async ({ page }) => {
+   await page.goto('/')
+   await page.getByTestId('request-text').fill('Ammonia violations must not exceed 10 days.')
+@@ -125,6 +153,7 @@ test('Provenance drawer exposes source file, hash, JSON paths and the unrounded
+   await expect(d).toBeVisible()
+   await expect(d).toContainText('Source SHA-256')
+   await expect(d).toContainText('JSON paths')
++  await expect(d.getByTestId('drawer-config-origin')).toContainText('Application default')
+   await expect(d).toContainText(/[0-9a-f]{64}/)
+   await page.screenshot({ path: join(SHOTS, 'provenance_drawer.png') })
+   await page.keyboard.press('Escape')
+diff --git a/web/src/api.ts b/web/src/api.ts
+index 2fad6b2..56a8c01 100644
+--- a/web/src/api.ts
++++ b/web/src/api.ts
+@@ -24,17 +24,27 @@ export interface Interpreted {
+   constraints: Constraint[]; scenario_ids: string[] | null; config_id: string | null; priority_order: string[] | null
+   clarifications: Clarification[]; unsupported: Unsupported[]; assumptions: string[]; interpretation_notes: string
+   comparison_requested: boolean
++  selection_origin?: Record<string, string>
+ }
+ export interface Check { rule: string; status: string; failures: unknown[] | number }
+ export interface RequestDict {
+   constraints: { metric: string; operator: string; value: number }[]
+   objective: { metric: string; direction: string } | null
+   scenario_ids: string[]; config_id: string; priority_order: string[]; unsupported: Unsupported[]
++  config_origin?: string
+ }
+ export interface Flag { code: string; scenario_id: string; constraint_index?: number }
+ export interface Outcome {
+   cls: OutcomeClass; headline: string; feasible_set: string[]; best: string | null; tied: string[]
+   closest_under_priority: string | null; flags: Flag[]
++  /** M4 review 3: a comparison request with an objective ranks only the scenarios in the request. */
++  comparison?: BoundedComparison | null
++}
++export interface BoundedComparison {
++  scope: 'bounded_comparison'; global_optimum: false; metric: string; scenarios: string[]; better: 'lower' | 'higher'
++  status: 'WINNER' | 'TIE' | 'MISSING_VALUE' | 'INVALID_SCOPE'; winner: string | null; runner_up: string | null
++  tied: string[]; missing: string[]; rendered_values?: Record<string, string>; rendered_difference?: string
++  claim_refs?: { values: Record<string, string>; ranking: string | null; outcome: string; difference: string | null }
+ }
+ export interface Summary {
+   id: string; created_at: string; updated_at: string; state: State; mode: string; provider: string; model: string
+diff --git a/web/src/components/Parsed.tsx b/web/src/components/Parsed.tsx
+index a13781c..ba6bff8 100644
+--- a/web/src/components/Parsed.tsx
++++ b/web/src/components/Parsed.tsx
+@@ -1,6 +1,6 @@
+ import { ArrowRight, Prohibit, Question } from '@phosphor-icons/react'
+ import type { Interpreted, RequestDict } from '../api'
+-import { CONFIG_INFO, OP_LABEL, UNSUPPORTED_LABEL, metricLabel } from '../labels'
++import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, OP_LABEL, UNSUPPORTED_LABEL, configOrigin, metricLabel } from '../labels'
+ import { SpanHighlight, Tag } from '../ui'
+ 
+ const UNIT: Record<string, string> = { EQI: 'kg PU/d', OCI: '', AE: 'kWh/d', PE: 'kWh/d', ME: 'kWh/d', energy_subtotal_AE_PE_ME: 'kWh/d' }
+@@ -42,7 +42,10 @@ export function ParsedRequest({ text, interp, request, compact }: { text: string
+           {interp.objective ? <span className="font-medium">Minimize {metricLabel(interp.objective.metric).toLowerCase()}</span> : <span className="text-muted">None (scenarios are not ranked)</span>}
+         </dd>
+         <dt className="text-muted">Configuration</dt>
+-        <dd>{CONFIG_INFO[request?.config_id || interp.config_id || 'ref_1min'].title}</dd>
++        <dd>
++          {CONFIG_INFO[request?.config_id || interp.config_id || 'ref_1min'].title}
++          <span className="block text-xs text-muted" data-testid="config-origin">{CONFIG_ORIGIN_LABEL[configOrigin(request, interp)]}</span>
++        </dd>
+         <dt className="text-muted">Scenarios</dt>
+         <dd className="num">{(request?.scenario_ids || interp.scenario_ids || ['S075', 'S100', 'S125']).join(', ')}</dd>
+         {(request?.priority_order?.length || interp.priority_order?.length) ? (
+diff --git a/web/src/components/Results.tsx b/web/src/components/Results.tsx
+index 5f99201..b25da66 100644
+--- a/web/src/components/Results.tsx
++++ b/web/src/components/Results.tsx
+@@ -1,7 +1,7 @@
+ import { CheckCircle, Prohibit, SealCheck, ShieldWarning, Trophy, Warning, WarningOctagon, X, XCircle } from '@phosphor-icons/react'
+ import { useEffect, useState } from 'react'
+-import type { Claim, Report, TokenSection } from '../api'
+-import { CONFIG_INFO, FLAG_LABEL, METRIC_SHORT, OP_LABEL, OUTCOME_INFO, SCENARIO_INFO, STABILITY_LABEL, metricLabel } from '../labels'
++import type { BoundedComparison, Claim, Report, TokenSection } from '../api'
++import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, FLAG_LABEL, METRIC_SHORT, OP_LABEL, OUTCOME_INFO, SCENARIO_INFO, STABILITY_LABEL, metricLabel } from '../labels'
+ import { Mono, Panel, SensTag, Tag, Verdict, cx, shortHash } from '../ui'
+ 
+ export type OpenClaim = (id: string) => void
+@@ -51,7 +51,8 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
+           </div>
+           <h2 className={cx('text-[28px] font-semibold leading-tight tracking-tight', info.tone === 'fail' ? 'text-fail' : 'text-ink')}>{info.title}</h2>
+           <p className="text-[17px] text-ink-2" data-testid="outcome-headline">{o.headline}</p>
+-          {(o.best || o.closest_under_priority) && (
++          {o.comparison && <BoundedComparisonPanel c={o.comparison} openClaim={openClaim} />}
++          {!o.comparison && (o.best || o.closest_under_priority) && (
+             <p className="flex items-center gap-2 text-[15px] text-ink">
+               <Trophy size={18} weight="fill" className="text-accent" />
+               {o.best ? <>Best on your objective: <b className="num">{o.best}</b> ({SCENARIO_INFO[o.best]})</> : <>Closest under your priority: <b className="num">{o.closest_under_priority}</b></>}
+@@ -71,6 +72,57 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
+   )
+ }
+ 
++/* ---------------------------------------------------------------- bounded comparison (M4 review 3) */
++const COMPARISON_STATUS: Record<BoundedComparison['status'], string> = {
++  WINNER: 'ranks first among the compared scenarios',
++  TIE: 'Tied within the materiality threshold. No scenario is ranked ahead.',
++  MISSING_VALUE: 'No ranking: a value is missing.',
++  INVALID_SCOPE: 'No ranking: a comparison needs at least two scenarios.',
++}
++
++function BoundedComparisonPanel({ c, openClaim }: { c: BoundedComparison; openClaim: OpenClaim }) {
++  const refs = c.claim_refs
++  const chip = (id: string | null | undefined) =>
++    id ? (
++      <button onClick={() => openClaim(id)} className="num rounded-full border border-line px-2 py-0.5 text-[11px] text-ink-2 hover:bg-surface">
++        {id}
++      </button>
++    ) : null
++  return (
++    <div className="grid gap-2 text-[15px] text-ink" data-testid="bounded-comparison" data-status={c.status}>
++      <p className="flex items-center gap-2" data-testid="comparison-result">
++        <Trophy size={18} weight="fill" className="text-accent" />
++        {c.status === 'WINNER' && c.winner ? (
++          <span>
++            <b className="num">{c.winner}</b> {COMPARISON_STATUS.WINNER} on {metricLabel(c.metric)} ({c.better} is better)
++          </span>
++        ) : (
++          <span>{COMPARISON_STATUS[c.status]}</span>
++        )}
++      </p>
++      <dl className="grid w-fit grid-cols-[auto_auto_auto] items-center gap-x-4 gap-y-1">
++        {c.scenarios.map((s) => (
++          <div key={s} className="contents" data-testid={`comparison-value-${s}`}>
++            <dt className="num font-semibold">{s}</dt>
++            <dd className="num">{c.rendered_values?.[s] ?? 'missing'}</dd>
++            <dd>{chip(refs?.values[s])}</dd>
++          </div>
++        ))}
++        {c.status === 'WINNER' && (
++          <div className="contents" data-testid="comparison-difference">
++            <dt className="text-muted">{c.runner_up} minus {c.winner}</dt>
++            <dd className="num">{c.rendered_difference}</dd>
++            <dd>{chip(refs?.difference)}</dd>
++          </div>
++        )}
++      </dl>
++      <p className="text-sm text-muted" data-testid="comparison-scope">
++        Only the compared tested scenarios ({c.scenarios.join(', ')}) were ranked. This is not a global best and not a recommendation.
++      </p>
++    </div>
++  )
++}
++
+ /* ---------------------------------------------------------------- constraint matrix */
+ /** The row label uses the backend threshold string with the most decimals for that limit, so it is never coarser
+  * than any value in the row (for example "1.00000 d" next to "0.99999 d", not "1.00 d"). Strings only, no formatting. */
+@@ -92,7 +144,10 @@ export function ConstraintMatrix({ report, claims, openClaim }: { report: Report
+           <h3 className="text-lg font-semibold">Your limits, scenario by scenario</h3>
+           <p className="text-sm text-muted">PASS and FAIL are decided on unrounded values. Extra decimals appear when a value is close to its limit.</p>
+         </div>
+-        <span className="shrink-0 text-sm text-muted">{CONFIG_INFO[req.config_id].title}</span>
++        <span className="shrink-0 text-right text-sm text-muted">
++          {CONFIG_INFO[req.config_id].title}
++          {req.config_origin === 'default' && <span className="block text-xs" data-testid="matrix-config-origin">{CONFIG_ORIGIN_LABEL.default}</span>}
++        </span>
+       </header>
+       <div className="overflow-x-auto">
+         <table className="w-full border-collapse text-[15px]">
+@@ -430,7 +485,7 @@ export function RejectedView({ report }: { report: Report }) {
+ }
+ 
+ /* ---------------------------------------------------------------- provenance drawer */
+-export function ProvenanceDrawer({ claim, onClose, configId }: { claim: Claim | null; onClose: () => void; configId?: string }) {
++export function ProvenanceDrawer({ claim, onClose, configId, configOrigin }: { claim: Claim | null; onClose: () => void; configId?: string; configOrigin?: string }) {
+   useEffect(() => {
+     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+     window.addEventListener('keydown', k)
+@@ -476,7 +531,7 @@ export function ProvenanceDrawer({ claim, onClose, configId }: { claim: Claim |
+             {row('Unrounded value', <Mono className="break-all" >{JSON.stringify(claim.value)}</Mono>)}
+             {claim.scenario_id && row('Scenario', <span><Mono>{claim.scenario_id}</Mono> {SCENARIO_INFO[claim.scenario_id]}</span>)}
+             {claim.metric_id && row('Metric', <span>{metricLabel(claim.metric_id)} <Mono className="text-muted">{claim.metric_id}</Mono></span>)}
+-            {row('Configuration', <span>{CONFIG_INFO[claim.config_id]?.title || claim.config_id} {claim.config_id !== configId && claim.type !== 'sensitivity' ? '' : ''}</span>)}
++            {row('Configuration', <span>{CONFIG_INFO[claim.config_id]?.title || claim.config_id}{claim.config_id === configId && configOrigin ? <span className="block text-xs text-muted" data-testid="drawer-config-origin">{CONFIG_ORIGIN_LABEL[configOrigin] || CONFIG_ORIGIN_LABEL.unrecorded}</span> : null}</span>)}
+             {row('Routing, timestep', <span>{claim.routing}, {claim.timestep_min} min</span>)}
+             {w && row('Evaluation window', <span>day {w.start_d} to day {w.end_d} ({w.span_d} days)</span>)}
+             {row('Source file', <Mono className="break-all">{claim.source_file}</Mono>)}
+diff --git a/web/src/labels.ts b/web/src/labels.ts
+index 4a8debd..8a71dac 100644
+--- a/web/src/labels.ts
++++ b/web/src/labels.ts
+@@ -40,6 +40,19 @@ export const CONFIG_INFO: Record<string, { key: string; title: string; short: st
+   pkg_1min: { key: 'C', title: 'Package bypass routing, 1-minute step', short: 'Package 1-min' },
+   pkg_15min: { key: 'D', title: 'Package bypass routing, 15-minute step', short: 'Package 15-min' },
+ }
++// M4 review: an application default is never presented as the user's choice
++export const CONFIG_ORIGIN_LABEL: Record<string, string> = {
++  default: 'Application default. Your request did not specify a configuration.',
++  request_text: 'Stated in your request',
++  form: 'Selected in the builder',
++  unrecorded: 'Source not recorded',
++}
++export function configOrigin(request?: { config_origin?: string } | null, interp?: { config_id: string | null; selection_origin?: Record<string, string> } | null): string {
++  if (request?.config_origin) return request.config_origin
++  if (!interp) return 'unrecorded'
++  if (!interp.config_id) return 'default'
++  return interp.selection_origin?.config_id === 'form' ? 'form' : 'request_text'
++}
+ export const CONFIG_BY_KEY: Record<string, string> = { A: 'ref_1min', B: 'ref_15min', C: 'pkg_1min', D: 'pkg_15min' }
+ 
+ export const SCENARIO_INFO: Record<string, string> = {
+diff --git a/web/src/pages/Analysis.tsx b/web/src/pages/Analysis.tsx
+index 38f1c1a..5efaa24 100644
+--- a/web/src/pages/Analysis.tsx
++++ b/web/src/pages/Analysis.tsx
+@@ -7,7 +7,7 @@ import { ClarifyCard } from '../components/Clarify'
+ import { ParsedRequest } from '../components/Parsed'
+ import { ConstraintMatrix, Explanation, MetricsTable, OutcomeBanner, ProvenanceDrawer, RejectedView, SensitivityPanel, VerificationCard } from '../components/Results'
+ import { StageRail, TracePanel, stageStatuses } from '../components/Trace'
+-import { CONFIG_INFO } from '../labels'
++import { CONFIG_INFO, CONFIG_ORIGIN_LABEL } from '../labels'
+ import { Button, Panel, cx, shortHash } from '../ui'
+ 
+ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: CatalogInfo | null; nav: Nav }) {
+@@ -213,13 +213,14 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
+             <Panel className="grid gap-2 p-5 text-[13px] text-ink-2">
+               <span className="font-semibold text-ink">Run facts</span>
+               <span>Configuration: {CONFIG_INFO[report.request.config_id].title}</span>
++              <span data-testid="runfacts-config-origin">Configuration source: {CONFIG_ORIGIN_LABEL[report.request.config_origin || 'unrecorded']}</span>
+               <span>Claims frozen: <b className="num">{claims.length}</b></span>
+               <span>Model: {summary.provider} ({summary.model})</span>
+             </Panel>
+           )}
+         </aside>
+       </div>
+-      <ProvenanceDrawer claim={claims.find((c) => c.claim_id === openId) || null} onClose={() => setOpenId(null)} configId={report?.request?.config_id} />
++      <ProvenanceDrawer claim={claims.find((c) => c.claim_id === openId) || null} onClose={() => setOpenId(null)} configId={report?.request?.config_id} configOrigin={report?.request?.config_origin} />
+     </div>
+   )
+ }

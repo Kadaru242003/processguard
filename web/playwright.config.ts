@@ -22,7 +22,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `/opt/homebrew/bin/python3.11 -m processguard.server.api --port ${PORT}`,
+    command: `${process.env.PG_PYTHON ?? '/opt/homebrew/bin/python3.11'} -m processguard.server.api --port ${PORT}`,
     cwd: '..',
     env: { PG_DATA_DIR: dataDir, PG_WEB_DIST: join(process.cwd(), 'dist') },
     url: `http://127.0.0.1:${PORT}/healthz`,

@@ -1,0 +1,534 @@
+{
+ "ProcessGuardInterpretation": {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+   "constraints",
+   "objective",
+   "scenarios",
+   "configuration",
+   "priority_order",
+   "comparison_requested",
+   "ambiguous",
+   "unsupported",
+   "missing",
+   "unparsed"
+  ],
+  "properties": {
+   "constraints": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "metric",
+      "operator",
+      "value_text",
+      "unit_text",
+      "source_span"
+     ],
+     "properties": {
+      "metric": {
+       "type": "string",
+       "enum": [
+        "EQI",
+        "OCI",
+        "AE",
+        "PE",
+        "ME",
+        "viol_days_SNH",
+        "viol_events_SNH",
+        "viol_pct_SNH",
+        "viol_days_Ntot",
+        "viol_events_Ntot",
+        "viol_pct_Ntot",
+        "viol_days_TSS",
+        "viol_events_TSS",
+        "viol_pct_TSS",
+        "viol_days_COD",
+        "viol_events_COD",
+        "viol_pct_COD",
+        "viol_days_BOD5",
+        "viol_events_BOD5",
+        "viol_pct_BOD5",
+        "fw_mean_SNH",
+        "fw_mean_SNO",
+        "fw_mean_TKN",
+        "fw_mean_Ntot",
+        "fw_mean_COD",
+        "fw_mean_BOD5",
+        "fw_mean_TSS",
+        "p95_SNH",
+        "p95_Ntot",
+        "p95_TSS",
+        "energy_subtotal_AE_PE_ME"
+       ]
+      },
+      "operator": {
+       "type": "string",
+       "enum": [
+        "<=",
+        "<",
+        ">=",
+        ">"
+       ]
+      },
+      "value_text": {
+       "type": "string",
+       "maxLength": 40
+      },
+      "unit_text": {
+       "type": "string",
+       "maxLength": 40
+      },
+      "source_span": {
+       "type": "string",
+       "maxLength": 400
+      }
+     }
+    },
+    "maxItems": 12
+   },
+   "objective": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "metric",
+     "direction",
+     "source_span"
+    ],
+    "properties": {
+     "metric": {
+      "type": "string",
+      "enum": [
+       "EQI",
+       "OCI",
+       "AE",
+       "PE",
+       "ME",
+       "viol_days_SNH",
+       "viol_events_SNH",
+       "viol_pct_SNH",
+       "viol_days_Ntot",
+       "viol_events_Ntot",
+       "viol_pct_Ntot",
+       "viol_days_TSS",
+       "viol_events_TSS",
+       "viol_pct_TSS",
+       "viol_days_COD",
+       "viol_events_COD",
+       "viol_pct_COD",
+       "viol_days_BOD5",
+       "viol_events_BOD5",
+       "viol_pct_BOD5",
+       "fw_mean_SNH",
+       "fw_mean_SNO",
+       "fw_mean_TKN",
+       "fw_mean_Ntot",
+       "fw_mean_COD",
+       "fw_mean_BOD5",
+       "fw_mean_TSS",
+       "p95_SNH",
+       "p95_Ntot",
+       "p95_TSS",
+       "energy_subtotal_AE_PE_ME",
+       "none"
+      ]
+     },
+     "direction": {
+      "type": "string",
+      "enum": [
+       "minimize",
+       "maximize"
+      ]
+     },
+     "source_span": {
+      "type": "string",
+      "maxLength": 400
+     }
+    }
+   },
+   "scenarios": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "ids",
+     "source_span"
+    ],
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "S075",
+        "S100",
+        "S125"
+       ]
+      },
+      "maxItems": 3
+     },
+     "source_span": {
+      "type": "string",
+      "maxLength": 400
+     }
+    }
+   },
+   "configuration": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "config_id",
+     "source_span"
+    ],
+    "properties": {
+     "config_id": {
+      "type": "string",
+      "enum": [
+       "ref_1min",
+       "ref_15min",
+       "pkg_1min",
+       "pkg_15min",
+       "unspecified"
+      ]
+     },
+     "source_span": {
+      "type": "string",
+      "maxLength": 400
+     }
+    }
+   },
+   "priority_order": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "metric",
+      "source_span"
+     ],
+     "properties": {
+      "metric": {
+       "type": "string",
+       "enum": [
+        "EQI",
+        "OCI",
+        "AE",
+        "PE",
+        "ME",
+        "viol_days_SNH",
+        "viol_events_SNH",
+        "viol_pct_SNH",
+        "viol_days_Ntot",
+        "viol_events_Ntot",
+        "viol_pct_Ntot",
+        "viol_days_TSS",
+        "viol_events_TSS",
+        "viol_pct_TSS",
+        "viol_days_COD",
+        "viol_events_COD",
+        "viol_pct_COD",
+        "viol_days_BOD5",
+        "viol_events_BOD5",
+        "viol_pct_BOD5",
+        "fw_mean_SNH",
+        "fw_mean_SNO",
+        "fw_mean_TKN",
+        "fw_mean_Ntot",
+        "fw_mean_COD",
+        "fw_mean_BOD5",
+        "fw_mean_TSS",
+        "p95_SNH",
+        "p95_Ntot",
+        "p95_TSS",
+        "energy_subtotal_AE_PE_ME"
+       ]
+      },
+      "source_span": {
+       "type": "string",
+       "maxLength": 400
+      }
+     }
+    },
+    "maxItems": 5
+   },
+   "comparison_requested": {
+    "type": "boolean"
+   },
+   "ambiguous": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "role",
+      "phrase",
+      "metric",
+      "operator",
+      "value_text"
+     ],
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "energy_metric",
+        "objective_metric",
+        "threshold_missing",
+        "other"
+       ]
+      },
+      "role": {
+       "type": "string",
+       "enum": [
+        "constraint",
+        "objective",
+        "mention"
+       ]
+      },
+      "phrase": {
+       "type": "string",
+       "maxLength": 400
+      },
+      "metric": {
+       "type": "string",
+       "enum": [
+        "EQI",
+        "OCI",
+        "AE",
+        "PE",
+        "ME",
+        "viol_days_SNH",
+        "viol_events_SNH",
+        "viol_pct_SNH",
+        "viol_days_Ntot",
+        "viol_events_Ntot",
+        "viol_pct_Ntot",
+        "viol_days_TSS",
+        "viol_events_TSS",
+        "viol_pct_TSS",
+        "viol_days_COD",
+        "viol_events_COD",
+        "viol_pct_COD",
+        "viol_days_BOD5",
+        "viol_events_BOD5",
+        "viol_pct_BOD5",
+        "fw_mean_SNH",
+        "fw_mean_SNO",
+        "fw_mean_TKN",
+        "fw_mean_Ntot",
+        "fw_mean_COD",
+        "fw_mean_BOD5",
+        "fw_mean_TSS",
+        "p95_SNH",
+        "p95_Ntot",
+        "p95_TSS",
+        "energy_subtotal_AE_PE_ME",
+        "none"
+       ]
+      },
+      "operator": {
+       "type": "string",
+       "enum": [
+        "<=",
+        "<",
+        ">=",
+        ">",
+        "none"
+       ]
+      },
+      "value_text": {
+       "type": "string",
+       "maxLength": 40
+      }
+     }
+    },
+    "maxItems": 12
+   },
+   "unsupported": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "code",
+      "source_span"
+     ],
+     "properties": {
+      "code": {
+       "type": "string",
+       "enum": [
+        "UNSIMULATED_SETTING",
+        "CLOSED_LOOP",
+        "REAL_PLANT_SAFETY",
+        "COMPLIANCE",
+        "OTHER_PLANT_OR_INFLUENT",
+        "SENSOR_DIAGNOSIS",
+        "OPTIMIZATION",
+        "OUT_OF_DOMAIN"
+       ]
+      },
+      "source_span": {
+       "type": "string",
+       "maxLength": 400
+      }
+     }
+    },
+    "maxItems": 12
+   },
+   "missing": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "what",
+      "source_span"
+     ],
+     "properties": {
+      "what": {
+       "type": "string",
+       "enum": [
+        "threshold",
+        "metric",
+        "objective_metric",
+        "comparison_direction",
+        "other"
+       ]
+      },
+      "source_span": {
+       "type": "string",
+       "maxLength": 400
+      }
+     }
+    },
+    "maxItems": 12
+   },
+   "unparsed": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "source_span"
+     ],
+     "properties": {
+      "source_span": {
+       "type": "string",
+       "maxLength": 400
+      }
+     }
+    },
+    "maxItems": 12
+   }
+  }
+ },
+ "ProcessGuardExplanation": {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+   "sections",
+   "assertions"
+  ],
+  "properties": {
+   "sections": {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 5,
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "segments"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "enum": [
+        "summary",
+        "constraints",
+        "tradeoffs",
+        "robustness",
+        "next_steps"
+       ]
+      },
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "text",
+         "claim_refs"
+        ],
+        "properties": {
+         "text": {
+          "type": "string",
+          "maxLength": 600
+         },
+         "claim_refs": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 24
+          },
+          "maxItems": 16
+         }
+        }
+       },
+       "maxItems": 20
+      }
+     }
+    }
+   },
+   "assertions": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "scenario_id",
+      "claim_ref",
+      "constraint_ref",
+      "by"
+     ],
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "passes",
+        "fails",
+        "ranks_best",
+        "dominated_by",
+        "in_pareto_set",
+        "sensitive"
+       ]
+      },
+      "scenario_id": {
+       "type": "string",
+       "enum": [
+        "S075",
+        "S100",
+        "S125"
+       ]
+      },
+      "claim_ref": {
+       "type": "string",
+       "maxLength": 24
+      },
+      "constraint_ref": {
+       "type": "integer"
+      },
+      "by": {
+       "type": "string",
+       "maxLength": 8
+      }
+     }
+    },
+    "maxItems": 40
+   }
+  }
+ }
+}

@@ -1,7 +1,7 @@
 import { CheckCircle, Prohibit, SealCheck, ShieldWarning, Trophy, Warning, WarningOctagon, X, XCircle } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
-import type { Claim, Report, TokenSection } from '../api'
-import { CONFIG_INFO, FLAG_LABEL, METRIC_SHORT, OP_LABEL, OUTCOME_INFO, SCENARIO_INFO, STABILITY_LABEL, metricLabel } from '../labels'
+import type { BoundedComparison, Claim, Report, StageModelUsage, TokenSection } from '../api'
+import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, FLAG_LABEL, METRIC_SHORT, OP_LABEL, OUTCOME_INFO, SCENARIO_INFO, STABILITY_LABEL, UNSUPPORTED_LABEL, metricLabel } from '../labels'
 import { Mono, Panel, SensTag, Tag, Verdict, cx, shortHash } from '../ui'
 
 export type OpenClaim = (id: string) => void
@@ -26,6 +26,9 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
   const info = OUTCOME_INFO[o.cls]
   const outcomeClaim = claims.find((c) => c.type === 'outcome')
   const sensitive = o.flags.filter((f) => f.code.startsWith('SENSITIVE'))
+  // Parts of the question the stored runs cannot answer (for example a phosphorus limit). The outcome above is
+  // computed without them; say so here instead of leaving it to the deterministic report.
+  const unsupported = report.request?.unsupported || []
   const Icon = info.tone === 'fail' ? WarningOctagon : info.tone === 'pass' ? CheckCircle : SealCheck
   return (
     <section
@@ -42,7 +45,7 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
         <Icon size={40} weight="fill" className={cx(info.tone === 'fail' ? 'text-fail' : info.tone === 'pass' ? 'text-pass' : 'text-accent')} />
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <span className={cx('num text-sm font-bold tracking-wide', info.tone === 'fail' ? 'text-fail' : info.tone === 'pass' ? 'text-pass' : 'text-accent-ink')}>{o.cls}</span>
+            <span className={cx('num text-sm font-bold tracking-wide', info.tone === 'fail' ? 'text-fail' : info.tone === 'pass' ? 'text-pass' : 'text-accent-ink')} title={`Outcome code ${o.cls}`} data-testid="outcome-label">{info.label}</span>
             {outcomeClaim && (
               <button onClick={() => openClaim(outcomeClaim.claim_id)} className="num rounded-full border border-current/20 px-2 py-0.5 text-[11px] text-ink-2 hover:bg-surface">
                 {outcomeClaim.claim_id}
@@ -51,7 +54,8 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
           </div>
           <h2 className={cx('text-[28px] font-semibold leading-tight tracking-tight', info.tone === 'fail' ? 'text-fail' : 'text-ink')}>{info.title}</h2>
           <p className="text-[17px] text-ink-2" data-testid="outcome-headline">{o.headline}</p>
-          {(o.best || o.closest_under_priority) && (
+          {o.comparison && <BoundedComparisonPanel c={o.comparison} claims={claims} openClaim={openClaim} />}
+          {!o.comparison && (o.best || o.closest_under_priority) && (
             <p className="flex items-center gap-2 text-[15px] text-ink">
               <Trophy size={18} weight="fill" className="text-accent" />
               {o.best ? <>Best on your objective: <b className="num">{o.best}</b> ({SCENARIO_INFO[o.best]})</> : <>Closest under your priority: <b className="num">{o.closest_under_priority}</b></>}
@@ -59,6 +63,24 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
           )}
         </div>
       </div>
+      {unsupported.length > 0 && (
+        <div className="grid gap-2 border-t border-line bg-sunken px-6 py-4" data-testid="partially-unsupported">
+          <span className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+            <Prohibit size={18} weight="bold" className="text-fail" />
+            Not answered: {unsupported.length === 1 ? 'one part' : `${unsupported.length} parts`} of your question
+          </span>
+          <ul className="grid gap-2">
+            {unsupported.map((x, i) => (
+              <li key={i} className="grid gap-1 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4" data-testid="partial-unsupported-reason" data-code={x.code}>
+                <span title={x.code}><Tag>{UNSUPPORTED_LABEL[x.code] ?? x.code}</Tag></span>
+                <span className="text-[15px] text-ink-2">
+                  You asked: <q className="font-medium text-ink">{x.source_span}</q>. {x.explanation} Nothing above was ranked or checked against it.
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {sensitive.length > 0 && (
         <div className="flex items-center gap-3 border-t-2 border-sens-line bg-sens-soft px-6 py-3 text-[15px] font-medium text-sens" data-testid="sensitivity-alert">
           <Warning size={22} weight="fill" className="shrink-0" />
@@ -68,6 +90,95 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
         </div>
       )}
     </section>
+  )
+}
+
+/* ---------------------------------------------------------------- bounded comparison (M4 review 3) */
+const COMPARISON_STATUS: Record<BoundedComparison['status'], string> = {
+  WINNER: 'ranks first among the compared scenarios',
+  TIE: 'Tied within the materiality threshold. No scenario is ranked ahead.',
+  MISSING_VALUE: 'No ranking: a value is missing.',
+  INVALID_SCOPE: 'No ranking: a comparison needs at least two scenarios.',
+}
+
+/** P1: a comparison winner can be worse on another metric (D07: S100 wins on OCI but has far more ammonia violation time).
+ * Read only from the backend's ranking claims: a compared scenario other than the winner that is lowest on another metric by
+ * more than the materiality threshold. Values are the claims' own rendered strings; nothing is computed or formatted here. */
+export function comparisonTradeoffs(c: BoundedComparison, claims: Claim[]): { metric: string; better: string; ranking: Claim; values: Claim[] }[] {
+  if (c.status !== 'WINNER' || !c.winner) return []
+  const mv = claims.filter((x) => x.type === 'metric_value')
+  return claims
+    .filter((rk) => rk.type === 'ranking' && rk.metric_id && rk.metric_id !== c.metric)
+    .filter((rk) => c.scenarios.includes(rk.rendered) && rk.rendered !== c.winner && lowestVerdict(rk, mv).kind === 'best')
+    .map((rk) => ({
+      metric: rk.metric_id!,
+      better: rk.rendered,
+      ranking: rk,
+      values: c.scenarios.map((s) => mv.find((x) => x.scenario_id === s && x.metric_id === rk.metric_id)).filter((x): x is Claim => !!x),
+    }))
+}
+
+function BoundedComparisonPanel({ c, claims, openClaim }: { c: BoundedComparison; claims: Claim[]; openClaim: OpenClaim }) {
+  const refs = c.claim_refs
+  const tradeoffs = comparisonTradeoffs(c, claims)
+  const chip = (id: string | null | undefined) =>
+    id ? (
+      <button onClick={() => openClaim(id)} className="num rounded-full border border-line px-2 py-0.5 text-[11px] text-ink-2 hover:bg-surface">
+        {id}
+      </button>
+    ) : null
+  return (
+    <div className="grid gap-2 text-[15px] text-ink" data-testid="bounded-comparison" data-status={c.status}>
+      <p className="flex items-center gap-2" data-testid="comparison-result">
+        <Trophy size={18} weight="fill" className="text-accent" />
+        {c.status === 'WINNER' && c.winner ? (
+          <span>
+            <b className="num">{c.winner}</b> {COMPARISON_STATUS.WINNER} on {metricLabel(c.metric)} ({c.better} is better)
+          </span>
+        ) : (
+          <span>{COMPARISON_STATUS[c.status]}</span>
+        )}
+      </p>
+      <dl className="grid w-fit grid-cols-[auto_auto_auto] items-center gap-x-4 gap-y-1">
+        {c.scenarios.map((s) => (
+          <div key={s} className="contents" data-testid={`comparison-value-${s}`}>
+            <dt className="num font-semibold">{s}</dt>
+            <dd className="num">{c.rendered_values?.[s] ?? 'missing'}</dd>
+            <dd>{chip(refs?.values[s])}</dd>
+          </div>
+        ))}
+        {c.status === 'WINNER' && (
+          <div className="contents" data-testid="comparison-difference">
+            <dt className="text-muted">{c.runner_up} minus {c.winner}</dt>
+            <dd className="num">{c.rendered_difference}</dd>
+            <dd>{chip(refs?.difference)}</dd>
+          </div>
+        )}
+      </dl>
+      {tradeoffs.length > 0 && (
+        <div className="grid gap-1 rounded-lg border border-sens-line bg-sens-soft px-3 py-2 text-[15px] text-sens" data-testid="comparison-tradeoffs">
+          {tradeoffs.map((t) => (
+            <p key={t.metric} className="flex flex-wrap items-center gap-2" data-testid={`tradeoff-${t.metric}`}>
+              <Warning size={18} weight="fill" className="shrink-0" />
+              <span>
+                Trade-off: <b className="num">{t.better}</b> is better on {metricLabel(t.metric).toLowerCase()} (
+                {t.values.map((v, i) => (
+                  <span key={v.claim_id}>
+                    {i > 0 && ', '}
+                    <button onClick={() => openClaim(v.claim_id)} className="num hover:underline">{v.scenario_id} {v.rendered}</button>
+                  </span>
+                ))}
+                ).
+              </span>
+              {chip(t.ranking.claim_id)}
+            </p>
+          ))}
+        </div>
+      )}
+      <p className="text-sm text-muted" data-testid="comparison-scope">
+        Only the compared tested scenarios ({c.scenarios.join(', ')}) were ranked. This is not a global best and not a recommendation.
+      </p>
+    </div>
   )
 }
 
@@ -92,7 +203,10 @@ export function ConstraintMatrix({ report, claims, openClaim }: { report: Report
           <h3 className="text-lg font-semibold">Your limits, scenario by scenario</h3>
           <p className="text-sm text-muted">PASS and FAIL are decided on unrounded values. Extra decimals appear when a value is close to its limit.</p>
         </div>
-        <span className="shrink-0 text-sm text-muted">{CONFIG_INFO[req.config_id].title}</span>
+        <span className="shrink-0 text-right text-sm text-muted">
+          {CONFIG_INFO[req.config_id].title}
+          {req.config_origin === 'default' && <span className="block text-xs" data-testid="matrix-config-origin">{CONFIG_ORIGIN_LABEL.default}</span>}
+        </span>
       </header>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-[15px]">
@@ -244,6 +358,21 @@ export function SensitivityPanel({ report, claims, openClaim }: { report: Report
 }
 
 /* ---------------------------------------------------------------- metrics comparison */
+// M5 (P0-3): the "Lowest" cell is read from the ranking claim's own fields. A best that is not material (other
+// scenarios within the catalogue's materiality threshold, `tied_with_best`) is never shown as a winner: identical
+// values read "Tie", different-but-immaterial values read "No material difference".
+export function lowestVerdict(rk: Claim, metricValues: Claim[]): { kind: 'best' | 'tie' | 'immaterial'; text: string; title: string } {
+  const d = (rk.detail || {}) as { tied_with_best?: string[]; best_is_material?: boolean }
+  const tied = Array.isArray(d.tied_with_best) ? d.tied_with_best : []
+  if (d.best_is_material !== false || tied.length < 2)
+    return { kind: 'best', text: rk.rendered, title: `${rk.rendered} is lowest by more than the materiality threshold` }
+  const vals = tied.map((s) => metricValues.find((c) => c.scenario_id === s && c.metric_id === rk.metric_id)?.value)
+  const exact = vals.every((v) => typeof v === 'number') && vals.every((v) => v === vals[0])
+  return exact
+    ? { kind: 'tie', text: 'Tie', title: `${tied.join(', ')} have identical values` }
+    : { kind: 'immaterial', text: 'No material difference', title: `${tied.join(', ')} differ by less than the materiality threshold; ${rk.rendered} is lowest only numerically` }
+}
+
 export function MetricsTable({ report, claims, openClaim }: { report: Report; claims: Claim[]; openClaim: OpenClaim }) {
   const req = report.request!
   const mv = claims.filter((c) => c.type === 'metric_value')
@@ -286,7 +415,7 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
                     return (
                       <td key={s} className="px-4 py-2">
                         {c ? (
-                          <button onClick={() => openClaim(c.claim_id)} className={cx('num text-[13px] hover:text-accent hover:underline', rk?.rendered === s && 'font-semibold')}>
+                          <button onClick={() => openClaim(c.claim_id)} className={cx('num text-[13px] hover:text-accent hover:underline', rk?.rendered === s && lowestVerdict(rk, mv).kind === 'best' && 'font-semibold')}>
                             {c.rendered}
                           </button>
                         ) : '-'}
@@ -294,11 +423,20 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
                     )
                   })}
                   <td className="px-4 py-2">
-                    {rk && (
-                      <button onClick={() => openClaim(rk.claim_id)} className="num text-[13px] font-semibold text-ink hover:text-accent">
-                        {rk.rendered}
-                      </button>
-                    )}
+                    {rk && (() => {
+                      const v = lowestVerdict(rk, mv)
+                      return (
+                        <button
+                          onClick={() => openClaim(rk.claim_id)}
+                          data-testid={`lowest-${m}`}
+                          data-verdict={v.kind}
+                          title={v.title}
+                          className={cx('num text-[13px] hover:text-accent', v.kind === 'best' ? 'font-semibold text-ink' : 'text-ink-2')}
+                        >
+                          {v.text}
+                        </button>
+                      )
+                    })()}
                   </td>
                 </tr>
               )
@@ -311,7 +449,8 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
 }
 
 /* ---------------------------------------------------------------- verified explanation */
-export function Explanation({ sections, claims, openClaim, verification }: { sections: TokenSection[]; claims: Claim[]; openClaim: OpenClaim; verification: Report['verification'] }) {
+export function Explanation({ sections, claims, openClaim, verification, writer }: { sections: TokenSection[]; claims: Claim[]; openClaim: OpenClaim; verification: Report['verification']; writer?: StageModelUsage }) {
+  const by = writer?.source === 'real_model' || writer?.source === 'real_model_unverified' ? `the AI model (${writer.model})` : writer?.source ? 'a deterministic template (no AI model)' : 'the explainer'
   const byId = new Map(claims.map((c) => [c.claim_id, c]))
   return (
     <Panel className="grid gap-5 p-6" data-testid="explanation">
@@ -324,7 +463,7 @@ export function Explanation({ sections, claims, openClaim, verification }: { sec
         )}
       </header>
       <p className="-mt-2 text-sm text-muted">
-        Highlighted values are claims inserted by code. The explainer wrote only the words around them. Click any value for its provenance.
+        <span data-testid="explanation-writer">Highlighted values are claims inserted by code. The words around them were written by {by}.</span> Click any value for its provenance.
       </p>
       {sections.map((s) => (
         <section key={s.id} className="grid gap-2">
@@ -395,7 +534,8 @@ export function VerificationCard({ report }: { report: Report }) {
           </li>
         ))}
       </ul>
-      {report.explain_attempt > 1 && <p className="text-xs text-sens">The explanation needed {report.explain_attempt - 1} repair round(s) before passing.</p>}
+      {v.status === 'pass' && report.explain_attempt > 1 && <p className="text-xs text-sens">The explanation needed {report.explain_attempt - 1} repair round(s) before passing.</p>}
+      {v.status !== 'pass' && <p className="text-xs text-fail">The explanation failed the verifier on all {report.explain_attempt} attempt(s), so it is withheld. The results and the deterministic report come from code.</p>}
     </Panel>
   )
 }
@@ -408,7 +548,7 @@ export function RejectedView({ report }: { report: Report }) {
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 p-6">
         <Prohibit size={40} weight="bold" className="text-fail" />
         <div className="grid gap-2">
-          <span className="num text-sm font-bold tracking-wide text-fail">REJECTED_UNSUPPORTED</span>
+          <span className="num text-sm font-bold tracking-wide text-fail" title="Outcome code REJECTED_UNSUPPORTED">Outside what was simulated</span>
           <h2 className="text-[28px] font-semibold leading-tight tracking-tight">This question is outside what was simulated. Nothing was computed.</h2>
           <p className="text-[17px] text-ink-2">ProcessGuard answers only from stored BSM2 results for three aeration scenarios. It does not simulate, interpolate, or judge real-plant safety.</p>
         </div>
@@ -416,7 +556,7 @@ export function RejectedView({ report }: { report: Report }) {
       <ul className="grid gap-3 border-t border-line bg-sunken p-6">
         {u.map((x, i) => (
           <li key={i} className="grid grid-cols-[180px_minmax(0,1fr)] gap-4" data-testid="unsupported-reason">
-            <span><Tag>{x.code}</Tag></span>
+            <span data-code={x.code} title={x.code}><Tag>{UNSUPPORTED_LABEL[x.code] ?? x.code}</Tag></span>
             <span className="grid gap-1">
               <span className="text-[15px]">You asked: <q className="font-medium">{x.source_span}</q></span>
               <span className="text-[15px] text-ink-2">{x.explanation}</span>
@@ -430,7 +570,7 @@ export function RejectedView({ report }: { report: Report }) {
 }
 
 /* ---------------------------------------------------------------- provenance drawer */
-export function ProvenanceDrawer({ claim, onClose, configId }: { claim: Claim | null; onClose: () => void; configId?: string }) {
+export function ProvenanceDrawer({ claim, onClose, configId, configOrigin }: { claim: Claim | null; onClose: () => void; configId?: string; configOrigin?: string }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', k)
@@ -476,7 +616,7 @@ export function ProvenanceDrawer({ claim, onClose, configId }: { claim: Claim | 
             {row('Unrounded value', <Mono className="break-all" >{JSON.stringify(claim.value)}</Mono>)}
             {claim.scenario_id && row('Scenario', <span><Mono>{claim.scenario_id}</Mono> {SCENARIO_INFO[claim.scenario_id]}</span>)}
             {claim.metric_id && row('Metric', <span>{metricLabel(claim.metric_id)} <Mono className="text-muted">{claim.metric_id}</Mono></span>)}
-            {row('Configuration', <span>{CONFIG_INFO[claim.config_id]?.title || claim.config_id} {claim.config_id !== configId && claim.type !== 'sensitivity' ? '' : ''}</span>)}
+            {row('Configuration', <span>{CONFIG_INFO[claim.config_id]?.title || claim.config_id}{claim.config_id === configId && configOrigin ? <span className="block text-xs text-muted" data-testid="drawer-config-origin">{CONFIG_ORIGIN_LABEL[configOrigin] || CONFIG_ORIGIN_LABEL.unrecorded}</span> : null}</span>)}
             {row('Routing, timestep', <span>{claim.routing}, {claim.timestep_min} min</span>)}
             {w && row('Evaluation window', <span>day {w.start_d} to day {w.end_d} ({w.span_d} days)</span>)}
             {row('Source file', <Mono className="break-all">{claim.source_file}</Mono>)}

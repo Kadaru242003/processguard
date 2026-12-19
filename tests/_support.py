@@ -13,9 +13,14 @@ sys.path.insert(0, str(ROOT))
 from processguard.catalog import Catalog  # noqa: E402
 
 RESEARCH_DIR = Path(os.environ.get("PG_RESEARCH_DIR", ROOT.parent / "ProcessGuard-Feasibility")).resolve()
-ORIGINAL_RESULTS = RESEARCH_DIR / "phase2_validation" / "strategy_robustness" / "results.json"
+RESEARCH_RESULTS = RESEARCH_DIR / "phase2_validation" / "strategy_robustness" / "results.json"
+RESEARCH_AVAILABLE = RESEARCH_RESULTS.exists()
 
 RESULTS_SHA256 = "5776012ea842e61bdee1313ed67a69bb7d73a24a88bc568c4bb54bf7d39ab37a"
+# The repository ships a byte-identical copy of the original research results (same SHA-256), so the golden-value,
+# provenance and tool tests run on a fresh clone. When the separate research checkout is present it is used instead.
+VENDORED_RESULTS_COPY = ROOT / "evidence" / "source" / "strategy_robustness_results.json"
+ORIGINAL_RESULTS = RESEARCH_RESULTS if RESEARCH_AVAILABLE else VENDORED_RESULTS_COPY
 INFLUENT_SHA256 = "dd003efb0bcec3bb1da5bd8ba4febdbcaf05643ba8898e5eaade805747d68a8b"
 
 # Full SHA-256 of run artifacts, as recorded in phase3a_design/PHASE3A_REVIEW.md §5 (2026-12-13).

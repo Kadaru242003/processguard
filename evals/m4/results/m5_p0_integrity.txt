@@ -1,0 +1,45 @@
+# M5 P0 integrity 2026-12-14T18:30:15Z
+## protected research files
+e8483266989c8400911e6d28ac40cacf86d800ead03d3f66acef739847646c92  results/results.json
+7c4f73f523b40378c6637c08a999fdceb0a81de67647e8459ed650a73d1307c3  results/summary_tables.md
+d26cb526f40b058ff9e18aa406aa8ce47480aa738e9b214e7dd8c9674f219e20  FEASIBILITY_REPORT.md
+f81afe664975e69a662603c9338aed6ed12e15ea4e682d363fbd2b05e438c6f9  README.md
+8478bd2bb0b1408db65d229e76aeba10d297ec933467dd90ad777a92f0f24948  phase2_validation/VALIDATION_REPORT.md
+5776012ea842e61bdee1313ed67a69bb7d73a24a88bc568c4bb54bf7d39ab37a  phase2_validation/strategy_robustness/results.json
+b803dc038c78752b1230e9542a008a6b0cb6df9ae306f8aac78c32e75b7296a0  phase2_validation/strategy_robustness/RESULTS.md
+## held-out (hash only)
+25de9b511e93bcfbae2a77473bceaf7e1c87371273d2cd1f8d117d34a31f2914  evals/m4/dataset_heldout.json
+25de9b511e93bcfbae2a77473bceaf7e1c87371273d2cd1f8d117d34a31f2914  dataset_heldout.json
+## M4 evidence packages
+c4f75bb0ed03413d107ca0efbd8f1edfbb835a595155b533de5876789a612c96  M4_REVIEW3_EVIDENCE.zip
+5e00f0b2f088a38bcb0725173b5a8193829ed68b78ae2b8080d1557be3922ac3  M4_REVIEW4_SCOPE_FIX_EVIDENCE.zip
+## files that must be unchanged
+changed: ?? evals/m4/scoring.py
+changed: ?? processguard/model_config.py
+changed: ?? processguard/prompts/explain.m4.v1.md
+changed: ?? processguard/prompts/interpret.m4.v1.md
+FREEZE.json present: no
+82:SELECTED: str | None = None   # set after the M4 development benchmark; frozen before the held-out run
+model_config.py: untracked (M4 file); sha256 ca9c38f29cb03572
+## token / spend
+HF_TOKEN set: 0
+data/ ledger: 0 files
+## secret scan (diff + untracked text)
+(only the documented fake token hf_FAKE_TEST_TOKEN_never_real_... is expected)
+## git
+m4-huggingface-provider
+9b967f56c1427fbbe692b7cd3b904119bcd20625
+staged: 0
+
+## note: the '??' lines above are untracked M4 files (no committed copy). Modification times vs the Review 4 package:
+2026-12-14T09:03:39  M4_REVIEW4_SCOPE_FIX_EVIDENCE.zip
+2026-12-14T08:29:34  processguard/model_config.py
+2026-12-14T03:41:46  evals/m4/scoring.py
+2026-12-14T03:13:17  processguard/prompts/explain.m4.v1.md
+2026-12-14T03:13:17  processguard/prompts/interpret.m4.v1.md
+2026-12-14T03:38:31  evals/m4/run_m4_eval.py
+2026-12-14T08:29:34  evals/m4/freeze.py
+2026-12-14T03:53:50  evals/m4/probe_structured_output.py
+2026-12-14T08:29:37  processguard/hf_router.py
+2026-12-14T03:36:56  processguard/budget.py
+2026-12-14T03:52:34  processguard/llm_contract.py

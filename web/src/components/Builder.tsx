@@ -27,7 +27,9 @@ export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
   const [rows, setRows] = useState<Row[]>(
     initial?.constraints?.length
       ? initial.constraints.map((c) => ({ metric: c.metric, operator: c.operator, value: String(c.value) }))
-      : [{ metric: 'viol_days_SNH', operator: '<', value: '10' }],
+      : initial?.constraints
+        ? [{ metric: 'viol_days_SNH', operator: '<', value: '' }]
+        : [{ metric: 'viol_days_SNH', operator: '<', value: '10' }],
   )
   const [objective, setObjective] = useState(initial?.objective || '')
   const [config, setConfig] = useState(initial?.config_id || 'ref_1min')

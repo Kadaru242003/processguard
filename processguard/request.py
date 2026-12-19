@@ -40,6 +40,9 @@ class Unsupported:
     source_span: str
 
 
+CONFIG_ORIGINS = ("default", "request_text", "form", "unrecorded")
+
+
 @dataclass(frozen=True)
 class AnalysisRequest:
     constraints: tuple[Constraint, ...] = ()
@@ -51,9 +54,15 @@ class AnalysisRequest:
     text: str = ""
     extra_metrics: tuple[str, ...] = field(default_factory=tuple)
     comparison_requested: bool = False
+    # M4 review P1-A: where the configuration came from. "default" = the application default because the request
+    # did not specify one; "request_text" = written in the request; "form" = chosen in the structured builder;
+    # "unrecorded" = constructed directly (tests, stored requests from before this field existed).
+    config_origin: str = "unrecorded"
 
     def validated(self, cat: Catalog) -> "AnalysisRequest":
         cat.config(self.config_id)
+        if self.config_origin not in CONFIG_ORIGINS:
+            raise RequestValidationError(f"config_origin {self.config_origin!r}")
         sids = tuple(self.scenario_ids) if self.scenario_ids else tuple(cat.scenarios)
         for s in sids:
             cat.scenario(s)  # raises UnsupportedScenarioError for anything not precomputed
@@ -103,7 +112,7 @@ class AnalysisRequest:
                 raise UnsupportedMetricError(x)
         return AnalysisRequest(tuple(self.constraints), self.objective, sids, self.config_id,
                                tuple(self.priority_order), tuple(self.unsupported), self.text,
-                               tuple(self.extra_metrics), self.comparison_requested)
+                               tuple(self.extra_metrics), self.comparison_requested, self.config_origin)
 
     @property
     def only_unsupported(self) -> bool:

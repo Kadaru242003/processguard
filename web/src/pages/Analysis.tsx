@@ -1,4 +1,4 @@
-import { CaretLeft, FileText, PencilSimple, Play, ShieldWarning } from '@phosphor-icons/react'
+import { CaretLeft, Copy, DownloadSimple, FileText, PencilSimple, Play, SealCheck, ShieldWarning } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Nav } from '../App'
 import { ApiError, TERMINAL, api, streamEvents, type CatalogInfo, type PgEvent, type Report, type State, type Summary } from '../api'
@@ -7,7 +7,8 @@ import { ClarifyCard } from '../components/Clarify'
 import { ParsedRequest } from '../components/Parsed'
 import { ConstraintMatrix, Explanation, MetricsTable, OutcomeBanner, ProvenanceDrawer, RejectedView, SensitivityPanel, VerificationCard } from '../components/Results'
 import { StageRail, TracePanel, stageStatuses } from '../components/Trace'
-import { CONFIG_INFO } from '../labels'
+import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, modelSourceLabel } from '../labels'
+import { TOUR, runTourStep, tourStepFor } from '../tour'
 import { Button, Panel, cx, shortHash } from '../ui'
 
 export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: CatalogInfo | null; nav: Nav }) {
@@ -20,6 +21,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
   const [notFound, setNotFound] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [showMd, setShowMd] = useState(false)
+  const [early, setEarly] = useState<Report | null>(null)
   const lastSeq = useRef(0)
   const stop = useRef<(() => void) | null>(null)
 
@@ -60,6 +62,25 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
     return () => stop.current?.()
   }, [refresh, listen])
 
+  /**
+   * Show the decided answer while the explanation is still being written and verified.
+   * The outcome and its claims are frozen before EXPLAINING, so nothing shown here can change;
+   * the written explanation appears only after the verifier passes it.
+   */
+  const state = summary?.state
+  useEffect(() => {
+    if (!state || !EARLY_STATES.includes(state) || early) return
+    let gone = false
+    Promise.all([api.get(id), api.claims(id)])
+      .then(([s, c]) => {
+        if (!gone && s.outcome && c.claims.length) {
+          setEarly({ ...s, claims: c.claims, explanation_tokens: null, deterministic_report_md: '', final_report_md: '' })
+        }
+      })
+      .catch(() => undefined)
+    return () => { gone = true }
+  }, [state, id, early])
+
   async function act(fn: () => Promise<unknown>) {
     setBusy(true)
     setError('')
@@ -87,7 +108,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
     nav('/?mode=build')
   }
 
-  const claims = report?.claims || []
+  const claims = report?.claims || early?.claims || []
   const openClaim = useCallback((cid: string) => setOpenId(cid), [])
   const stages = useMemo(() => stageStatuses(events, summary?.state, !!summary?.review_before_run), [events, summary])
 
@@ -118,6 +139,8 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
         </div>
       </div>
 
+      <TourBanner id={id} done={TERMINAL.includes(st) || st === 'AWAITING_CLARIFICATION'} nav={nav} />
+
       <Panel className="grid gap-4 p-5">
         <div className="grid gap-1">
           <span className="text-[13px] text-muted">{summary.text ? 'Your question' : 'Structured request from the builder'}</span>
@@ -128,7 +151,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
 
       <div className="grid grid-cols-12 items-start gap-6">
         <div className="col-span-12 grid gap-6 xl:col-span-8">
-          {(st === 'RECEIVED' || st === 'INTERPRETING' || st === 'EXECUTING_TOOLS' || st === 'OUTCOME_DECIDED' || st === 'EXPLAINING' || st === 'VERIFYING' || st === 'REPAIRING' || (st === 'VALIDATED' && !awaitingReview)) && (
+          {(st === 'RECEIVED' || st === 'INTERPRETING' || st === 'EXECUTING_TOOLS' || st === 'OUTCOME_DECIDED' || st === 'EXPLAINING' || st === 'VERIFYING' || st === 'REPAIRING' || (st === 'VALIDATED' && !awaitingReview)) && !(early && EARLY_STATES.includes(st)) && (
             <Panel className="grid gap-3 p-6" data-testid="running">
               <h2 className="text-lg font-semibold">Running</h2>
               <p className="text-ink-2">Each stage appears in the execution trace as it is written to the store.</p>
@@ -142,6 +165,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
             <ClarifyCard
               text={summary.text}
               clarifications={summary.clarifications}
+              interpreted={summary.interpreted}
               catalog={catalog}
               busy={busy}
               error={error}
@@ -178,13 +202,28 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
             </Panel>
           )}
 
+          {early?.outcome && EARLY_STATES.includes(st) && (
+            <>
+              <OutcomeBanner report={early} claims={claims} openClaim={openClaim} />
+              <Panel className="grid gap-2 border border-accent/30 p-5" data-testid="explaining">
+                <h3 className="text-base font-semibold">Writing the explanation</h3>
+                <p className="text-[15px] text-ink-2">
+                  The answer above is final: it was decided in code and its claims are frozen. The written explanation appears only after the verifier passes it.
+                </p>
+                <div className="live-dot h-3 w-2/3 rounded bg-sunken" />
+              </Panel>
+              <ConstraintMatrix report={early} claims={claims} openClaim={openClaim} />
+              <SensitivityPanel report={early} claims={claims} openClaim={openClaim} />
+            </>
+          )}
+
           {(st === 'COMPLETED' || st === 'COMPLETED_FALLBACK') && report?.outcome && (
             <>
               <OutcomeBanner report={report} claims={claims} openClaim={openClaim} />
               <ConstraintMatrix report={report} claims={claims} openClaim={openClaim} />
               <SensitivityPanel report={report} claims={claims} openClaim={openClaim} />
               {st === 'COMPLETED' && report.explanation_tokens && (
-                <Explanation sections={report.explanation_tokens} claims={claims} openClaim={openClaim} verification={report.verification} />
+                <Explanation sections={report.explanation_tokens} claims={claims} openClaim={openClaim} verification={report.verification} writer={summary.model_usage?.explain} />
               )}
               {st === 'COMPLETED_FALLBACK' && (
                 <Panel className="grid gap-3 border-2 border-sens-line p-6" data-testid="fallback">
@@ -209,20 +248,38 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
         <aside className="col-span-12 grid gap-6 xl:sticky xl:top-[88px] xl:col-span-4">
           <TracePanel events={events} live={live} configId={summary.request?.config_id} />
           {report && <VerificationCard report={report} />}
+          {summary.bundle_sha256 && TERMINAL.includes(st) && <CheckYourself id={summary.id} bundleSha={summary.bundle_sha256} />}
           {report?.request && (
             <Panel className="grid gap-2 p-5 text-[13px] text-ink-2">
               <span className="font-semibold text-ink">Run facts</span>
               <span>Configuration: {CONFIG_INFO[report.request.config_id].title}</span>
+              <span data-testid="runfacts-config-origin">Configuration source: {CONFIG_ORIGIN_LABEL[report.request.config_origin || 'unrecorded']}</span>
               <span>Claims frozen: <b className="num">{claims.length}</b></span>
-              <span>Model: {summary.provider} ({summary.model})</span>
+              {(['interpret', 'explain'] as const).map((st) => {
+                const m = modelSourceLabel(st, summary.model_usage?.[st])
+                return (
+                  <span key={st} data-testid={`model-usage-${st}`} data-source={summary.model_usage?.[st]?.source ?? 'unrecorded'}>
+                    {st === 'interpret' ? 'Interpretation' : 'Explanation'}:{' '}
+                    <b className={cx('font-semibold', m.tone === 'pass' ? 'text-pass' : m.tone === 'sens' ? 'text-sens' : 'text-ink')}>{m.text}</b>
+                  </span>
+                )
+              })}
+              {summary.usage && (
+                <span data-testid="runfacts-cost">
+                  Model cost: <b className="num font-semibold text-ink">{formatUsd(summary.usage.cost_usd)}</b>
+                  {summary.usage.model_calls > 0 && <> ({summary.usage.model_calls} call{summary.usage.model_calls === 1 ? '' : 's'}, {(summary.usage.input_tokens + summary.usage.output_tokens).toLocaleString()} tokens)</>}
+                </span>
+              )}
             </Panel>
           )}
         </aside>
       </div>
-      <ProvenanceDrawer claim={claims.find((c) => c.claim_id === openId) || null} onClose={() => setOpenId(null)} configId={report?.request?.config_id} />
+      <ProvenanceDrawer claim={claims.find((c) => c.claim_id === openId) || null} onClose={() => setOpenId(null)} configId={report?.request?.config_id} configOrigin={report?.request?.config_origin} />
     </div>
   )
 }
+
+const EARLY_STATES: State[] = ['EXPLAINING', 'VERIFYING', 'REPAIRING']
 
 function Skeleton() {
   return (
@@ -233,5 +290,86 @@ function Skeleton() {
         <div className="col-span-4 h-[420px] rounded-[var(--radius-panel)] bg-surface" />
       </div>
     </div>
+  )
+}
+
+/** Cost of one answer in US dollars. Sub-cent amounts keep four decimals so a real model call never reads as free. */
+export function formatUsd(v: number): string {
+  if (v === 0) return '$0.00'
+  return v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toFixed(2)}`
+}
+
+/** Shown only on an analysis started from the judge tour in this tab: what to look for, then the next check. */
+function TourBanner({ id, done, nav }: { id: string; done: boolean; nav: Nav }) {
+  const step = tourStepFor(id)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  if (step === null) return null
+  const t = TOUR[step]
+  const last = step === TOUR.length - 1
+  async function next() {
+    setBusy(true)
+    setError('')
+    try {
+      await runTourStep(step! + 1, nav)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <Panel className="grid gap-3 border-accent bg-accent-soft p-5 md:grid-cols-[1fr_auto] md:items-center" data-testid="tour-banner">
+      <div className="grid gap-1">
+        <span className="text-xs font-semibold uppercase tracking-wide text-accent-ink">
+          Judge tour, check {step + 1} of {TOUR.length}: {t.title}
+        </span>
+        <p className="text-[15px] leading-relaxed text-ink"><b className="font-semibold">Look for:</b> {t.lookFor}</p>
+        {!done && <p className="text-sm text-muted">The answer is still running. It appears below as each stage finishes.</p>}
+        {error && <p role="alert" className="text-sm font-medium text-fail">{error}</p>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => nav('/tour')}>All checks</Button>
+        {!last ? (
+          <Button onClick={next} disabled={busy} data-testid="tour-next">
+            {busy ? 'Starting' : `Next: check ${step + 2}`}
+          </Button>
+        ) : (
+          <Button onClick={() => nav('/tour')} data-testid="tour-finish">Finish the tour</Button>
+        )}
+      </div>
+    </Panel>
+  )
+}
+
+/** Anyone can re-check a finished answer offline with this repository: download the evidence bundle and run the
+ * verifier tool. It recomputes the outcome and claims from the stored evidence and re-runs V1 to V11, no model and no
+ * server involved. */
+function CheckYourself({ id, bundleSha }: { id: string; bundleSha: string }) {
+  const file = `processguard-${id}.json`
+  const cmd = `python3 tools/verify_bundle.py ${file} --expect ${shortHash(bundleSha)}`
+  const [copied, setCopied] = useState(false)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(cmd)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      setCopied(false)
+    }
+  }
+  return (
+    <Panel className="grid gap-3 p-5 text-[13px] text-ink-2" data-testid="check-yourself">
+      <span className="flex items-center gap-2 font-semibold text-ink"><SealCheck size={16} weight="fill" className="text-accent" /> Check this answer yourself</span>
+      <span>Download the evidence bundle and run one command in a copy of the repository. It recomputes the outcome and every claim from the stored simulation results, reads every value back from its source file and re-runs the verifier. No model and no server are involved.</span>
+      <a href={`/api/analyses/${id}/bundle`} download={file} className="inline-flex w-fit items-center gap-2 font-medium text-accent hover:underline" data-testid="download-bundle">
+        <DownloadSimple size={16} /> Download evidence bundle
+      </a>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+        <code className="num block overflow-x-auto whitespace-pre rounded-[var(--radius-control)] bg-sunken px-3 py-2 text-[12px] text-ink" data-testid="verify-command">{cmd}</code>
+        <button onClick={copy} className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-line px-2 py-1.5 text-[12px] font-medium hover:bg-sunken" aria-label="Copy the command">
+          <Copy size={14} /> {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+    </Panel>
   )
 }

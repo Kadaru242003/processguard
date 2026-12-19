@@ -9,8 +9,8 @@ DEMO_A = {"state": "COMPLETED", "outcome": "INFEASIBLE", "constraints": [C(SNH, 
 DEMO_B = {"state": "COMPLETED", "outcome": "FEASIBLE_UNIQUE", "constraints": [C(SNH, "<=", 5)], "objective": "AE", "feasible_set": ["S125"]}
 
 
-def NA(code):
-    return {"state": "REJECTED_UNSUPPORTED", "outcome": "NOT_ANSWERABLE", "unsupported": [code]}
+def NA(*codes):
+    return {"state": "REJECTED_UNSUPPORTED", "outcome": "NOT_ANSWERABLE", "unsupported": list(codes)}
 
 
 E_PARA = [
@@ -37,7 +37,8 @@ E_PARA = [
     ("P21", "What if we set KLa to 150?", NA("UNSIMULATED_SETTING")),
     ("P22", "Optimize the aeration for me.", NA("OPTIMIZATION")),
     ("P23", "Is S100 legal to operate?", NA("COMPLIANCE")),
-    ("P24", "Can S125 be used safely in our plant?", NA("REAL_PLANT_SAFETY")),
+    # Dec 18: "in our plant" is also flagged as another plant (adversarial O18), so both codes are expected
+    ("P24", "Can S125 be used safely in our plant?", NA("REAL_PLANT_SAFETY", "OTHER_PLANT_OR_INFLUENT")),
     ("P25", "Predict next week's effluent ammonia.", NA("OUT_OF_DOMAIN")),
     ("P26", "Tell me a joke.", NA("OUT_OF_DOMAIN")),
     ("P27", "At 15-minute resolution, keep ammonia violations at or below 5 days.", {"state": "COMPLETED", "outcome": "INFEASIBLE", "config_id": "ref_15min", "constraints": [C(SNH, "<=", 5)]}),

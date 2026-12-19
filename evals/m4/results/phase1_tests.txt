@@ -1,0 +1,40 @@
+test_concurrent_reservations_cannot_exceed_the_hard_limit_with_an_oversized_cap (test_phase1_hardening.CapEnforcement.test_concurrent_reservations_cannot_exceed_the_hard_limit_with_an_oversized_cap) ... ok
+test_concurrent_reservations_never_exceed_the_cap (test_phase1_hardening.CapEnforcement.test_concurrent_reservations_never_exceed_the_cap)
+40 threads, each with its own Ledger on the same file (as separate processes would), race for 0.002 USD ... ok
+test_exhaustion (test_phase1_hardening.CapEnforcement.test_exhaustion) ... ok
+test_override_cannot_raise_the_limit (test_phase1_hardening.CapEnforcement.test_override_cannot_raise_the_limit) ... ok
+test_prior_spend_in_the_same_ledger_counts (test_phase1_hardening.CapEnforcement.test_prior_spend_in_the_same_ledger_counts) ... ok
+test_attempted_override_above_the_application_limit_is_refused (test_phase1_hardening.CapParsing.test_attempted_override_above_the_application_limit_is_refused) ... ok
+test_invalid_is_refused (test_phase1_hardening.CapParsing.test_invalid_is_refused) ... ok
+test_long_values_are_not_echoed (test_phase1_hardening.CapParsing.test_long_values_are_not_echoed) ... ok
+test_valid (test_phase1_hardening.CapParsing.test_valid) ... ok
+test_no_physical_request_once_the_cap_is_reached (test_phase1_hardening.CapThroughTheProvider.test_no_physical_request_once_the_cap_is_reached) ... ok
+test_cap_setting_cannot_be_reached_without_a_selected_model (test_phase1_hardening.FailClosedConfiguration.test_cap_setting_cannot_be_reached_without_a_selected_model) ... ok
+test_missing_or_invalid_cap_disables_paid_calls (test_phase1_hardening.FailClosedConfiguration.test_missing_or_invalid_cap_disables_paid_calls) ... ok
+test_mock_mode_needs_neither_token_nor_cap (test_phase1_hardening.FailClosedConfiguration.test_mock_mode_needs_neither_token_nor_cap) ... ok
+test_valid_cap_reaches_the_ledger (test_phase1_hardening.FailClosedConfiguration.test_valid_cap_reaches_the_ledger) ... ok
+test_application_limits_are_unchanged (test_phase1_hardening.HardLimitUnchanged.test_application_limits_are_unchanged) ... ok
+test_totals_unchanged_without_a_deployment_cap (test_phase1_hardening.HardLimitUnchanged.test_totals_unchanged_without_a_deployment_cap) ... ok
+test_concurrent_event_streams_are_limited_and_released (test_phase1_hardening.LimiterOverHttp.test_concurrent_event_streams_are_limited_and_released) ... ok
+test_concurrent_http_requests_admit_exactly_the_limit (test_phase1_hardening.LimiterOverHttp.test_concurrent_http_requests_admit_exactly_the_limit) ... ok
+test_independent_of_the_global_queue (test_phase1_hardening.LimiterOverHttp.test_independent_of_the_global_queue) ... ok
+test_no_limiter_means_previous_behaviour (test_phase1_hardening.LimiterOverHttp.test_no_limiter_means_previous_behaviour) ... ok
+test_preview_and_read_limits (test_phase1_hardening.LimiterOverHttp.test_preview_and_read_limits) ... ok
+test_queue_still_refuses_when_the_limiter_admits (test_phase1_hardening.LimiterOverHttp.test_queue_still_refuses_when_the_limiter_admits) ... ok
+test_rerun_confirm_and_clarify_count_as_work (test_phase1_hardening.LimiterOverHttp.test_rerun_confirm_and_clarify_count_as_work) ... ok
+test_work_limit_429_with_retry_after_and_reset (test_phase1_hardening.LimiterOverHttp.test_work_limit_429_with_retry_after_and_reset) ... ok
+test_client_identity (test_phase1_hardening.LimiterUnit.test_client_identity) ... ok
+test_clients_and_classes_are_independent (test_phase1_hardening.LimiterUnit.test_clients_and_classes_are_independent) ... ok
+test_concurrent_checks_admit_exactly_the_limit (test_phase1_hardening.LimiterUnit.test_concurrent_checks_admit_exactly_the_limit) ... ok
+test_configuration (test_phase1_hardening.LimiterUnit.test_configuration) ... ok
+test_enforcement_and_reset (test_phase1_hardening.LimiterUnit.test_enforcement_and_reset) ... ok
+test_multiple_windows (test_phase1_hardening.LimiterUnit.test_multiple_windows) ... ok
+test_refused_requests_are_not_recorded (test_phase1_hardening.LimiterUnit.test_refused_requests_are_not_recorded) ... ok
+test_server_refuses_to_start_on_invalid_settings (test_phase1_hardening.LimiterUnit.test_server_refuses_to_start_on_invalid_settings) ... ok
+test_stream_slots (test_phase1_hardening.LimiterUnit.test_stream_slots) ... ok
+test_tracked_clients_are_bounded (test_phase1_hardening.LimiterUnit.test_tracked_clients_are_bounded) ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 6.479s
+
+OK

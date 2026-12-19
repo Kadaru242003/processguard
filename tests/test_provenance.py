@@ -1,4 +1,5 @@
 """Provenance completeness: every claim, for all 12 cells and every catalog metric, is fully traceable."""
+import itertools
 import unittest
 from dataclasses import replace
 
@@ -53,10 +54,13 @@ class Provenance(unittest.TestCase):
                 if c.type not in VALUE_TYPES:
                     continue
                 vals = [resolve_pointer(self.R, p) for p in c.json_paths]
-                expected = vals[0] if len(vals) == 1 else sum(vals)
-                if len(vals) > 1:
-                    self.assertEqual(c.derived_from["formula"], "AE + PE + ME")
-                self.assertEqual(c.value, expected, c.claim_id)
+                if len(vals) == 1:
+                    self.assertEqual(c.value, vals[0], c.claim_id)
+                    continue
+                self.assertEqual(c.derived_from["formula"], "AE + PE + ME")
+                # exact, in any addition order (floating-point addition is not associative in the last bit)
+                orders = {a + b + d for a, b, d in itertools.permutations(vals)}
+                self.assertIn(c.value, orders, c.claim_id)
 
     def test_run_provenance_matches_catalog(self):
         prov = self.cat.raw["provenance"]

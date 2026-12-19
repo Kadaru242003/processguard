@@ -6,7 +6,12 @@ __pycache__/
 venv/
 
 # Local data (SQLite history, WAL files, instance marker). Never commit analysis history.
-data/
+data/*
+# The finished aeration sweep is small and is published with the code.
+!data/grid/
+data/grid/*
+!data/grid/grid_results.json
+!data/grid/gate_report.json
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
@@ -35,3 +40,11 @@ evals/results/playwright.json
 .DS_Store
 .vscode/
 .idea/
+
+# Not published: local review bundles (their contents are already in evals/ and docs/) and internal handoff notes
+*.zip
+docs/PROJECT_HANDOFF.md
+docs/PROJECT_HANDOFF_PHASE1.md
+docs/M5_READINESS_ASSESSMENT.md
+# Local-only list of personal details that the publish check searches for
+*.local

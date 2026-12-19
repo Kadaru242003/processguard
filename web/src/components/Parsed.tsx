@@ -1,6 +1,6 @@
 import { ArrowRight, Prohibit, Question } from '@phosphor-icons/react'
 import type { Interpreted, RequestDict } from '../api'
-import { CONFIG_INFO, OP_LABEL, UNSUPPORTED_LABEL, metricLabel } from '../labels'
+import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, OP_LABEL, UNSUPPORTED_LABEL, configOrigin, metricLabel } from '../labels'
 import { SpanHighlight, Tag } from '../ui'
 
 const UNIT: Record<string, string> = { EQI: 'kg PU/d', OCI: '', AE: 'kWh/d', PE: 'kWh/d', ME: 'kWh/d', energy_subtotal_AE_PE_ME: 'kWh/d' }
@@ -42,7 +42,10 @@ export function ParsedRequest({ text, interp, request, compact }: { text: string
           {interp.objective ? <span className="font-medium">Minimize {metricLabel(interp.objective.metric).toLowerCase()}</span> : <span className="text-muted">None (scenarios are not ranked)</span>}
         </dd>
         <dt className="text-muted">Configuration</dt>
-        <dd>{CONFIG_INFO[request?.config_id || interp.config_id || 'ref_1min'].title}</dd>
+        <dd>
+          {CONFIG_INFO[request?.config_id || interp.config_id || 'ref_1min'].title}
+          <span className="block text-xs text-muted" data-testid="config-origin">{CONFIG_ORIGIN_LABEL[configOrigin(request, interp)]}</span>
+        </dd>
         <dt className="text-muted">Scenarios</dt>
         <dd className="num">{(request?.scenario_ids || interp.scenario_ids || ['S075', 'S100', 'S125']).join(', ')}</dd>
         {(request?.priority_order?.length || interp.priority_order?.length) ? (

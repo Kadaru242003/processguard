@@ -1,0 +1,70 @@
+test_app_and_store_modes_must_match (test_visitor_isolation.Configuration.test_app_and_store_modes_must_match) ... ok
+test_fails_closed (test_visitor_isolation.Configuration.test_fails_closed) ... ok
+test_off_by_default (test_visitor_isolation.Configuration.test_off_by_default) ... ok
+test_server_refuses_to_start_when_misconfigured (test_visitor_isolation.Configuration.test_server_refuses_to_start_when_misconfigured) ... ok
+test_valid (test_visitor_isolation.Configuration.test_valid) ... ok
+test_api_responses_are_not_cacheable (test_visitor_isolation.Cookies.test_api_responses_are_not_cacheable) ... ok
+test_cookie_attributes_and_hash_only_storage (test_visitor_isolation.Cookies.test_cookie_attributes_and_hash_only_storage) ... ok
+test_expired_session_loses_access_and_gets_a_new_identity (test_visitor_isolation.Cookies.test_expired_session_loses_access_and_gets_a_new_identity) ... ok
+test_missing_malformed_or_unknown_sessions_have_no_access (test_visitor_isolation.Cookies.test_missing_malformed_or_unknown_sessions_have_no_access) ... ok
+test_no_session_is_created_by_reading (test_visitor_isolation.Cookies.test_no_session_is_created_by_reading) ... ok
+test_session_is_reused_and_tokens_differ_between_visitors (test_visitor_isolation.Cookies.test_session_is_reused_and_tokens_differ_between_visitors) ... ok
+test_analyses_without_an_owner_are_never_public (test_visitor_isolation.CrossVisitor.test_analyses_without_an_owner_are_never_public) ... ok
+test_every_read_returns_404_like_a_missing_analysis (test_visitor_isolation.CrossVisitor.test_every_read_returns_404_like_a_missing_analysis) ... ok
+test_idempotency_is_per_visitor (test_visitor_isolation.CrossVisitor.test_idempotency_is_per_visitor) ... ok
+test_listing_is_scoped (test_visitor_isolation.CrossVisitor.test_listing_is_scoped) ... ok
+test_mutations_by_another_visitor_return_404_and_change_nothing (test_visitor_isolation.CrossVisitor.test_mutations_by_another_visitor_return_404_and_change_nothing) ... ok
+test_owner_can_confirm_and_rerun (test_visitor_isolation.CrossVisitor.test_owner_can_confirm_and_rerun) ... ok
+test_parent_link_to_another_visitors_analysis_is_dropped (test_visitor_isolation.CrossVisitor.test_parent_link_to_another_visitors_analysis_is_dropped) ... ok
+test_sse_requires_ownership (test_visitor_isolation.CrossVisitor.test_sse_requires_ownership) ... ok
+test_visitor_analyses_cannot_be_made_public (test_visitor_isolation.CrossVisitor.test_visitor_analyses_cannot_be_made_public) ... ok
+test_examples_cannot_be_changed (test_visitor_isolation.PublicExamples.test_examples_cannot_be_changed) ... ok
+test_rerun_of_an_example_is_a_private_copy (test_visitor_isolation.PublicExamples.test_rerun_of_an_example_is_a_private_copy) ... ok
+test_seeded_read_only_with_the_mock (test_visitor_isolation.PublicExamples.test_seeded_read_only_with_the_mock) ... ok
+test_seeding_is_idempotent (test_visitor_isolation.PublicExamples.test_seeding_is_idempotent) ... ok
+test_existing_local_database_migrates_and_keeps_rows_private (test_visitor_isolation.StorageModes.test_existing_local_database_migrates_and_keeps_rows_private) ... ok
+test_local_schema_is_unchanged (test_visitor_isolation.StorageModes.test_local_schema_is_unchanged) ... ok
+test_public_database_refuses_to_open_in_local_mode (test_visitor_isolation.StorageModes.test_public_database_refuses_to_open_in_local_mode) ... ok
+test_public_schema (test_visitor_isolation.StorageModes.test_public_schema) ... ok
+test_https_is_required_except_for_health (test_visitor_isolation.TransportAndCsrf.test_https_is_required_except_for_health) ... ok
+test_state_changing_requests_need_the_exact_origin (test_visitor_isolation.TransportAndCsrf.test_state_changing_requests_need_the_exact_origin) ... ok
+test_concurrent_reservations_cannot_exceed_the_hard_limit_with_an_oversized_cap (test_phase1_hardening.CapEnforcement.test_concurrent_reservations_cannot_exceed_the_hard_limit_with_an_oversized_cap) ... ok
+test_concurrent_reservations_never_exceed_the_cap (test_phase1_hardening.CapEnforcement.test_concurrent_reservations_never_exceed_the_cap)
+40 threads, each with its own Ledger on the same file (as separate processes would), race for 0.002 USD ... ok
+test_exhaustion (test_phase1_hardening.CapEnforcement.test_exhaustion) ... ok
+test_override_cannot_raise_the_limit (test_phase1_hardening.CapEnforcement.test_override_cannot_raise_the_limit) ... ok
+test_prior_spend_in_the_same_ledger_counts (test_phase1_hardening.CapEnforcement.test_prior_spend_in_the_same_ledger_counts) ... ok
+test_attempted_override_above_the_application_limit_is_refused (test_phase1_hardening.CapParsing.test_attempted_override_above_the_application_limit_is_refused) ... ok
+test_invalid_is_refused (test_phase1_hardening.CapParsing.test_invalid_is_refused) ... ok
+test_long_values_are_not_echoed (test_phase1_hardening.CapParsing.test_long_values_are_not_echoed) ... ok
+test_valid (test_phase1_hardening.CapParsing.test_valid) ... ok
+test_no_physical_request_once_the_cap_is_reached (test_phase1_hardening.CapThroughTheProvider.test_no_physical_request_once_the_cap_is_reached) ... ok
+test_cap_setting_cannot_be_reached_without_a_selected_model (test_phase1_hardening.FailClosedConfiguration.test_cap_setting_cannot_be_reached_without_a_selected_model) ... ok
+test_missing_or_invalid_cap_disables_paid_calls (test_phase1_hardening.FailClosedConfiguration.test_missing_or_invalid_cap_disables_paid_calls) ... ok
+test_mock_mode_needs_neither_token_nor_cap (test_phase1_hardening.FailClosedConfiguration.test_mock_mode_needs_neither_token_nor_cap) ... ok
+test_valid_cap_reaches_the_ledger (test_phase1_hardening.FailClosedConfiguration.test_valid_cap_reaches_the_ledger) ... ok
+test_application_limits_are_unchanged (test_phase1_hardening.HardLimitUnchanged.test_application_limits_are_unchanged) ... ok
+test_totals_unchanged_without_a_deployment_cap (test_phase1_hardening.HardLimitUnchanged.test_totals_unchanged_without_a_deployment_cap) ... ok
+test_concurrent_event_streams_are_limited_and_released (test_phase1_hardening.LimiterOverHttp.test_concurrent_event_streams_are_limited_and_released) ... ok
+test_concurrent_http_requests_admit_exactly_the_limit (test_phase1_hardening.LimiterOverHttp.test_concurrent_http_requests_admit_exactly_the_limit) ... ok
+test_independent_of_the_global_queue (test_phase1_hardening.LimiterOverHttp.test_independent_of_the_global_queue) ... ok
+test_no_limiter_means_previous_behaviour (test_phase1_hardening.LimiterOverHttp.test_no_limiter_means_previous_behaviour) ... ok
+test_preview_and_read_limits (test_phase1_hardening.LimiterOverHttp.test_preview_and_read_limits) ... ok
+test_queue_still_refuses_when_the_limiter_admits (test_phase1_hardening.LimiterOverHttp.test_queue_still_refuses_when_the_limiter_admits) ... ok
+test_rerun_confirm_and_clarify_count_as_work (test_phase1_hardening.LimiterOverHttp.test_rerun_confirm_and_clarify_count_as_work) ... ok
+test_work_limit_429_with_retry_after_and_reset (test_phase1_hardening.LimiterOverHttp.test_work_limit_429_with_retry_after_and_reset) ... ok
+test_client_identity (test_phase1_hardening.LimiterUnit.test_client_identity) ... ok
+test_clients_and_classes_are_independent (test_phase1_hardening.LimiterUnit.test_clients_and_classes_are_independent) ... ok
+test_concurrent_checks_admit_exactly_the_limit (test_phase1_hardening.LimiterUnit.test_concurrent_checks_admit_exactly_the_limit) ... ok
+test_configuration (test_phase1_hardening.LimiterUnit.test_configuration) ... ok
+test_enforcement_and_reset (test_phase1_hardening.LimiterUnit.test_enforcement_and_reset) ... ok
+test_multiple_windows (test_phase1_hardening.LimiterUnit.test_multiple_windows) ... ok
+test_refused_requests_are_not_recorded (test_phase1_hardening.LimiterUnit.test_refused_requests_are_not_recorded) ... ok
+test_server_refuses_to_start_on_invalid_settings (test_phase1_hardening.LimiterUnit.test_server_refuses_to_start_on_invalid_settings) ... ok
+test_stream_slots (test_phase1_hardening.LimiterUnit.test_stream_slots) ... ok
+test_tracked_clients_are_bounded (test_phase1_hardening.LimiterUnit.test_tracked_clients_are_bounded) ... ok
+
+----------------------------------------------------------------------
+Ran 64 tests in 17.944s
+
+OK

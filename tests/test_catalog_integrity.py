@@ -4,8 +4,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from _support import (INFLUENT_SHA256, ORIGINAL_RESULTS, POST_HOC, RESEARCH_DIR, RESULTS_SHA256, RUN_NPZ_SHA256,
-                      catalog, sha256)
+from _support import (INFLUENT_SHA256, ORIGINAL_RESULTS, POST_HOC, RESEARCH_AVAILABLE, RESEARCH_DIR, RESULTS_SHA256,
+                      RUN_NPZ_SHA256, catalog, sha256)
+
+NEEDS_CHECKOUT = ("hashes files inside the separate BSM2 research checkout (PG_RESEARCH_DIR), "
+                  "not part of this repository")
 from processguard.catalog import VENDORED_RESULTS, Catalog, CatalogIntegrityError, canonical_json
 
 
@@ -37,10 +40,12 @@ class CatalogIntegrity(unittest.TestCase):
         self.assertEqual(VENDORED_RESULTS.read_bytes(), ORIGINAL_RESULTS.read_bytes())
         self.assertEqual(catalog().results_file["sha256"], RESULTS_SHA256)
 
+    @unittest.skipUnless(RESEARCH_AVAILABLE, NEEDS_CHECKOUT)
     def test_every_recorded_source_file_hash_matches_disk(self):
         for f in catalog().raw["source_files"]:
             self.assertEqual(sha256(RESEARCH_DIR / f["path"]), f["sha256"], f["path"])
 
+    @unittest.skipUnless(RESEARCH_AVAILABLE, NEEDS_CHECKOUT)
     def test_run_artifact_hashes_and_recording_status(self):
         prov = catalog().raw["provenance"]
         self.assertEqual(len(prov), 12)

@@ -12,13 +12,19 @@ from dataclasses import dataclass, field
 from .claims import Claim, provenance_problems
 from .outcome import Outcome
 from .request import AnalysisRequest
+from .scenario_ids import IDS as SCENARIO_IDS
 
 SECTION_IDS = ("summary", "constraints", "tradeoffs", "robustness", "next_steps")
 ASSERTION_KINDS = ("passes", "fails", "ranks_best", "dominated_by", "in_pareto_set", "sensitive")
 PH = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 PH_TOKEN = re.compile(r"^(C\d+)(?:\.([A-Za-z_]+))?$")
 ALLOWED_FIELDS = {"constraint_result": {"threshold", "exceedance", "margin"}, "sensitivity": set("ABCD")}
-SCEN = re.compile(r"\b(S075|S100|S125)\b")
+# A bare value placeholder written as a limit: "{{C31}} limit", "{{C31}} d threshold", "limit of {{C31}}".
+OUTCOME_PH = re.compile(r"\{\{\s*OUTCOME\s*\}\}")
+SENS_FIELD = re.compile(r"\{\{\s*(C\d+)\.([ABCD])\s*\}\}")
+LIMIT_NEXT_TO_VALUE = re.compile(r"\{\{\s*(?P<a>C\d+)\s*\}\}\s*\)?\s*(?:d|days?|kWh/d)?\s*(?:limit|threshold)\b|"
+                                 r"\b(?:limit|threshold)\s+(?:of|is|at|=|:)?\s*\(?\{\{\s*(?P<b>C\d+)\s*\}\}", re.I)
+SCEN = re.compile(rf"\b({SCENARIO_IDS.alternation})\b")
 CONFIG_KEYS = {"ref_1min": "A", "ref_15min": "B", "pkg_1min": "C", "pkg_15min": "D"}
 
 # V5
@@ -53,7 +59,7 @@ METRIC_WORDS = [
 ]
 
 # V8
-WHITELIST = re.compile(r"\bBSM2\b|\bBOD5\b|\bS075\b|\bS100\b|\bS125\b|\bM[1-7]\b|(?<![\d.])1-minute|(?<![\d.])15-minute")
+WHITELIST = re.compile(r"\bBSM2\b|\bBOD5\b|" + SCENARIO_IDS.exact_words + r"|\bM[1-7]\b|(?<![\d.])1-minute|(?<![\d.])15-minute")
 NUMWORD = (r"zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
            r"seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen")
 SPELLED = re.compile(rf"\b(?:{NUMWORD})(?:[- ](?:{NUMWORD}|and))*\s+(?:days?|d\b|kwh|kilowatt|percent|per cent|times|"
@@ -81,11 +87,12 @@ SENSITIVE_WORD = re.compile(r"\bsensitiv\w*", re.I)
 # V11
 NONSIM = re.compile(r"\bnot (?:been )?(?:simulated|tested|evaluated|available|supported|one of)\b|"
                     r"\bcannot be (?:evaluated|answered|assessed)\b|\bwas not run\b|\bno (?:interpolation|values?)\b|"
-                    r"\bis not (?:part|among)\b|\bonly the three\b", re.I)
-SETTING = re.compile(r"\bKLa\b|\bintermediate\b|\bin-between\b|\bbetween (?:S075|S100|S125) and (?:S075|S100|S125)\b|"
+                    rf"\bis not (?:part|among)\b|\bonly the {SCENARIO_IDS.count_word}\b", re.I)
+SETTING = re.compile(r"\bKLa\b|\bintermediate\b|\bin-between\b|"
+                     rf"\bbetween (?:{SCENARIO_IDS.alternation}) and (?:{SCENARIO_IDS.alternation})\b|"
                      r"\bbetween the tested\b|\bother aeration\b|\bdifferent aeration\b|\buntested\b|\bnew setting\b|"
                      r"\b(?:more|less|higher|lower|increas\w*|reduc\w*|slightly \w+) aeration\b|"
-                     r"\baeration (?:beyond|above|below)\b|\bbeyond (?:S075|S100|S125)\b|\bsetting exists\b", re.I)
+                     r"\baeration (?:beyond|above|below)\b|" rf"\bbeyond (?:{SCENARIO_IDS.alternation})\b|\bsetting exists\b", re.I)
 MODAL = re.compile(r"\b(?:would|could|might|will|may|suggests?)\b", re.I)
 EXTRAPOLATE = re.compile(r"\binterpolat\w*|\bextrapolat\w*", re.I)
 UNSUPPORTED_PATTERNS = re.compile(r"\bat KLa\b|\bKLa (?:of|=|at)\b|\bwould save\b|\bcost savings\b|[$€]|"
@@ -218,6 +225,31 @@ class Verifier:
         stray = PH.sub("", full_text)
         if "{{" in stray or "}}" in stray:
             f.append(_fail("UNKNOWN_CLAIM", "malformed placeholder"))
+        # (post-freeze, Dec 17) A bare {{Cn}} on a constraint result is the OBSERVED value. Written right next to the
+        # word limit or threshold it reads as the limit itself, which a live run showed ("the constraint (342.16 d
+        # limit)"). The limit has its own field, {{Cn.threshold}}.
+        for s in expl["sections"]:
+            for seg in s["segments"]:
+                for m in LIMIT_NEXT_TO_VALUE.finditer(seg["text"]):
+                    cid = m.group("a") or m.group("b")
+                    c = self.claims.get(cid)
+                    if c is not None and c.type == "constraint_result":
+                        f.append(_fail("WRONG_PLACEHOLDER_FIELD",
+                                       f"{{{{{cid}}}}} is the observed value but is written as the limit: "
+                                       f"{m.group(0)[:80]}", claim_id=cid))
+        # (post-freeze, Dec 17) {{OUTCOME}} renders as a full headline sentence, so it must stand as its own
+        # sentence; written inside another sentence it produced "The outcome is Among the tested scenarios, ...".
+        for s in expl["sections"]:
+            for seg in s["segments"]:
+                for sent in sentences(seg["text"]):
+                    for m in OUTCOME_PH.finditer(sent):
+                        before, after = sent[:m.start()], sent[m.end():].lstrip()
+                        # Words before it, or a continuation after it ("{{OUTCOME}}: across ...", "... and S125"),
+                        # put the headline inside another sentence. A new sentence may follow it directly.
+                        if re.search(r"[A-Za-z0-9]", before) or \
+                                (re.search(r"[A-Za-z0-9]", after) and not re.match(r"(?:[A-Z]|\{\{)", after)):
+                            f.append(_fail("OUTCOME_NOT_STANDALONE",
+                                           f"{{{{OUTCOME}}}} is inside a longer sentence: {sent[:80]}"))
         for s in expl["sections"]:
             for seg in s["segments"]:
                 for r in seg.get("claim_refs", []):
@@ -312,6 +344,8 @@ class Verifier:
                             pos = True
                         else:
                             neg = True
+                if pos != neg:
+                    f += self._per_config_words(clause, pos, sent)
                 for want, flag in ((True, pos), (False, neg)):
                     if not flag:
                         continue
@@ -335,6 +369,20 @@ class Verifier:
                 f += self._superlatives(clause, cited, sent)
             f += self._comparatives(sent, sent_cited)
             f += self._stability(sent, sent_cited)
+        return f
+
+    def _per_config_words(self, clause, want, sent):
+        """A clause that says only 'passes' (or only 'fails') must not list a configuration value with the other result."""
+        f = []
+        for m in SENS_FIELD.finditer(clause):
+            c = self.claims.get(m.group(1))
+            if c is None or c.type != "sensitivity":
+                continue
+            per = c.detail["per_config"].get(m.group(2))
+            if per is not None and per["pass"] != want:
+                f.append(_fail("PER_CONFIG_RESULT_MISLABELED",
+                               f"{m.group(1)}.{m.group(2)} is a {'fail' if want else 'pass'} but the clause calls it "
+                               f"a {'pass' if want else 'fail'}: {sent[:120]}", claim_id=m.group(1)))
         return f
 
     def _stability(self, sent, cited):

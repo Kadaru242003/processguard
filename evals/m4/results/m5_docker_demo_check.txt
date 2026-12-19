@@ -1,0 +1,33 @@
+# M5 demo stack local check (loopback only, mock mode, HF_TOKEN unset)
+2026-12-14T18:26:14Z
+ Container processguard-demo Creating 
+ Container processguard-demo Created 
+ Container processguard-demo Starting 
+ Container processguard-demo Started 
+health after start: healthy
+healthz (start):
+{"model_mode": "mock", "provider": "mock", "model": "grammar-template-v1", "persistence": {"mode": "durable", "reasons": [], "data_dir": "/data", "boots": 1}}
+
+# create one analysis (D07 question, mock)
+id an_89f6f975d9414f30
+state COMPLETED model_usage {'interpret': 'mock', 'explain': 'mock'}
+
+# docker compose restart
+ Container processguard-demo Started 
+{'mode': 'durable', 'reasons': [], 'data_dir': '/data', 'boots': 2}
+after restart: state COMPLETED
+
+# docker compose down (volume kept), then up
+ Network processguard-demo_default Removed 
+ Container processguard-demo Started 
+{'mode': 'durable', 'reasons': [], 'data_dir': '/data', 'boots': 3}
+after down/up: state COMPLETED
+M3 container untouched: running 2026-12-14T07:33:02.594491048Z
+
+# cleanup: stop the demo container and remove its test volume (one test analysis); image kept
+ Volume processguard-demo-data Removing 
+ Volume processguard-demo-data Removed 
+ Network processguard-demo_default Removed 
+volumes now: 0 processguard-demo-data
+M3 container: running 2026-12-14T07:33:02.594491048Z
+image kept: processguard:m5-demo c02f7f63a5b2

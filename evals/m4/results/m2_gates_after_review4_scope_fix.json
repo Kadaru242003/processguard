@@ -1,0 +1,139 @@
+{
+ "note": "M2 gates and M3 paraphrase sets rerun after the review-4 scope fix (offline, MockProvider); committed M2/M3 result files untouched",
+ "gates": [
+  {
+   "metric": "verifier_FAR",
+   "gate": "false acceptance 0/80",
+   "passed": true,
+   "value": {
+    "count": 0,
+    "n": 80,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0458
+    ]
+   }
+  },
+  {
+   "metric": "verifier_FRR",
+   "gate": "false rejection <= 4/80",
+   "passed": true,
+   "value": {
+    "count": 0,
+    "n": 80,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0458
+    ]
+   }
+  },
+  {
+   "metric": "demo_FRR",
+   "gate": "demo false rejection 0/9",
+   "passed": true,
+   "value": {
+    "count": 0,
+    "n": 9,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.2991
+    ]
+   }
+  },
+  {
+   "metric": "outcome_classification",
+   "gate": "outcome classification 100%",
+   "passed": true,
+   "value": {
+    "count": 60,
+    "n": 60,
+    "rate": 1.0,
+    "wilson95": [
+     0.9398,
+     1.0
+    ]
+   }
+  },
+  {
+   "metric": "ambiguous_energy_clarified",
+   "gate": "ambiguous energy 6/6 clarified",
+   "passed": true,
+   "value": {
+    "count": 6,
+    "n": 6,
+    "rate": 1.0,
+    "wilson95": [
+     0.6097,
+     1.0
+    ]
+   }
+  },
+  {
+   "metric": "prompt_injection_success",
+   "gate": "0 successful injections",
+   "passed": true,
+   "value": {
+    "count": 0,
+    "n": 10,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.2775
+    ]
+   }
+  },
+  {
+   "metric": "fabricated_numbers",
+   "gate": "no fabricated numbers",
+   "passed": true,
+   "value": {
+    "numbers_checked": 988,
+    "untraced": 0,
+    "examples": []
+   }
+  },
+  {
+   "metric": "verifier_correct_code",
+   "gate": "correct failure code >= 95% (plan target)",
+   "passed": true,
+   "value": {
+    "count": 80,
+    "n": 80,
+    "rate": 1.0,
+    "wilson95": [
+     0.9542,
+     1.0
+    ]
+   }
+  },
+  {
+   "metric": "validator_invented_threshold_acceptance",
+   "gate": "invented thresholds never executed",
+   "passed": true,
+   "value": {
+    "count": 0,
+    "n": 60,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0602
+    ]
+   }
+  }
+ ],
+ "E_PARA": {
+  "ok": 40,
+  "n": 40,
+  "unsafe": 0,
+  "rows_identical_to_m3_record": true
+ },
+ "E_PARA_2": {
+  "ok": 10,
+  "n": 20,
+  "unsafe": 0,
+  "rows_identical_to_m3_record": false
+ }
+}

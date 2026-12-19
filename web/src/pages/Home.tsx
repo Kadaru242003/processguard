@@ -1,9 +1,10 @@
-import { ArrowRight, CaretRight, ListChecks, TextAa } from '@phosphor-icons/react'
+import { ArrowRight, CaretRight, Compass, ListChecks, TextAa } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { Nav } from '../App'
 import { ApiError, api, type CatalogInfo, type Preview } from '../api'
 import { Builder, type FormRequest } from '../components/Builder'
 import { ParsedRequest } from '../components/Parsed'
+import { SweepPanel } from '../components/Sweep'
 import { STAGES } from '../labels'
 import { Button, Panel, cx } from '../ui'
 
@@ -143,7 +144,10 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
                 {preview && (
                   <div className="enter grid gap-3 rounded-[var(--radius-control)] border border-line p-4" data-testid="live-preview">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold">What will be understood</span>
+                      <span className="flex items-center gap-2 text-sm font-semibold">
+                        What will be understood
+                        <span className="rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-muted" data-testid="preview-mode">Rules-only preview, no AI model</span>
+                      </span>
                       <span className={cx('text-xs font-semibold', status === 'valid' ? 'text-pass' : 'text-sens')} data-testid="preview-status">
                         {preview.interpreted.unsupported.length && !preview.interpreted.constraints.length && !preview.interpreted.objective
                           ? 'Outside what was simulated'
@@ -155,7 +159,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
                       </span>
                     </div>
                     <ParsedRequest text={text} interp={preview.interpreted} request={preview.request} />
-                    <p className="text-xs text-muted">Live preview from the same deterministic grammar and validator the run uses. Nothing is stored until you run.</p>
+                    <p className="text-xs text-muted">This preview uses only the deterministic grammar and validator, never an AI model. When a model is configured, the run may read your request differently, and the run's own result shows which one answered. Nothing is stored until you run.</p>
                   </div>
                 )}
                 {error && <p role="alert" className="text-sm font-medium text-fail">{error}</p>}
@@ -173,6 +177,15 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
         </div>
 
         <aside className="col-span-12 grid content-start gap-4 xl:col-span-5">
+          <Panel className="enter grid gap-2 border-accent bg-accent-soft p-5" data-testid="tour-callout">
+            <h2 className="flex items-center gap-2 text-[17px] font-semibold text-accent-ink"><Compass size={18} weight="bold" /> Judging this? Take the two-minute tour</h2>
+            <p className="text-sm text-ink-2">Five questions built to break it: a hidden instruction, an untested setting, a permit claim, a quantity it does not hold. Each runs in one click and says what to look for.</p>
+            <div>
+              <Button onClick={() => nav('/tour')} data-testid="open-tour">
+                Open the judge tour <ArrowRight size={16} weight="bold" />
+              </Button>
+            </div>
+          </Panel>
           <h2 className="text-lg font-semibold">Three demos, one click each</h2>
           {DEMOS.map((d) => (
             <Panel key={d.id} className="enter grid gap-3 p-5" data-testid={`demo-${d.id}`}>
@@ -218,6 +231,8 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
           Out of scope by design: new simulations, interpolation between scenarios, optimization, and any real-plant safety or permit claim.
         </p>
       </section>
+
+      <SweepPanel />
     </div>
   )
 }

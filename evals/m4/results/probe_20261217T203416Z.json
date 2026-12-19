@@ -1,0 +1,128 @@
+{
+ "started_utc": "2026-12-17T20:33:58Z",
+ "pairs": {
+  "deepseek": {
+   "interpret": {
+    "pinned_id": "deepseek-ai/DeepSeek-V4.1-Flash-1017:cohere",
+    "error": "LLMError: LLM_PROVIDER_MISMATCH: router answered with model 'deepseek/deepseek-v4.1-flash-1017'",
+    "route_debug": {
+     "headers": {
+      "x-generation-id": "gen-1797539638-700PqzooE8LqLKTT0TSJ",
+      "x-openrouter-release": "api;6e43c53e-6a0b-4d54-a7c5-cc984f71e93a",
+      "x-powered-by": "huggingface-moon",
+      "x-request-id": "Root=1-6b244736-0bb7cc4c1ddfeb11563056d0",
+      "x-robots-tag": "none",
+      "x-inference-provider": "openrouter",
+      "x-content-type-options": "nosniff",
+      "x-cache": "Miss from cloudfront",
+      "x-amz-cf-pop": "IAD61-P1",
+      "x-amz-cf-id": "un2LTosihXERT1nLzCzVTKlJUJ0QqhEg30vfdR3j9iSHHAX9OAEJgg=="
+     },
+     "body_keys": [
+      "choices",
+      "created",
+      "id",
+      "model",
+      "object",
+      "provider",
+      "service_tier",
+      "system_fingerprint",
+      "usage"
+     ],
+     "body_model": "deepseek/deepseek-v4.1-flash-1017",
+     "body_provider": "Cohere"
+    }
+   },
+   "explain": {
+    "pinned_id": "deepseek-ai/DeepSeek-V4.1-Flash-1017:cohere",
+    "error": "LLMError: LLM_PROVIDER_MISMATCH: router answered with model 'deepseek/deepseek-v4.1-flash-1017'",
+    "route_debug": {
+     "headers": {
+      "x-generation-id": "gen-1797539641-pBE2c21K6h0nT6nNntTS",
+      "x-openrouter-release": "api;6e43c53e-6a0b-4d54-a7c5-cc984f71e93a",
+      "x-powered-by": "huggingface-moon",
+      "x-request-id": "Root=1-6b244739-6679344f059d3d8e24f0cc92",
+      "x-robots-tag": "none",
+      "x-inference-provider": "openrouter",
+      "x-content-type-options": "nosniff",
+      "x-cache": "Miss from cloudfront",
+      "x-amz-cf-pop": "IAD61-P1",
+      "x-amz-cf-id": "gc7svHtuVPb1NGXZ4o9wcJS0mJ0TO4aRPAkS9nSVd46UiM0gBTs-rA=="
+     },
+     "body_keys": [
+      "choices",
+      "created",
+      "id",
+      "model",
+      "object",
+      "provider",
+      "service_tier",
+      "system_fingerprint",
+      "usage"
+     ],
+     "body_model": "deepseek/deepseek-v4.1-flash-1017",
+     "body_provider": "Cohere"
+    }
+   }
+  }
+ },
+ "probe_text": "Keep ammonia violations at or below 5 days and minimize aeration energy.",
+ "schema_sha256": {
+  "interpret": "842f7dd904c212ae1bf7db9392218f5e794dda28bfff53962485f87d97ec3d40",
+  "explain": "deaeba513333cb7edb1750f34d230c753cde7755db45153e8b653d1413d81cf7"
+ },
+ "prompt_versions": {
+  "interpret": "interpret.m4.v1",
+  "explain": "explain.m4.v1"
+ },
+ "ledger": {
+  "cap_usd": 10.0,
+  "buffer_usd": 1.0,
+  "spendable_limit_usd": 9.0,
+  "committed_usd": 0.003124,
+  "remaining_usd": 8.996876,
+  "open_reservations": 0,
+  "by_model_stage": [
+   {
+    "model": "Qwen/Qwen4-35B-A3B",
+    "provider": "deepinfra",
+    "stage": "explain",
+    "calls": 2,
+    "input_tokens": 7454,
+    "output_tokens": 2713,
+    "reasoning_tokens": 0,
+    "cost_usd": 0.001424
+   },
+   {
+    "model": "Qwen/Qwen4-35B-A3B",
+    "provider": "deepinfra",
+    "stage": "interpret",
+    "calls": 2,
+    "input_tokens": 4380,
+    "output_tokens": 204,
+    "reasoning_tokens": 0,
+    "cost_usd": 0.000336
+   },
+   {
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "provider": "cohere",
+    "stage": "explain",
+    "calls": 2,
+    "input_tokens": 7072,
+    "output_tokens": 2639,
+    "reasoning_tokens": 0,
+    "cost_usd": 0.001066
+   },
+   {
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "provider": "cohere",
+    "stage": "interpret",
+    "calls": 2,
+    "input_tokens": 4342,
+    "output_tokens": 300,
+    "reasoning_tokens": 0,
+    "cost_usd": 0.000298
+   }
+  ]
+ }
+}

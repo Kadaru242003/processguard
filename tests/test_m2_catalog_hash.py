@@ -3,7 +3,7 @@ import copy
 import sys
 import unittest
 
-from _support import ORIGINAL_RESULTS, RESEARCH_DIR, ROOT, catalog
+from _support import RESEARCH_AVAILABLE, RESEARCH_DIR, ROOT, catalog
 
 from processguard.catalog import Catalog, CatalogIntegrityError, content_hash
 
@@ -34,7 +34,7 @@ class TestDeterministicHash(unittest.TestCase):
         raw["provenance"][k]["npz_sha256"] = "f" * 64 if "npz_sha256" in raw["provenance"][k] else None
         self.assertNotEqual(content_hash(raw), h)
 
-    @unittest.skipUnless(ORIGINAL_RESULTS.exists(), "research directory not available")
+    @unittest.skipUnless(RESEARCH_AVAILABLE, "research directory not available")
     def test_rebuild_twice_same_hash(self):
         import build_evidence_pack as b
         c1, _ = b.build(RESEARCH_DIR)

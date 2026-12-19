@@ -26,9 +26,10 @@ from .interpret import (ENERGY_OPTIONS, KNOWN_NUMBER_TOKENS, OBJECTIVE_CUE, OBJE
 from .metrics import METRICS
 from .numbers import find_numbers, parse_number_text
 from .request import OPERATORS, UNSUPPORTED_CODES
+from .scenario_ids import IDS as SCENARIO_IDS
 
 CONTRACT_VERSION = "m4-contract-1"
-SCENARIOS = ["S075", "S100", "S125"]
+SCENARIOS = list(SCENARIO_IDS.ids)  # read from the evidence catalogue (processguard/scenario_ids.py)
 CONFIGS = ["ref_1min", "ref_15min", "pkg_1min", "pkg_15min"]
 CONSTRAINABLE = [k for k, m in METRICS.items() if m.direction is not None]
 NONE = "none"
@@ -61,7 +62,7 @@ INTERPRET_SCHEMA = _obj({
         "direction": {"type": "string", "enum": ["minimize", "maximize"]},
         "source_span": STR}),
     "scenarios": _obj({
-        "ids": _arr({"type": "string", "enum": SCENARIOS}, 3),
+        "ids": _arr({"type": "string", "enum": SCENARIOS}, len(SCENARIOS)),
         "source_span": STR}),
     "configuration": _obj({
         "config_id": {"type": "string", "enum": CONFIGS + ["unspecified"]},
@@ -168,7 +169,7 @@ def _alts(rx: str) -> str:
 CONFIG_WORDS = {"15": r"(?<![\d.])15[- ]?min(?:ute)?s?\b|\bfifteen[- ]minutes?\b",
                 "1": r"(?<![\d.])1[- ]?min(?:ute)?s?\b|\bone[- ]minutes?\b",
                 "pkg": r"package|bypass|pkg", "ref": r"matlab|reference|\bref\b"}
-SCEN_RX = re.compile(r"\bS0?75\b|\bS100\b|\bS125\b", re.I)
+SCEN_RX = re.compile(SCENARIO_IDS.loose_words, re.I)
 
 
 def normalize_unit(unit_text: str) -> str | None:
@@ -409,7 +410,7 @@ def adapt_interpretation(obj: dict, text: str, model_label: str = "model") -> di
     # scenarios: every id must be written in the request
     ids = list(dict.fromkeys(obj["scenarios"]["ids"]))
     if ids:
-        named = {m.group(0).upper().replace("S75", "S075") for m in SCEN_RX.finditer(text)}
+        named = {SCENARIO_IDS.canon(m.group(0)) for m in SCEN_RX.finditer(text)}
         rec = {"kind": "scenarios", "ids": ids, "source_span": obj["scenarios"]["source_span"]}
         loc = _find(text, obj["scenarios"]["source_span"])
         rec["source_offsets"] = list(loc) if loc else None

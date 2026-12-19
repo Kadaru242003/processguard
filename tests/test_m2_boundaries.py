@@ -10,6 +10,9 @@ PKG = ROOT / "processguard"
 WRITE_CALLS = {"write_text", "write_bytes", "mkdir", "unlink", "rmdir", "rename", "rmtree", "makedirs", "touch"}  # str.replace excluded
 NET_MODULES = {"socket", "urllib", "urllib.request", "http.client", "requests", "httpx", "aiohttp", "ssl",
                "subprocess", "anthropic", "openai"}
+# M4 (deliberate change): exactly one module may open outbound connections, the opt-in Hugging Face Router client.
+# socket: exception classes only (gaierror), to tell a request that provably never left from one that may have run
+M4_NET_MODULE, M4_NET_ALLOWED = "hf_router.py", ("urllib.request", "urllib.error", "socket")
 PROTECTED = {  # full SHA-256 of protected research files (prefixes recorded in the M1/M2 boundaries)
     "results/results.json": "e8483266",
     "results/summary_tables.md": "7c4f73f5",
@@ -45,8 +48,9 @@ class TestM2Boundaries(unittest.TestCase):
             for n in ast.walk(ast.parse(f.read_text())):
                 mods = [a.name for a in n.names] if isinstance(n, ast.Import) else \
                     [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                allowed = ("http.server", "urllib.parse") + (M4_NET_ALLOWED if f.name == M4_NET_MODULE else ())
                 offenders += [f"{f.relative_to(ROOT)}: {m}" for m in mods if m.split(".")[0] in
-                              {x.split(".")[0] for x in NET_MODULES} and m not in ("http.server", "urllib.parse")]
+                              {x.split(".")[0] for x in NET_MODULES} and m not in allowed]
         self.assertEqual(offenders, [])
 
     def test_server_binds_loopback_only(self):
@@ -61,10 +65,22 @@ class TestM2Boundaries(unittest.TestCase):
         from pathlib import Path
         from unittest import mock
         from processguard.server import api
-        if Path("/.dockerenv").exists():
+        if any(Path(m).exists() for m in api.CONTAINER_MARKERS):
             self.skipTest("running inside a container")
         with mock.patch.dict(os.environ, {"PG_BIND_HOST": "0.0.0.0"}):
+            os.environ.pop("SPACE_ID", None)
             self.assertEqual(api.bind_host(), "127.0.0.1")
+
+    def test_bind_host_override_honoured_on_hf_space(self):
+        """Deploy: a Hugging Face Space sets SPACE_ID and has no marker file; there PG_BIND_HOST is honoured."""
+        import os
+        from unittest import mock
+        from processguard.server import api
+        with mock.patch.dict(os.environ, {"PG_BIND_HOST": "0.0.0.0", "SPACE_ID": "user/processguard"}):
+            self.assertEqual(api.bind_host(), "0.0.0.0")
+        with mock.patch.dict(os.environ, {"PG_BIND_HOST": "0.0.0.0", "SPACE_ID": "  "}):
+            if not any(os.path.exists(m) for m in api.CONTAINER_MARKERS):
+                self.assertEqual(api.bind_host(), "127.0.0.1")
 
     def test_compose_publishes_on_loopback_only(self):
         """M3: the only published port in docker-compose.yml is bound to the host's 127.0.0.1."""

@@ -1,7 +1,8 @@
 """LLM provider adapter (DATA_AND_API_CONTRACTS §6). Only two stages exist: interpret and explain.
 
-M2 ships no real provider. MockProvider is the default and works offline. FaultInjectingProvider is for
-tests only; the API enables it only when PG_ENV=test (D-26).
+MockProvider is the default and works offline. FaultInjectingProvider is for tests only; the API enables it only
+when PG_ENV=test (D-26). The one real provider (M4, Hugging Face Router) lives in `hf_router.py` and is imported
+only when PG_LLM_MODE=hf, so the default path never loads a network client.
 """
 from __future__ import annotations
 
@@ -20,17 +21,18 @@ RETRYABLE = ("LLM_TIMEOUT", "LLM_RATE_LIMITED", "LLM_UNAVAILABLE")
 
 
 class LLMError(Exception):
-    def __init__(self, code: str, message: str = ""):
+    def __init__(self, code: str, message: str = "", retry_after_s: float | None = None):
         super().__init__(f"{code}: {message}")
         self.code = code
+        self.retry_after_s = retry_after_s
 
 
-def prompt_text(stage: str) -> str:
-    return (PROMPT_DIR / f"{PROMPT_VERSIONS[stage]}.md").read_text()
+def prompt_text(stage: str, version: str | None = None) -> str:
+    return (PROMPT_DIR / f"{version or PROMPT_VERSIONS[stage]}.md").read_text()
 
 
-def prompt_sha256(stage: str) -> str:
-    return hashlib.sha256(prompt_text(stage).encode()).hexdigest()
+def prompt_sha256(stage: str, version: str | None = None) -> str:
+    return hashlib.sha256(prompt_text(stage, version).encode()).hexdigest()
 
 
 class MockProvider:

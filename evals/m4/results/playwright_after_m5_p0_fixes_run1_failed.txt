@@ -1,0 +1,55 @@
+
+Running 12 tests using 1 worker
+
+  ✓   1 e2e/workflows.spec.ts:24:1 › Demo A: infeasible request is unmistakable, verified, and traced live (2.0s)
+  ✓   2 e2e/workflows.spec.ts:42:1 › Demo B: unique feasible result with a prominent timestep-sensitivity warning (2.4s)
+  ✓   3 e2e/workflows.spec.ts:61:1 › Demo C: unsupported request is rejected; no scenario is evaluated or explained (1.2s)
+  ✓   4 e2e/workflows.spec.ts:74:1 › Near-threshold: 0.99999 d is shown as PASS against 1 d, never as 1.00 d (1.5s)
+  ✓   5 e2e/workflows.spec.ts:93:1 › Clarification: ambiguous energy wording asks instead of guessing (2.7s)
+  ✓   6 e2e/workflows.spec.ts:110:1 › Bounded comparison: "Among S100 and S125, which has lower OCI?" names the lower one with values and claims (2.3s)
+  ✘   7 e2e/workflows.spec.ts:134:1 › M5 P0: model identity is shown as it is, comparisons are not feasibility checks, ties are not winners (16.4s)
+  ✓   8 e2e/workflows.spec.ts:171:1 › Unplaced limit number falls back to the structured builder (2.3s)
+  ✓   9 e2e/workflows.spec.ts:185:1 › Provenance drawer exposes source file, hash, JSON paths and the unrounded value (1.3s)
+  ✓  10 e2e/workflows.spec.ts:200:1 › SSE trace: contiguous persisted sequence, identical after reload (resume) (1.3s)
+  ✓  11 e2e/workflows.spec.ts:218:1 › History lists runs; a plain temp directory is honestly reported as ephemeral (112ms)
+  ✓  12 e2e/workflows.spec.ts:229:1 › Source rules: no em or en dashes in UI text, no client-side number formatting (5ms)
+
+
+  1) e2e/workflows.spec.ts:134:1 › M5 P0: model identity is shown as it is, comparisons are not feasibility checks, ties are not winners 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByTestId('trace')
+    Expected substring: "Template call: explain"
+    Received string:    "Execution traceIdlePersisted events streamed over SSE as they are written. No narration is generated. Configuration: Reference 1-min. Hide start events#1start → RECEIVED+0 ms#2RECEIVED → INTERPRETING+1 ms#3Template returned: interpretserved from cache+1 ms#4Request interpreted0 limit(s), objective Operating cost index, 0 question(s), 0 unsupported+2 ms#5Validator R1 to R8: valid+2 ms#6INTERPRETING → VALIDATED+2 ms#7VALIDATED → EXECUTING_TOOLS+2 ms#8Tool plan created17 deterministic steps+2 ms#9Tool 1: retrieve_simulation_evidence+2 ms#10Tool 1 done → T10.1 ms, 20 JSON path(s) read+3 ms#11Tool 2: compare_scenarios+3 ms#12Tool 2 done → T20.054 ms, 20 JSON path(s) read+3 ms#13Tool 3: identify_pareto_front+3 ms#14Tool 3 done → T30.009 ms, 4 JSON path(s) read+3 ms#15Tool 4: calculate_tradeoffs+3 ms#16Tool 4 done → T40.019 ms, 20 JSON path(s) read+3 ms#17Tool 5: robustness:EQI+3 ms#18Tool 5 done → T50.004 ms, 2 JSON path(s) read+3 ms#19Tool 6: robustness:OCI+3 ms#20Tool 6 done → T60.003 ms, 2 JSON path(s) read+3 ms#21Tool 7: robustness:AE+3 ms#22Tool 7 done → T70.002 ms, 0 JSON path(s) read+3 ms#23Tool 8: robustness:PE+3 ms#24Tool 8 done → T80.001 ms, 0 JSON path(s) read+3 ms#25Tool 9: robustness:ME+3 ms#26Tool 9 done → T90.001 ms, 0 JSON path(s) read+3 ms#27Tool 10: robustness:viol_days_SNH+3 ms#28Tool 10 done → T100.002 ms, 2 JSON path(s) read+3 ms#29Tool 11: robustness:viol_days_Ntot+3 ms#30Tool 11 done → T110.002 ms, 2 JSON path(s) read+3 ms#31Tool 12: robustness:viol_days_TSS+3 ms#32Tool 12 done → T120.002 ms, 2 JSON path(s) read+3 ms#33Tool 13: robustness:viol_days_COD+3 ms#34Tool 13 done → T130.003 ms, 2 JSON path(s) read+3 ms#35Tool 14: robustness:viol_days_BOD5+3 ms#36Tool 14 done → T140.002 ms, 2 JSON path(s) read+3 ms#37Tool 15: check_sensitivity+3 ms#38Tool 15 done → T150.026 ms, 16 JSON path(s) read+3 ms#39Tool 16: decide_outcome+3 ms#40Outcome: comparison of the tested scenarioscompared S100, S125; no limits were checked; ranked first on your objective: S100+4 ms#41Tool 17: build_claims+4 ms#4244 claims frozen with provenance+4 ms#43EXECUTING_TOOLS → OUTCOME_DECIDED+9 ms#44Deterministic report ready10520 characters+9 ms#45OUTCOME_DECIDED → EXPLAINING+9 ms#46Explanation attempt 1+10 ms#47Template returned: explainserved from cache+10 ms#48EXPLAINING → VERIFYING+10 ms#49Verifier V1 to V11 passed (attempt 1)19 placeholders, 3 assertions checked+12 ms#50VERIFYING → COMPLETED+13 ms#51Finished: COMPLETED+15 ms"
+    Timeout: 15000ms
+
+    Call log:
+      - Expect "toContainText" getByTestId('trace') with timeout 15000ms
+      - waiting for getByTestId('trace')
+        33 × locator resolved to <section data-testid="trace" class="flex max-h-[calc(100dvh-96px)] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-line bg-surface">…</section>
+           - unexpected value "Execution traceIdlePersisted events streamed over SSE as they are written. No narration is generated. Configuration: Reference 1-min. Hide start events#1start → RECEIVED+0 ms#2RECEIVED → INTERPRETING+1 ms#3Template returned: interpretserved from cache+1 ms#4Request interpreted0 limit(s), objective Operating cost index, 0 question(s), 0 unsupported+2 ms#5Validator R1 to R8: valid+2 ms#6INTERPRETING → VALIDATED+2 ms#7VALIDATED → EXECUTING_TOOLS+2 ms#8Tool plan created17 deterministic steps+2 ms#9Tool 1: retrieve_simulation_evidence+2 ms#10Tool 1 done → T10.1 ms, 20 JSON path(s) read+3 ms#11Tool 2: compare_scenarios+3 ms#12Tool 2 done → T20.054 ms, 20 JSON path(s) read+3 ms#13Tool 3: identify_pareto_front+3 ms#14Tool 3 done → T30.009 ms, 4 JSON path(s) read+3 ms#15Tool 4: calculate_tradeoffs+3 ms#16Tool 4 done → T40.019 ms, 20 JSON path(s) read+3 ms#17Tool 5: robustness:EQI+3 ms#18Tool 5 done → T50.004 ms, 2 JSON path(s) read+3 ms#19Tool 6: robustness:OCI+3 ms#20Tool 6 done → T60.003 ms, 2 JSON path(s) read+3 ms#21Tool 7: robustness:AE+3 ms#22Tool 7 done → T70.002 ms, 0 JSON path(s) read+3 ms#23Tool 8: robustness:PE+3 ms#24Tool 8 done → T80.001 ms, 0 JSON path(s) read+3 ms#25Tool 9: robustness:ME+3 ms#26Tool 9 done → T90.001 ms, 0 JSON path(s) read+3 ms#27Tool 10: robustness:viol_days_SNH+3 ms#28Tool 10 done → T100.002 ms, 2 JSON path(s) read+3 ms#29Tool 11: robustness:viol_days_Ntot+3 ms#30Tool 11 done → T110.002 ms, 2 JSON path(s) read+3 ms#31Tool 12: robustness:viol_days_TSS+3 ms#32Tool 12 done → T120.002 ms, 2 JSON path(s) read+3 ms#33Tool 13: robustness:viol_days_COD+3 ms#34Tool 13 done → T130.003 ms, 2 JSON path(s) read+3 ms#35Tool 14: robustness:viol_days_BOD5+3 ms#36Tool 14 done → T140.002 ms, 2 JSON path(s) read+3 ms#37Tool 15: check_sensitivity+3 ms#38Tool 15 done → T150.026 ms, 16 JSON path(s) read+3 ms#39Tool 16: decide_outcome+3 ms#40Outcome: comparison of the tested scenarioscompared S100, S125; no limits were checked; ranked first on your objective: S100+4 ms#41Tool 17: build_claims+4 ms#4244 claims frozen with provenance+4 ms#43EXECUTING_TOOLS → OUTCOME_DECIDED+9 ms#44Deterministic report ready10520 characters+9 ms#45OUTCOME_DECIDED → EXPLAINING+9 ms#46Explanation attempt 1+10 ms#47Template returned: explainserved from cache+10 ms#48EXPLAINING → VERIFYING+10 ms#49Verifier V1 to V11 passed (attempt 1)19 placeholders, 3 assertions checked+12 ms#50VERIFYING → COMPLETED+13 ms#51Finished: COMPLETED+15 ms"
+
+
+      148 |   await expect(page.getByTestId('explanation-writer')).toContainText('a deterministic template (no AI model)')
+      149 |   const trace = page.getByTestId('trace')
+    > 150 |   await expect(trace).toContainText('Template call: explain')
+          |                       ^
+      151 |   await expect(trace).not.toContainText('Model call:')
+      152 |   // P0-2: the comparison outcome is described as a comparison, never with a feasible set
+      153 |   await expect(trace).toContainText('Outcome: comparison of the tested scenarios')
+        at /Users/kadaru/Desktop/processguard-app/web/e2e/workflows.spec.ts:150:23
+
+    Error Context: test-results/workflows-M5-P0-model-iden-ea3e3-checks-ties-are-not-winners/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/workflows-M5-P0-model-iden-ea3e3-checks-ties-are-not-winners/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/workflows-M5-P0-model-iden-ea3e3-checks-ties-are-not-winners/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    e2e/workflows.spec.ts:134:1 › M5 P0: model identity is shown as it is, comparisons are not feasibility checks, ties are not winners 
+  11 passed (34.7s)

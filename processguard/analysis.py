@@ -76,7 +76,7 @@ def run_analysis(cat: Catalog, request: AnalysisRequest, on_event=None) -> Analy
         executed.append(call)
         emit("tool.started", {"seq": call.seq, "tool": call.tool, "key": call.key})
         if call.tool == "decide_outcome":
-            out = decide_outcome(req, R)
+            out = decide_outcome(req, R, lambda m, a, b: T.delta(cat, m, a, b))
             emit("outcome.decided", {"class": out.cls, "feasible_set": out.feasible_set, "best": out.best,
                                      "flags": out.flags})
             continue
@@ -94,7 +94,7 @@ def run_analysis(cat: Catalog, request: AnalysisRequest, on_event=None) -> Analy
         emit("tool.completed", {"seq": call.seq, "tool": call.tool, "key": call.key, "result_id": res.result_id,
                                 "duration_ms": res.duration_ms, "n_json_paths": len(res.json_paths)})
     if out is None:
-        out = decide_outcome(req, R)
+        out = decide_outcome(req, R, lambda m, a, b: T.delta(cat, m, a, b))
         emit("outcome.decided", {"class": out.cls, "feasible_set": out.feasible_set, "best": out.best,
                                  "flags": out.flags})
         ms = ()
@@ -164,7 +164,35 @@ def build_claims(cat, req, R, out, ms, ranked) -> list[Claim]:
                 b.unconstrained_concern(s, m, ev)
 
     src = R.get("evaluate_constraints") or cmp_
-    b.set_claim("outcome", out.cls, out.cls, sids, src.json_paths, src.result_id,
-                detail={"headline": out.headline, "feasible_set": out.feasible_set, "best": out.best,
-                        "closest_under_priority": out.closest_under_priority})
+    oc = b.set_claim("outcome", out.cls, out.cls, sids, src.json_paths, src.result_id,
+                     detail={"headline": out.headline, "feasible_set": out.feasible_set, "best": out.best,
+                             "closest_under_priority": out.closest_under_priority})
+    if out.comparison is not None:
+        _bounded_comparison_claims(b, out, cmp_, oc)
     return b.claims
+
+
+def _bounded_comparison_claims(b: ClaimBuilder, out: Outcome, cmp_, outcome_claim: Claim) -> None:
+    """Attach claim references to the bounded comparison (M4 review 3 P0-B): the value claim of every compared
+    scenario, the ranking claim, and, for a winner, a difference claim (runner-up minus winner, so it is positive
+    when lower is better). The difference claim is appended after every other claim so existing claim ids keep
+    their numbers (a Pareto difference claim for the same pair and metric is reused)."""
+    c = out.comparison
+    m = c["metric"]
+    vals = {x.scenario_id: x for x in b.claims if x.type == "metric_value" and x.metric_id == m}
+    rank = next((x for x in b.claims if x.type == "ranking" and x.metric_id == m), None)
+    refs = {"values": {s: vals[s].claim_id for s in c["scenarios"] if s in vals},
+            "ranking": rank.claim_id if rank else None, "outcome": outcome_claim.claim_id, "difference": None}
+    c["rendered_values"] = {s: vals[s].rendered for s in c["scenarios"] if s in vals}
+    if c["status"] == "WINNER":
+        # reuse the Pareto difference claim when it is the same quantity, otherwise add one
+        d = next((x for x in b.claims if x.type == "difference" and x.metric_id == m
+                  and x.scenario_id == c["runner_up"] and x.detail.get("minus") == c["winner"]), None)
+        if d is None:
+            d = b.difference(c["runner_up"], c["winner"], m, cmp_.result_id)
+            d.detail["purpose"] = "bounded_comparison"
+        refs["difference"] = d.claim_id
+        c["rendered_difference"] = d.rendered
+    c["claim_refs"] = refs
+    outcome_claim.detail["comparison"] = {k: c[k] for k in ("scope", "global_optimum", "metric", "scenarios",
+                                                            "better", "status", "winner", "runner_up", "tied")}

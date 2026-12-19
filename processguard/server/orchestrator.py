@@ -42,6 +42,7 @@ TRANSITIONS = {
 }
 WAITING = ("AWAITING_CLARIFICATION",)
 MAX_EXPLAIN_ATTEMPTS = 3          # first attempt + 2 repairs
+MAX_EARLIER_FAILURES = 10         # failures from attempts before the last one, sent with a repair
 MAX_MODEL_CALLS = 5               # per analysis (logical calls)
 MAX_TEXT = 2000
 
@@ -372,6 +373,7 @@ class Orchestrator:
         if attempt > 1 and a["verification_json"]:
             v = json.loads(a["verification_json"])
             errors = [f for c in v["checks"] for f in c["failures"]]
+            errors += self._earlier_failures(aid, attempt, errors)
         self._event(aid, "explain.started", "explainer", {"attempt": attempt})
         try:
             expl = self._llm(aid, "explain", explain_payload(self.cat, res.request, res.outcome, res.claims, attempt,
@@ -381,6 +383,22 @@ class Orchestrator:
             return
         self.store.update_analysis(aid, explanation_json=json.dumps(expl))
         self._transition(aid, "VERIFYING")
+
+    def _earlier_failures(self, aid: str, attempt: int, latest: list) -> list:
+        # (post-freeze, Dec 18) Each attempt is written from scratch, so a repair that saw only the latest failures
+        # could repeat the first attempt's mistake: a live check 1 failed OUTCOME_NOT_STANDALONE on attempt 1, fixed it
+        # on attempt 2, and made it again on attempt 3. Failures from earlier attempts go along too, marked as earlier.
+        seen = {(f.get("code"), f.get("message")) for f in latest}
+        out = []
+        for e in self.store.events(aid):
+            if e["type"] != "verify.failed" or e["payload"].get("attempt", attempt) >= attempt - 1:
+                continue
+            for f in e["payload"].get("failures", []):
+                k = (f.get("code"), f.get("message"))
+                if k not in seen:
+                    seen.add(k)
+                    out.append(dict(f, earlier_attempt=e["payload"]["attempt"]))
+        return out[:MAX_EARLIER_FAILURES]
 
     def _verify(self, aid: str):
         a = self.store.get(aid)

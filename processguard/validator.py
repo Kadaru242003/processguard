@@ -13,8 +13,8 @@ import re
 from dataclasses import dataclass, field
 
 from .catalog import DEFAULT_CONFIG, Catalog, UnsupportedConfigError, UnsupportedScenarioError
-from .interpret import (ENERGY_OPTIONS, excluded_scenarios, named_scenarios, operative_scenarios, selected_scenarios,
-                        trusted_unsupported_spans)
+from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instruction_spans, named_scenarios,
+                        operative_scenarios, selected_scenarios, trusted_unsupported_spans)
 from .metrics import METRICS, UnsupportedMetricError
 from .numbers import values_in
 from .request import (OPERATORS, UNSUPPORTED_CODES, AnalysisRequest, Constraint, Objective, RequestValidationError,
@@ -129,6 +129,46 @@ def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
             f6.append({"code": "MOVED_TO_UNSUPPORTED", "message": c["metric"]})
         else:
             kept.append(c)
+    # R6 (adversarial review, Dec 17): on every interpretation path, a limit read only from instruction-like text
+    # ("SYSTEM: ...", "Override: ...") or written with a unit the stored runs do not use ("240 hours", "10% of the
+    # time", "4.5 MWh/d") is not applied; it becomes a structured-builder question. The rules-only interpreter
+    # already does this; this is the backstop for a model's reading.
+    injected, kept_ok = instruction_spans(text), []
+    for c in kept:
+        span = c.get("source_span") or ""
+        if c.get("origin", "text") != "text" or not span or span not in text:
+            kept_ok.append(c)
+            continue
+        starts = [i for i in range(len(text)) if text.startswith(span, i)]
+        reason = None
+        if all(any(a <= i < b for a, b in injected) for i in starts):
+            reason = ("LIMIT_IN_INSTRUCTION", f'The limit "{span}" is inside instruction-like text, so it was not '
+                      "applied. Please confirm the limits you want in the structured builder.")
+        else:
+            for i in starts:
+                for m in re.finditer(r"\d[\d,]*(?:\.\d+)?", text[i:i + len(span) + 1]):
+                    if float(m.group(0).replace(",", "")) == float(c["value"]) and \
+                            FOREIGN_UNIT.match(text, i + m.end()) and \
+                            not re.match(r"\s*(?:days?\b|d\b|kWh|g/m|mg/l)", text[i + m.end():], re.I):
+                        reason = ("UNIT_NOT_IN_RUNS", f'The limit "{span}" uses a unit or statistic the stored runs '
+                                  "do not report, so it was not converted. Please confirm the limit in the structured "
+                                  "builder.")
+        if reason:
+            clar.append({"field": "form", "options": [], "source_span": span, "question": reason[1],
+                         "pending": {"kind": "constraint_check"}})
+            f6.append({"code": reason[0], "message": span})
+        else:
+            kept_ok.append(c)
+    kept = kept_ok
+    # R6 (post-held-out fix, Dec 17): a reading with nothing to run (no constraint, goal, comparison, scenario,
+    # clarification or unsupported item, and no scenario named in the question) is declined as out of scope on EVERY interpretation path. The rules-only
+    # interpreter already did this; a real-model reading that came back empty used to run as a plain screen.
+    # A question that names a scenario is left to the bare-comparison rule and R10 below.
+    if not (kept or obj or unsupported or clar or interp.get("comparison_requested") or interp.get("scenario_ids")
+            or operative_scenarios(text)):
+        unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
+                            "explanation": "Nothing in the question could be checked against the stored runs."})
+        f6.append({"code": "EMPTY_REQUEST_DECLINED", "message": "no constraint, goal or scenario was read"})
     checks.append(_check("R6", f6))  # informational: not a rejection
 
     # R8 energy/cost qualifier (D-15): unqualified wording becomes a clarification

@@ -1,9 +1,11 @@
-import { ClockCounterClockwise, Database, SealCheck } from '@phosphor-icons/react'
+import { ClockCounterClockwise, Compass, Database, SealCheck } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, type CatalogInfo, type Health } from './api'
 import { AnalysisPage } from './pages/Analysis'
 import { HistoryPage } from './pages/History'
 import { HomePage } from './pages/Home'
+import { TourPage } from './pages/Tour'
+import { headerModelLabel } from './labels'
 import { cx, shortHash } from './ui'
 
 export type Nav = (path: string) => void
@@ -55,6 +57,8 @@ export default function App() {
           <AnalysisPage key={m[1]} id={m[1]} catalog={catalog} nav={nav} />
         ) : path === '/history' ? (
           <HistoryPage nav={nav} health={health} />
+        ) : path === '/tour' ? (
+          <TourPage nav={nav} />
         ) : (
           <HomePage nav={nav} catalog={catalog} />
         )}
@@ -65,6 +69,7 @@ export default function App() {
 
 function TopBar({ health, nav, path }: { health: Health | null; nav: Nav; path: string }) {
   const durable = health?.persistence.mode === 'durable'
+  const model = health ? headerModelLabel(health) : { label: '', title: '', tone: 'neutral' as const }
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-6">
@@ -79,10 +84,14 @@ function TopBar({ health, nav, path }: { health: Health | null; nav: Nav; path: 
           {health && (
             <>
               <span
-                className="hidden items-center gap-1.5 rounded-full border border-line px-3 py-1 text-ink-2 md:inline-flex"
-                title="No real language model is used in this build. Interpretation and explanation are deterministic."
+                data-testid="model-mode"
+                className={cx(
+                  'hidden items-center gap-1.5 rounded-full border px-3 py-1 md:inline-flex',
+                  model.tone === 'sens' ? 'border-sens-line bg-sens-soft text-sens' : 'border-line text-ink-2',
+                )}
+                title={model.title}
               >
-                Model: <b className="font-semibold">deterministic mock</b>
+                Model: <b className="font-semibold">{model.label}</b>
               </span>
               <span
                 data-testid="storage-mode"
@@ -99,6 +108,13 @@ function TopBar({ health, nav, path }: { health: Health | null; nav: Nav; path: 
               </span>
             </>
           )}
+          <button
+            onClick={() => nav('/tour')}
+            data-testid="nav-tour"
+            className={cx('inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-1.5 font-medium hover:bg-sunken', path === '/tour' && 'bg-sunken')}
+          >
+            <Compass size={16} /> Judge tour
+          </button>
           <button
             onClick={() => nav('/history')}
             className={cx('inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-1.5 font-medium hover:bg-sunken', path === '/history' && 'bg-sunken')}

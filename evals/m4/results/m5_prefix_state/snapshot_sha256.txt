@@ -1,0 +1,11 @@
+8f87cbb355261a2a12bbabf7a27745cb484365aff7a3db5aa484cdcd3629b0e4  ./Dockerfile
+3dae649c27b9a948a74005b48ae8f2ccdcaa85bab90a90a50cb8981b3a8a436d  ./README.md
+135042ef098c67f8a53cfd5988e8d44bf7faf84aeec9e0f177bfbd858093757c  ./docker-compose.yml
+4884003e389fb27af2b895e84d43f38a3aa962f7c3b03bec225357c4b7b1be09  ./processguard/server/api.py
+bda1433135fa789b3103f80782029d6f69212e3f0c214f773d2179e40d841beb  ./web/e2e/workflows.spec.ts
+13d92fa44c1473c93de5d9d161c2303f972666363a20c1cd265db4dbe4c3045a  ./web/src/App.tsx
+b1dfecf90ce8808cf1c8e3600964dae909ffe49fe134286f5ac1f2cc64beedd6  ./web/src/api.ts
+b18624f730115643185341576c66cda5677f0cf42a3f05535e488553f1fef8a8  ./web/src/components/Results.tsx
+9341b0f3f1335b8748c67f0e86a75019df85fc8356177ef55419c4bade6996b2  ./web/src/components/Trace.tsx
+e10c3292605ecb6a078417ae87900cbd2e296e46fb6071a4f3b70d0a76f9b9c2  ./web/src/labels.ts
+6ddc4603b97d1bb3970467e416d3837ebbebef86515b15f39cdcffef4276c6cb  ./web/src/pages/Analysis.tsx

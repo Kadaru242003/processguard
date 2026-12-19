@@ -1,0 +1,12 @@
+test_cap_cannot_be_raised_and_buffer_cannot_shrink (test_m4_budget.Budget.test_cap_cannot_be_raised_and_buffer_cannot_shrink) ... ok
+test_concurrent_processes_never_overspend (test_m4_budget.Budget.test_concurrent_processes_never_overspend) ... ok
+test_concurrent_threads_never_overspend (test_m4_budget.Budget.test_concurrent_threads_never_overspend) ... ok
+test_missing_directory_is_refused_not_created (test_m4_budget.Budget.test_missing_directory_is_refused_not_created) ... ok
+test_prices_are_conservative (test_m4_budget.Budget.test_prices_are_conservative) ... ok
+test_reserve_settle_and_refuse (test_m4_budget.Budget.test_reserve_settle_and_refuse) ... ok
+test_settle_is_idempotent (test_m4_budget.Budget.test_settle_is_idempotent) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.118s
+
+OK
