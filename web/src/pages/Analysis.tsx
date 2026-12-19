@@ -6,6 +6,7 @@ import type { FormRequest } from '../components/Builder'
 import { ClarifyCard } from '../components/Clarify'
 import { ParsedRequest } from '../components/Parsed'
 import { ConstraintMatrix, Explanation, MetricsTable, OutcomeBanner, ProvenanceDrawer, RejectedView, SensitivityPanel, VerificationCard } from '../components/Results'
+import { SectionNav } from '../components/SectionNav'
 import { SweepScreenCard } from '../components/SweepScreen'
 import { StageRail, TracePanel, stageStatuses } from '../components/Trace'
 import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, modelSourceLabel } from '../labels'
@@ -151,6 +152,8 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
         <StageRail stages={stages} />
       </Panel>
 
+      {TERMINAL.includes(st) && (report?.outcome || st === 'REJECTED_UNSUPPORTED') && <SectionNav key={st} />}
+
       <div className="grid items-start gap-6 xl:grid-cols-12">
         <div className="grid min-w-0 gap-6 xl:col-span-8">
           {(st === 'RECEIVED' || st === 'INTERPRETING' || st === 'EXECUTING_TOOLS' || st === 'OUTCOME_DECIDED' || st === 'EXPLAINING' || st === 'VERIFYING' || st === 'REPAIRING' || (st === 'VALIDATED' && !awaitingReview)) && !(early && EARLY_STATES.includes(st)) && (
@@ -249,7 +252,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
           )}
         </div>
 
-        <aside className="grid min-w-0 gap-6 xl:sticky xl:top-[88px] xl:col-span-4">
+        <aside className="grid min-w-0 gap-6 xl:sticky xl:top-[140px] xl:col-span-4">
           <TracePanel events={events} live={live} configId={summary.request?.config_id} />
           {report && <VerificationCard report={report} />}
           {summary.bundle_sha256 && TERMINAL.includes(st) && <CheckYourself id={summary.id} bundleSha={summary.bundle_sha256} />}

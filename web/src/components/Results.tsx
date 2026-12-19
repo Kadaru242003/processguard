@@ -590,7 +590,7 @@ export function ProvenanceDrawer({ claim, onClose, configId, configOrigin }: { c
   const w = claim.evaluation_window
   return (
     <div className="fixed inset-0 z-30" role="dialog" aria-modal="true" aria-label={`Provenance of claim ${claim.claim_id}`}>
-      <button className="absolute inset-0 bg-ink/25" aria-label="Close" onClick={onClose} />
+      <button className="absolute inset-0 bg-overlay" aria-label="Close" onClick={onClose} />
       <aside className="enter absolute right-0 top-0 grid h-full w-[min(560px,100vw)] grid-rows-[auto_minmax(0,1fr)] border-l border-line bg-surface shadow-[0_0_40px_rgba(17,24,32,0.15)]" data-testid="provenance">
         <header className="flex items-start justify-between gap-4 border-b border-line p-5">
           <div className="grid gap-1">

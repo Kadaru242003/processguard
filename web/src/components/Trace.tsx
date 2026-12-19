@@ -132,7 +132,7 @@ export function TracePanel({ events, live, configId }: { events: PgEvent[]; live
   }, [shown.length])
 
   return (
-    <section className="flex max-h-[calc(100dvh-96px)] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-line bg-surface" data-testid="trace">
+    <section className="flex max-h-[calc(100dvh-160px)] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-line bg-surface" data-testid="trace">
       <header className="grid gap-1 border-b border-line px-4 py-3">
         <div className="flex items-center justify-between">
           <h2 className="text-[15px] font-semibold">Execution trace</h2>

@@ -70,7 +70,7 @@ class PublicServer:
     def wait(self, aid, token, states=("COMPLETED", "COMPLETED_FALLBACK", "REJECTED_UNSUPPORTED", "FAILED",
                                        "AWAITING_CLARIFICATION", "VALIDATED")):
         import time
-        for _ in range(200):
+        for _ in range(600):   # up to 30 s: a loaded machine can take longer than 10 s
             code, b, _ = self.req("GET", f"/api/analyses/{aid}", token=token)
             if code == 200 and b["state"] in states:
                 return b
@@ -143,7 +143,10 @@ class CrossVisitor(Base):
     def setUp(self):
         super().setUp()
         self.aid, self.a, _ = self.s.create()
-        self.s.wait(self.aid, self.a)
+        # Wait for a state the pipeline does not leave by itself. The default list also accepts VALIDATED, which a
+        # run without review passes through on its way to COMPLETED; stopping there let the pipeline finish during
+        # the "change nothing" check below and made it fail on a busy machine.
+        self.s.wait(self.aid, self.a, ("COMPLETED", "COMPLETED_FALLBACK", "REJECTED_UNSUPPORTED", "FAILED", "AWAITING_CLARIFICATION"))
         _, self.b, _ = self.s.create(OTHER)
 
     def test_every_read_returns_404_like_a_missing_analysis(self):

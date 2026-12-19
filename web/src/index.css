@@ -2,7 +2,7 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
-/* ProcessGuard design tokens. One light theme (locked) tuned for desktop judging and screen recording.
+/* ProcessGuard design tokens. A light theme and a dark theme (below), both checked for WCAG AA text contrast.
    Radius rule: panels 12px, controls 8px, status chips full pill. One accent (cobalt); pass/fail/sensitivity
    colours are semantic only and never decorative. */
 @theme {
@@ -21,6 +21,8 @@
   --color-accent: #1f3fbf;
   --color-accent-ink: #18318f;
   --color-accent-soft: #e9eefc;
+  --color-on-accent: #ffffff;
+  --color-overlay: rgba(17, 24, 32, 0.25);
 
   --color-pass: #0b6e47;
   --color-pass-soft: #e3f3ec;
@@ -35,6 +37,37 @@
   --radius-panel: 12px;
   --radius-control: 8px;
 }
+
+/* Dark theme: the same tokens, chosen by the system setting or the header toggle (data-theme on <html>).
+   Every text colour below is at least 4.5:1 on the canvas, surface and sunken backgrounds. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #0b0f14;
+  --color-surface: #121821;
+  --color-sunken: #1a222d;
+  --color-ink: #e7ecf2;
+  --color-ink-2: #b4bfcc;
+  --color-muted: #8d99a8;
+  --color-line: #26303c;
+  --color-line-strong: #3a4553;
+
+  --color-accent: #7b96ff;
+  --color-accent-ink: #b9c7ff;
+  --color-accent-soft: #182447;
+  --color-on-accent: #0a1020;
+  --color-overlay: rgba(0, 0, 0, 0.55);
+
+  --color-pass: #4cc38a;
+  --color-pass-soft: #0f2a1f;
+  --color-pass-line: #1f5a40;
+  --color-fail: #ff8b82;
+  --color-fail-soft: #321615;
+  --color-fail-line: #6b2a26;
+  --color-sens: #f2b55b;
+  --color-sens-soft: #2d2110;
+  --color-sens-line: #6b4a1c;
+}
+:root[data-theme="light"] { color-scheme: light; }
 
 html, body, #root { min-height: 100dvh; }
 body {

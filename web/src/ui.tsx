@@ -19,7 +19,7 @@ export function Button({ variant = 'primary', className, children, ...rest }: Bu
       {...rest}
       className={cx(
         'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] px-4 h-10 text-[15px] font-medium transition-[transform,background-color,border-color] duration-150 active:translate-y-px disabled:opacity-50 disabled:pointer-events-none',
-        variant === 'primary' && 'bg-accent text-white hover:bg-accent-ink',
+        variant === 'primary' && 'bg-accent text-on-accent hover:bg-accent-ink',
         variant === 'secondary' && 'border border-line-strong bg-surface text-ink hover:border-ink-2',
         variant === 'ghost' && 'text-accent hover:bg-accent-soft',
         className,

@@ -11,7 +11,7 @@ function SweepCharts({ rows, columns }: { rows: SweepRow[]; columns: { id: strin
   const [hover, setHover] = useState<number | null>(null)
   const cols = CHART_COLS.map((id) => columns.find((c) => c.id === id)).filter((c): c is { id: string; label: string; unit: string } => !!c)
   if (cols.length === 0 || rows.length < 2) return null
-  const W = 320, H = 132, L = 8, R = 8, T = 10, B = 22
+  const W = 320, H = 132, L = 40, R = 8, T = 10, B = 22
   const x = (i: number) => L + (i * (W - L - R)) / (rows.length - 1)
   const shown = hover ?? rows.findIndex((r) => r.stored_scenario === 'S100')
   return (
@@ -33,8 +33,8 @@ function SweepCharts({ rows, columns }: { rows: SweepRow[]; columns: { id: strin
               <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full overflow-visible" role="img" aria-label={`${c.label} across the ${rows.length} sweep levels, from ${loRow.rendered[c.id]} to ${hiRow.rendered[c.id]} ${c.unit}`} onMouseLeave={() => setHover(null)}>
                 <line x1={L} x2={W - R} y1={y(hi)} y2={y(hi)} className="stroke-line" strokeDasharray="2 3" />
                 <line x1={L} x2={W - R} y1={y(lo)} y2={y(lo)} className="stroke-line" strokeDasharray="2 3" />
-                <text x={W - R} y={y(hi) - 3} textAnchor="end" className="fill-muted text-[9px]">{hiRow.rendered[c.id]}</text>
-                <text x={W - R} y={y(lo) + 10} textAnchor="end" className="fill-muted text-[9px]">{loRow.rendered[c.id]}</text>
+                <text x={L - 6} y={y(hi) + 3} textAnchor="end" className="num fill-muted text-[9px]">{hiRow.rendered[c.id]}</text>
+                <text x={L - 6} y={y(lo) + 3} textAnchor="end" className="num fill-muted text-[9px]">{loRow.rendered[c.id]}</text>
                 {shown >= 0 && <line x1={x(shown)} x2={x(shown)} y1={T - 4} y2={H - B} className="stroke-accent/40" />}
                 <path d={path} fill="none" className="stroke-accent/35" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
                 {vals.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={2.2} className="fill-accent" />)}
