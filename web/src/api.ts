@@ -125,7 +125,7 @@ export type SweepScreen =
   | { status: 'ready'; sha256: string; source_file: string; scope: string; config_key: string; config_label: string
       levels: number; metrics: { id: string; label: string; unit: string }[]
       constraints: { metric: string; operator: string; value: number }[]; objective: string | null; rows: ScreenRow[]
-      agreement_with_stored_runs: Record<string, string>; passing: string[] | null; rendered_passing: string | null
+      agreement_with_stored_runs: Record<string, string>; agreement_worst: string; passing: string[] | null; rendered_passing: string | null
       lowest_passing: string | null; best: string | null; tied: string[]
       compared_with_stored: { stored_best: string; sweep_best: string; metric: string; stored_value: string; sweep_value: string
         difference: string; lower_in_sweep: boolean; percent: string | null } | null

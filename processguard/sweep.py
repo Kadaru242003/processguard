@@ -253,6 +253,7 @@ def screen(cat, request: dict, outcome: dict | None, raw: bytes) -> dict:
            "metrics": [{"id": m, "label": METRICS[m].label, "unit": METRICS[m].unit} for m in metrics],
            "constraints": constraints, "objective": objective, "rows": rows,
            "agreement_with_stored_runs": {m: f"{v:.1e}" for m, v in agreement.items()},
+           "agreement_worst": f"{max(agreement.values()):.1e}",
            "passing": [r["level_id"] for r in passing] if constraints else None,
            "rendered_passing": _join_levels(passing) if constraints else None,
            "lowest_passing": passing[0]["level_id"] if constraints and passing else None,

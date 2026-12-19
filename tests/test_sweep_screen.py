@@ -69,6 +69,12 @@ class Screen(unittest.TestCase):
         self.assertEqual(r["sha256"], __import__("hashlib").sha256(self.raw).hexdigest())
         self.assertEqual(r["rendered_passing"], "1.05x to 1.10x")
 
+    def test_the_worst_agreement_is_the_numeric_maximum(self):
+        r = sweep.screen(self.cat, req(text="What happens at 1.10x aeration?"), None, self.raw)
+        worst = max(float(v) for v in r["agreement_with_stored_runs"].values())
+        self.assertEqual(r["agreement_worst"], f"{worst:.1e}")
+        self.assertGreater(worst, 1e-9)    # OCI differs at about 4e-08, which a text sort would hide behind 5.8e-10
+
     def test_asked_levels(self):
         self.assertEqual(sweep.asked_levels("What happens at 1.10x aeration, or 1.1 times, or 1.12x?"), [1.1, 1.12])
         r = sweep.screen(self.cat, req(text="What happens at 1.10x aeration? And at 1.12x and 1.25x?"), None,

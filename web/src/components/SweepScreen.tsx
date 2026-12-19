@@ -110,7 +110,7 @@ export function SweepScreenCard({ id }: { id: string }) {
       <p className="text-xs text-muted">
         {s.scope} {s.config_label}. Source: {s.source_file}, SHA-256 <span className="num">{shortHash(s.sha256, 12)}</span>; hover a value for its
         JSON pointer. At 0.75x, 1.00x and 1.25x the sweep matches the stored runs on every screened metric (largest relative difference{' '}
-        <span className="num">{Object.values(s.agreement_with_stored_runs).sort().slice(-1)[0]}</span>). Offline: <span className="num">python3.11 tools/sweep_screen.py</span> on this analysis's evidence bundle.
+        <span className="num">{s.agreement_worst}</span>). Offline: <span className="num">python3.11 tools/sweep_screen.py</span> on this analysis's evidence bundle.
       </p>
     </Panel>
   )
