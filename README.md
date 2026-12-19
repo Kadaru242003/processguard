@@ -26,10 +26,11 @@ Beside those three runs, a 21-level sweep (0.50x to 1.50x in steps of 0.05x, 1-m
 simulated after the evaluation was frozen. Every analysis also screens its own limits and goal against all 21 levels,
 in code, in a separate card; see [Beyond the three stored runs](#beyond-the-three-stored-runs-the-21-level-sweep).
 
-![A live answer: S125 is the only scenario that meets the ammonia limit, with every value checked against its limit](docs/img/screen-result.png)
+![A live answer: S125 is the only scenario that meets the ammonia limit. The execution trace beside it shows the verifier rejecting the first explanation and the repair that passed](docs/img/screen-result.png)
 
-*Judge tour check 1 on the live demo (Dec 18, DeepSeek reading the question). Code decided the outcome; every value
-in the table and the explanation below it is a claim with a source.*
+*Judge tour check 1 on the live demo (Dec 19, DeepSeek reading the question). Code decided the outcome; every value
+in the table and the explanation below it is a claim with a source. Here the verifier rejected the model's first
+explanation, and the trace shows the repair that passed.*
 
 ## Results at a glance
 
@@ -75,11 +76,13 @@ where it loses is under [Where it loses](#where-it-loses).
 
 ## What it looks like
 
-All three pictures are from the live demo on Dec 18, with DeepSeek reading the question.
+All three pictures are from the live demo on Dec 19, with DeepSeek reading the question. The interface also has a
+dark theme (the button at the top right) and a section bar for jumping through a long answer.
 
-![Clicking 2.97 d in the explanation opens its provenance: unrounded value, scenario, metric, configuration, source file, SHA-256, JSON path and the four simulation runs](docs/img/screen-provenance.png)
+![Clicking 2.97 d opens its provenance: unrounded value, scenario, metric, configuration, source file, SHA-256, JSON path and the four simulation runs](docs/img/screen-provenance.png)
 
-*Every highlighted number in the model's explanation was inserted by code. Clicking one shows the unrounded value,
+*Every number on the answer page, including each highlighted value in the model's explanation, was inserted by
+code. Clicking one shows the unrounded value,
 the source file and its SHA-256, the JSON path and the simulation runs it came from.*
 
 ![Asked about 1.10x aeration, it declines: outside what was simulated, nothing was computed](docs/img/screen-decline.png)
