@@ -6,6 +6,7 @@ import type { FormRequest } from '../components/Builder'
 import { ClarifyCard } from '../components/Clarify'
 import { ParsedRequest } from '../components/Parsed'
 import { ConstraintMatrix, Explanation, MetricsTable, OutcomeBanner, ProvenanceDrawer, RejectedView, SensitivityPanel, VerificationCard } from '../components/Results'
+import { SweepScreenCard } from '../components/SweepScreen'
 import { StageRail, TracePanel, stageStatuses } from '../components/Trace'
 import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, modelSourceLabel } from '../labels'
 import { TOUR, runTourStep, tourStepFor } from '../tour'
@@ -193,6 +194,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
           )}
 
           {st === 'REJECTED_UNSUPPORTED' && report && <RejectedView report={report} />}
+          {st === 'REJECTED_UNSUPPORTED' && report && <SweepScreenCard id={id} />}
 
           {st === 'FAILED' && (
             <Panel className="grid gap-2 border-2 border-fail-line p-6" data-testid="failed">
@@ -234,6 +236,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
                   <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap rounded-[var(--radius-control)] bg-sunken p-4 text-[13px] leading-relaxed">{report.final_report_md}</pre>
                 </Panel>
               )}
+              <SweepScreenCard id={id} />
               <MetricsTable report={report} claims={claims} openClaim={openClaim} />
               <Panel className="grid gap-3 p-5">
                 <button onClick={() => setShowMd(!showMd)} className="inline-flex w-fit items-center gap-2 text-sm font-medium text-accent hover:underline">

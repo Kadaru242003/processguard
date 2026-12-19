@@ -3,7 +3,9 @@ synthetic plant record (no simulator, no network, no held-out contents)."""
 import sys
 import unittest
 
-import numpy as np
+import pytest
+
+np = pytest.importorskip("numpy", reason="the grid tooling tests need numpy; the app itself does not")
 
 from _support import ROOT
 

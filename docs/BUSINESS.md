@@ -65,6 +65,7 @@ is a small fraction of a cent, so the price would reflect the engineering review
 
 ## Limits today
 
-Simulation only: one influent file, three aeration levels in the public demo, open loop, no temperature model. It
+Simulation only: one influent file, three fully analyzed aeration levels plus a 21-level screening sweep in the
+public demo, open loop, no temperature model. It
 screens what was simulated and does not optimize, interpolate or give operating advice. A real deployment would
 need a plant's own calibrated model runs and a review of the catalogue by the plant's process engineer.

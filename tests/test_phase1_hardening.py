@@ -203,7 +203,9 @@ class FailClosedConfiguration(unittest.TestCase):
             self.assertEqual((p.name, note), ("mock", None))
 
     def test_cap_setting_cannot_be_reached_without_a_selected_model(self):
-        p, note = api.provider_from_env({"PG_LLM_MODE": "hf", "HF_TOKEN": FAKE_TOKEN, "PG_DEPLOYMENT_CAP_USD": "1"})
+        with mock.patch("processguard.model_config.SELECTED", None):   # the state before the freeze
+            p, note = api.provider_from_env({"PG_LLM_MODE": "hf", "HF_TOKEN": FAKE_TOKEN,
+                                             "PG_DEPLOYMENT_CAP_USD": "1"})
         self.assertEqual(p.name, "mock")
         self.assertIn("no model is selected", note)
 

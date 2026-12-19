@@ -385,9 +385,14 @@ class ProviderSelection(unittest.TestCase):
         self.assertEqual((p.name, note), ("mock", None))
 
     def test_hf_mode_requires_a_selected_model_and_a_token(self):
-        p, note = api.provider_from_env({"PG_LLM_MODE": "hf", "HF_TOKEN": FAKE_TOKEN})
+        with mock.patch("processguard.model_config.SELECTED", None):   # the state before the freeze
+            p, note = api.provider_from_env({"PG_LLM_MODE": "hf", "HF_TOKEN": FAKE_TOKEN})
         self.assertEqual(p.name, "mock")
         self.assertIn("no model is selected", note)
+        # with the frozen selection, a token alone is still not enough: no cap, no paid call
+        p, note = api.provider_from_env({"PG_LLM_MODE": "hf", "HF_TOKEN": FAKE_TOKEN})
+        self.assertEqual(p.name, "mock")
+        self.assertIn("PG_DEPLOYMENT_CAP_USD is not set", note)
         import tempfile
         with mock.patch("processguard.model_config.SELECTED", "qwen"), tempfile.TemporaryDirectory() as d:
             p, note = api.provider_from_env({"PG_LLM_MODE": "hf"})

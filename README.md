@@ -22,6 +22,10 @@ steps, MATLAB reference routing and package routing). The simulator is never run
 interpolation and no optimizer: ProcessGuard only screens what was actually simulated, and says so when a question
 goes beyond it.
 
+Beside those three runs, a 21-level sweep (0.50x to 1.50x in steps of 0.05x, 1-minute and 15-minute steps) was
+simulated after the evaluation was frozen. Every analysis also screens its own limits and goal against all 21 levels,
+in code, in a separate card; see [Beyond the three stored runs](#beyond-the-three-stored-runs-the-21-level-sweep).
+
 ![A live answer: S125 is the only scenario that meets the ammonia limit, with every value checked against its limit](docs/img/screen-result.png)
 
 *Judge tour check 1 on the live demo (Dec 18, DeepSeek reading the question). Code decided the outcome; every value
@@ -132,6 +136,31 @@ over server-sent events, so the trace you see is the trace that ran.
 
 Outcome classes are computed by code, never by the model: no scenario passes, one passes, a best passing scenario,
 several tied, several with no goal stated, a bounded comparison, or not answerable.
+
+## Beyond the three stored runs: the 21-level sweep
+
+The verified answer uses three aeration levels, which is coarse: check 1 of the judge tour names S125 (1.25x) as the
+only stored run under 30 days of ammonia violations. So each analysis page adds a card, "Across the 21-level sweep",
+that screens the same limits and goal against 21 levels simulated with the same model, influent and days
+([docs/AERATION_SWEEP.md](docs/AERATION_SWEEP.md)). For check 1 it shows that 1.05x already meets the limit at the
+1-minute step (17.07 days) and still meets it at the 15-minute step (24.08 days), using 4,200 kWh/d of aeration
+energy, 800 kWh/d (16.0%) less than S125. For check 3 it shows 1.10x as it was simulated, while the verified answer
+still declines it.
+
+How the card stays honest:
+
+- It is computed in code (`processguard/sweep.py`), from the analysis's stored request, with no model. Nothing in the
+  pipeline imports it, so the decision engine, the explanation, the verifier and every measured result above are
+  unchanged.
+- A metric is screened only if the sweep has it at every level and reproduces the stored runs on it at 0.75x, 1.00x
+  and 1.25x in both swept configurations (it does to 4.2e-08 relative or better on every screened metric). BOD5 is
+  not in the sweep, so a BOD5 limit is named and not screened, instead of being dropped.
+- A setting between two sweep levels (1.12x, say) was not simulated and is never estimated. The sweep used
+  MATLAB-reference routing only, so a question set to package routing is not screened.
+- Every value carries its JSON pointer into `data/grid/grid_results.json` and the file's SHA-256, and
+  `python3.11 tools/sweep_screen.py processguard-an_xxxx.json` recomputes the card offline from an evidence bundle.
+- It screens 21 points; it is not an optimizer. The best passing level is the best of those 21, not an optimum, and
+  the card says so.
 
 ## Measured results
 
@@ -258,8 +287,9 @@ To see every headline number above next to the result file and JSON field it com
   and was spent on the frozen model, so the claim that the model reads new wording better is argued, not measured.
   The checks that make answers safe sit after the reading step: with Qwen, with DeepSeek and with no model, the
   development runs had 0 numbers that matched no stored value and 0 invented thresholds acted on.
-- It knows only what was simulated: three aeration levels, one influent file, open loop, no temperature model.
-  Anything between or beyond those runs is declined, not estimated.
+- It knows only what was simulated: three fully analyzed aeration levels plus a 21-level sweep, one influent file,
+  open loop, no temperature model. The verified answer uses only the three; the sweep card screens the 21. Anything
+  between sweep levels or outside 0.50x to 1.50x is declined, not estimated.
 - Model calls make it slower. With DeepSeek, the time per answer on the held-out set had a median of 7.9 seconds
   and a 95th percentile of 26.5 seconds (development set: 2.2 and 34.8 seconds). The rules-only mode answers in
   about a millisecond. The app shows the decided
@@ -363,5 +393,6 @@ Zyrelyx build window (Dec 1 to 31, 2026).
 
 ## Limitations
 
-Simulation only, one influent file, three aeration levels, open loop, no temperature model. Results are screening
+Simulation only, one influent file, three fully analyzed aeration levels plus a 21-level screening sweep, open loop,
+no temperature model. Results are screening
 evidence, not operating advice. Full limits are in the catalogue (`evidence/`) and shown with every answer.

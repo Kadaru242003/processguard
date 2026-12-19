@@ -381,7 +381,7 @@ def make_handler(app: App):
                             vals[s][m] = {"value": cv.value, "json_paths": list(cv.json_paths)}
                     return self._send(200, {"config_id": cid, "values": vals,
                                             "provenance": {s: app.cat.provenance(s, cid) for s in app.cat.scenarios}})
-                if p == "/api/sweep":   # context only: the pipeline never reads the sweep (processguard/sweep.py)
+                if p == "/api/sweep":   # read-only: the pipeline never reads the sweep (processguard/sweep.py)
                     return self._send(200, SWEEP.load())
                 if p == "/api/analyses":
                     ids = [i for i in (qs.get("ids") or [""])[0].split(",") if i][:100]
@@ -396,7 +396,7 @@ def make_handler(app: App):
                         owner = self._owner()
                         ids = [i for i in ids if (r := app.store.get(i)) is not None and app.readable(r, owner)]
                     return self._send(200, {"analyses": [s for s in (app.summary(i) for i in ids) if s]})
-                m = re.fullmatch(r"/api/analyses/(an_[0-9a-f]{16})(?:/(events|claims|trace|report|bundle))?", p)
+                m = re.fullmatch(r"/api/analyses/(an_[0-9a-f]{16})(?:/(events|claims|trace|report|bundle|sweep))?", p)
                 if not m:
                     return self._err(404, "NOT_FOUND", p)
                 aid, sub = m.group(1), m.group(2)
@@ -416,7 +416,7 @@ def make_handler(app: App):
                     return self._send(200, {"analysis_id": aid, "events": app.store.events(aid),
                                             "tool_results": app.store.tool_results(aid), "llm_calls": calls,
                                             "test_label": app.test_label})
-                if sub in ("report", "bundle") and a["state"] not in TERMINAL:
+                if sub in ("report", "bundle", "sweep") and a["state"] not in TERMINAL:
                     return self._err(409, "NOT_READY", f"analysis is {a['state']}")
                 if sub == "report":
                     fmt = (qs.get("format") or ["md"])[0]
@@ -441,6 +441,10 @@ def make_handler(app: App):
                                                 "deterministic_report_md": a["deterministic_report_md"],
                                                 "final_report_md": md})
                     return self._err(400, "VALIDATION_FAILED", "format must be md, html or json")
+                if sub == "sweep":   # this analysis's limits and goal screened against the 21-level sweep, in code
+                    req = json.loads(a["request_json"] or "null") or {}
+                    return self._send(200, {"analysis_id": aid, **SWEEP.screen_file(
+                        app.cat, req, json.loads(a["outcome_json"] or "null"))})
                 if sub == "bundle":
                     b = app.orch.bundle(aid)
                     h = sha(b)

@@ -48,11 +48,29 @@ class Pins(unittest.TestCase):
                          {"qwen": "Qwen/Qwen4-35B-A3B:deepinfra",
                           "deepseek": "deepseek-ai/DeepSeek-V4.1-Flash-1017:cohere"})
 
-    def test_no_model_selected_and_nothing_verified_before_the_live_probe(self):
-        self.assertIsNone(model_config.SELECTED)
-        # no boolean can mark a pair verified: only recorded probe evidence, re-validated by the freeze
+    def test_the_selection_is_the_frozen_one_and_rests_on_recorded_probe_evidence(self):
+        # Until the freeze (Dec 17, 2026, commit b13f1f9) no model was selected and no probe file existed; this test
+        # checked that state then. After the freeze it checks that the selection is exactly the one FREEZE.json
+        # records, backed by the probe file it hashes, and still not by any boolean flag. Earlier probe runs from the
+        # same day are kept as a record; the one the freeze names must be the newest, so none came after it.
+        fz = json.loads((ROOT / "evals/m4/FREEZE.json").read_text())
+        self.assertEqual(model_config.SELECTED, fz["selected"])
+        self.assertEqual(model_config.CANDIDATES[model_config.SELECTED].pinned_id, fz["pinned_id"])
         self.assertFalse(any(hasattr(s, "structured_output_verified") for s in model_config.CANDIDATES.values()))
-        self.assertFalse(list((ROOT / "evals/m4/results").glob("probe_*.json")))
+        frozen = ROOT / fz["probe"]["path"]
+        self.assertTrue(frozen.is_file())
+        self.assertEqual(hashlib.sha256(frozen.read_bytes()).hexdigest(), fz["probe"]["sha256"])
+        sys.path.insert(0, str(ROOT / "evals" / "m4"))
+        import freeze
+        self.assertEqual(freeze.validate_probe(frozen, model_config.CANDIDATES[model_config.SELECTED]), [])
+        stamp = lambda p: json.loads(p.read_text())["started_utc"]   # noqa: E731
+        probes = sorted((ROOT / "evals/m4/results").glob("probe_*.json"))
+        self.assertIn(frozen, probes)
+        self.assertLessEqual(stamp(frozen), fz["frozen_at_utc"])
+        for p in probes:
+            if p != frozen:
+                self.assertLess(stamp(p), stamp(frozen), p.name)
+                self.assertLess(p.name, frozen.name)
 
     def test_snapshot_matches_config(self):
         meta = json.loads((SNAP / "snapshot_meta.json").read_text())

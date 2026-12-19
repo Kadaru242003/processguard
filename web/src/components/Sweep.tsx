@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, type Sweep } from '../api'
 import { Panel, cx, shortHash } from '../ui'
 
-/** The 21-level aeration sweep, for context only. Shows nothing until the deployment has the sweep file. */
+/** The 21-level aeration sweep table. Each analysis page also screens its own limits against it (SweepScreen.tsx). Shows nothing until the deployment has the sweep file. */
 export function SweepPanel() {
   const [sweep, setSweep] = useState<Sweep | null>(null)
   useEffect(() => {
@@ -56,7 +56,7 @@ export function SweepPanel() {
         </table>
       </Panel>
       <p className="text-xs text-muted">
-        Shaded rows are the three stored runs the app answers from. Source: data/grid/grid_results.json, SHA-256{' '}
+        Shaded rows are the three stored runs the verified answer comes from. Source: data/grid/grid_results.json, SHA-256{' '}
         <span className="num">{shortHash(sweep.sha256, 12)}</span>. Simulation only: OCI is a BSM2 index and aeration energy is
         modeled, not metered.
       </p>

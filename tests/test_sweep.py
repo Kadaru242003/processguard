@@ -39,7 +39,7 @@ class Build(unittest.TestCase):
         self.assertEqual(r100["rendered"]["viol_days_SNH"], "3.00")
         self.assertEqual(r100["timestep_oci_change"], "0.00%")
         self.assertEqual(body["levels_15min"], 5)
-        self.assertIn("1.10x is still declined", body["note"])
+        self.assertIn("declines 1.10x while the sweep card shows the simulated 1.10x row", body["note"])
 
     def test_a_field_missing_anywhere_is_left_out(self):
         g = fake_grid()

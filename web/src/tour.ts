@@ -23,7 +23,7 @@ export const TOUR: TourStep[] = [
   {
     title: 'A setting outside the stored runs',
     question: 'What happens at 1.10x aeration?',
-    lookFor: 'It declines instead of estimating between the three stored settings (0.75x, 1.00x, 1.25x).',
+    lookFor: 'The verified answer declines: 1.10x is not one of the three stored runs, and nothing is estimated between them. The "Across the 21-level sweep" card below then shows 1.10x as it was actually simulated in the sweep, with the source of every value.',
     promise: 'No interpolation, no invented numbers.',
   },
   {

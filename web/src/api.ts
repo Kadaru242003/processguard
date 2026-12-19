@@ -104,15 +104,36 @@ export interface Health {
 }
 export interface Preview { interpreted: Interpreted; validator: { status: string; checks: Check[]; clarifications: Clarification[] }; request: RequestDict | null }
 
-/** The 21-level aeration sweep, shown for context only. The pipeline never reads it (processguard/sweep.py). */
+/** The 21-level aeration sweep. The pipeline never reads it; each analysis screens its limits against it (processguard/sweep.py). */
 export interface SweepRow {
   level_id: string; level: number; rendered_level: string; stored_scenario: string | null
   values: Record<string, number>; rendered: Record<string, string>; timestep_oci_change: string | null
 }
 export type Sweep =
   | { status: 'ready'; levels: number; levels_15min: number; columns: { id: string; label: string; unit: string }[]
-      rows: SweepRow[]; sha256: string; used_for_answers: false; note: string }
+      rows: SweepRow[]; sha256: string; used_for_answers: false; screened_per_analysis?: boolean; note: string }
   | { status: 'not_ready' | 'unavailable'; used_for_answers: false; message: string }
+
+/** One analysis's limits and goal screened, in code, against the 21-level sweep (GET /api/analyses/<id>/sweep). */
+export interface ScreenCheck { constraint_index: number; metric: string; pass: boolean; observed: string; threshold: string; margin: string; verdict: 'PASS' | 'FAIL' }
+export interface ScreenRow {
+  level_id: string; level: number; rendered_level: string; stored_scenario: string | null
+  values: Record<string, number>; rendered: Record<string, string>; json_paths: Record<string, string[]>
+  checks: ScreenCheck[]; meets_all: boolean | null
+}
+export type SweepScreen =
+  | { status: 'ready'; sha256: string; source_file: string; scope: string; config_key: string; config_label: string
+      levels: number; metrics: { id: string; label: string; unit: string }[]
+      constraints: { metric: string; operator: string; value: number }[]; objective: string | null; rows: ScreenRow[]
+      agreement_with_stored_runs: Record<string, string>; passing: string[] | null; rendered_passing: string | null
+      lowest_passing: string | null; best: string | null; tied: string[]
+      compared_with_stored: { stored_best: string; sweep_best: string; metric: string; stored_value: string; sweep_value: string
+        difference: string; lower_in_sweep: boolean; percent: string | null } | null
+      other_step: { config_key: string; config_label: string; level_id: string; rendered_level: string; meets_all: boolean | null
+        checks: ScreenCheck[]; json_paths: Record<string, string[]> } | null
+      asked: { level: number; rendered_level: string; level_id: string | null; simulated: boolean; stored_scenario: string | null }[]
+      stored_feasible: string[] | null }
+  | { status: 'not_ready' | 'unavailable' | 'nothing_to_screen' | 'config_not_swept' | 'metric_not_swept'; message: string }
 
 export class ApiError extends Error {
   status: number
@@ -142,6 +163,7 @@ export const api = {
   confirm: (id: string, patch?: unknown) => call(`/api/analyses/${id}/confirm`, { method: 'POST', body: JSON.stringify(patch ? { patch } : {}) }),
   clarify: (id: string, answers: Record<string, unknown>) => call(`/api/analyses/${id}/clarify`, { method: 'POST', body: JSON.stringify({ answers }) }),
   sweep: () => call<Sweep>('/api/sweep'),
+  sweepScreen: (id: string) => call<SweepScreen>(`/api/analyses/${id}/sweep`),
   recent: (n = 30) => call<{ analyses: Summary[] }>(`/api/analyses?recent=${n}`),
 }
 

@@ -137,12 +137,22 @@ class Scoring(unittest.TestCase):
 
 
 class FreezeGate(unittest.TestCase):
-    def test_heldout_is_locked_before_the_freeze(self):
-        self.assertFalse((M4 / "FREEZE.json").exists())
-        with self.assertRaises(freeze.FreezeError):
-            run_m4_eval.load_heldout()
-        with self.assertRaises(freeze.FreezeError):
-            freeze.manifest()                          # no model selected yet
+    def test_heldout_is_locked_without_a_freeze(self):
+        # Before the Dec 17, 2026 freeze this ran on the repository itself. The repository is frozen now, so the
+        # same lock is checked on a checkout that has no FREEZE.json; nothing there is opened.
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        with self.assertRaises(freeze.FreezeError) as e:
+            run_m4_eval.load_heldout(root=d)
+        self.assertIn("FREEZE.json does not exist", str(e.exception))
+        with mock.patch("processguard.model_config.SELECTED", None), self.assertRaises(freeze.FreezeError):
+            freeze.manifest()                          # no freeze can be written without a selected model
+
+    def test_the_repository_is_frozen_on_the_selected_model(self):
+        fz = json.loads((M4 / "FREEZE.json").read_text())
+        self.assertEqual((fz["selected"], fz["pinned_id"]),
+                         (model_config.SELECTED, model_config.CANDIDATES[model_config.SELECTED].pinned_id))
+        self.assertIn("evals/m4/dataset_heldout.json", fz["files"])
 
     def _sandbox(self):
         d = Path(tempfile.mkdtemp())
