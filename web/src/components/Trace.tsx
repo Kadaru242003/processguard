@@ -159,14 +159,14 @@ export function TracePanel({ events, live, configId }: { events: PgEvent[]; live
           const d = describe(e)
           const Icon = d.icon
           return (
-            <li key={e.seq} className="enter grid grid-cols-[34px_20px_minmax(0,1fr)_56px] items-start gap-1.5 rounded-[6px] px-2 py-1.5 hover:bg-sunken" data-testid="trace-event" data-type={e.type}>
+            <li key={e.seq} className="enter grid grid-cols-[34px_20px_minmax(0,1fr)_auto] items-start gap-1.5 rounded-[6px] px-2 py-1.5 hover:bg-sunken" data-testid="trace-event" data-type={e.type}>
               <span className="num pt-0.5 text-[11px] text-muted">#{e.seq}</span>
               <Icon size={16} weight={d.tone === 'state' ? 'bold' : 'regular'} className={cx('mt-0.5', TONE[d.tone])} />
               <span className="min-w-0">
-                <span className={cx('block truncate text-[13px] font-medium', d.tone === 'state' ? 'num' : '', TONE[d.tone] === 'text-muted' ? 'text-ink-2' : TONE[d.tone])}>{d.title}</span>
+                <span className={cx('block truncate text-[13px]', d.tone === 'state' ? 'font-semibold' : 'font-medium', TONE[d.tone] === 'text-muted' ? 'text-ink-2' : TONE[d.tone])}>{d.title}</span>
                 {d.detail && <span className="block truncate text-xs text-muted" title={d.detail}>{d.detail}</span>}
               </span>
-              <span className="num pt-0.5 text-right text-[11px] text-muted">+{Math.max(0, Date.parse(e.ts) - t0)} ms</span>
+              <span className="num whitespace-nowrap pt-0.5 text-right text-[11px] text-muted">+{Math.max(0, Date.parse(e.ts) - t0)} ms</span>
             </li>
           )
         })}
@@ -201,7 +201,7 @@ export function stageStatuses(events: PgEvent[], state: State | undefined, revie
 
 export function StageRail({ stages }: { stages: ReturnType<typeof stageStatuses> }) {
   return (
-    <ol className="grid auto-cols-fr grid-flow-col gap-2" data-testid="stage-rail">
+    <ol className="grid grid-cols-3 gap-x-2 gap-y-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none" data-testid="stage-rail">
       {stages.map((s) => (
         <li key={s.id} className="grid gap-1.5" data-stage={s.id} data-status={s.status}>
           <span
@@ -218,7 +218,8 @@ export function StageRail({ stages }: { stages: ReturnType<typeof stageStatuses>
           <span className="flex items-center gap-1.5 text-[13px] font-medium">
             {s.status === 'done' && <CheckCircle size={14} weight="fill" className="text-pass" />}
             {s.status === 'active' && <CircleNotch size={14} className="animate-spin text-accent" />}
-            {(s.status === 'waiting' || s.status === 'warn') && <HandPalm size={14} weight="fill" className="text-sens" />}
+            {s.status === 'waiting' && <HandPalm size={14} weight="fill" className="text-sens" />}
+            {s.status === 'warn' && <Wrench size={14} weight="fill" className="text-sens" />}
             {s.status === 'fail' && <XCircle size={14} weight="fill" className="text-fail" />}
             <span className={s.status === 'pending' || s.status === 'skipped' ? 'text-muted' : ''}>{s.title}</span>
           </span>

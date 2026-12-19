@@ -46,13 +46,13 @@ export default function App() {
         </div>
       )}
       {apiDown && (
-        <div role="alert" className="mx-auto mt-6 max-w-[1400px] px-6">
+        <div role="alert" className="mx-auto mt-6 max-w-[1400px] px-4 sm:px-6">
           <div className="rounded-[var(--radius-panel)] border border-fail-line bg-fail-soft px-4 py-3 text-fail">
             The ProcessGuard API is not reachable. Start it with <span className="num">python3.11 -m processguard.server.api</span>.
           </div>
         </div>
       )}
-      <main className="mx-auto max-w-[1400px] px-6 pb-16">
+      <main className="mx-auto max-w-[1400px] px-4 pb-16 sm:px-6">
         {m ? (
           <AnalysisPage key={m[1]} id={m[1]} catalog={catalog} nav={nav} />
         ) : path === '/history' ? (
@@ -72,36 +72,36 @@ function TopBar({ health, nav, path }: { health: Health | null; nav: Nav; path: 
   const model = health ? headerModelLabel(health) : { label: '', title: '', tone: 'neutral' as const }
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-6">
-        <button onClick={() => nav('/')} className="flex items-center gap-2.5" aria-label="ProcessGuard home">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
+        <button onClick={() => nav('/')} className="flex shrink-0 items-center gap-2.5" aria-label="ProcessGuard home">
           <span className="grid size-8 place-items-center rounded-[var(--radius-control)] bg-accent text-white">
             <SealCheck size={20} weight="bold" />
           </span>
           <span className="text-[17px] font-semibold tracking-tight">ProcessGuard</span>
         </button>
-        <span className="hidden text-sm text-muted lg:block">Aeration scenario screening with verified claims</span>
-        <div className="ml-auto flex items-center gap-2 text-[13px]">
+        <span className="hidden whitespace-nowrap text-sm text-muted 2xl:block">Aeration scenario screening with verified claims</span>
+        <div className="ml-auto flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[13px] sm:gap-2">
           {health && (
             <>
               <span
                 data-testid="model-mode"
                 className={cx(
-                  'hidden items-center gap-1.5 rounded-full border px-3 py-1 md:inline-flex',
+                  'hidden min-w-0 max-w-[18rem] items-center gap-1.5 rounded-full border px-3 py-1 lg:inline-flex',
                   model.tone === 'sens' ? 'border-sens-line bg-sens-soft text-sens' : 'border-line text-ink-2',
                 )}
-                title={model.title}
+                title={`${model.label}. ${model.title}`}
               >
-                Model: <b className="font-semibold">{model.label}</b>
+                Model: <b className="truncate font-semibold">{model.label}</b>
               </span>
               <span
                 data-testid="storage-mode"
                 title={health.persistence.reasons.join('; ') || 'Data directory is a mounted volume with a consistent instance marker.'}
                 className={cx(
-                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1',
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 max-[420px]:hidden sm:px-3',
                   durable ? 'border-pass-line bg-pass-soft text-pass' : 'border-sens-line bg-sens-soft text-sens',
                 )}
               >
-                <Database size={14} weight="bold" /> Storage: <b className="font-semibold">{health.persistence.mode}</b>
+                <Database size={14} weight="bold" /> <span className="hidden sm:inline">Storage:</span> <b className="font-semibold">{health.persistence.mode}</b>
               </span>
               <span className="hidden rounded-full border border-line px-3 py-1 text-ink-2 xl:inline-flex" title="SHA-256 of the evidence catalog content">
                 Catalog <span className="num ml-1">{shortHash(health.catalog.content_sha256)}</span>
@@ -111,15 +111,16 @@ function TopBar({ health, nav, path }: { health: Health | null; nav: Nav; path: 
           <button
             onClick={() => nav('/tour')}
             data-testid="nav-tour"
-            className={cx('inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-1.5 font-medium hover:bg-sunken', path === '/tour' && 'bg-sunken')}
+            className={cx('inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 py-1.5 font-medium hover:bg-sunken sm:px-3', path === '/tour' && 'bg-sunken text-accent-ink')}
           >
             <Compass size={16} /> Judge tour
           </button>
           <button
             onClick={() => nav('/history')}
-            className={cx('inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-1.5 font-medium hover:bg-sunken', path === '/history' && 'bg-sunken')}
+            className={cx('inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 py-1.5 font-medium hover:bg-sunken sm:px-3', path === '/history' && 'bg-sunken text-accent-ink')}
+            aria-label="History"
           >
-            <ClockCounterClockwise size={16} /> History
+            <ClockCounterClockwise size={16} /> <span className="hidden sm:inline">History</span>
           </button>
         </div>
       </div>

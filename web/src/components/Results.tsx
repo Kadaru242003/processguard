@@ -41,18 +41,18 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
         info.tone === 'neutral' && 'border-line bg-surface',
       )}
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 p-6">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 p-5 sm:p-6">
         <Icon size={40} weight="fill" className={cx(info.tone === 'fail' ? 'text-fail' : info.tone === 'pass' ? 'text-pass' : 'text-accent')} />
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <span className={cx('num text-sm font-bold tracking-wide', info.tone === 'fail' ? 'text-fail' : info.tone === 'pass' ? 'text-pass' : 'text-accent-ink')} title={`Outcome code ${o.cls}`} data-testid="outcome-label">{info.label}</span>
+            <span className={cx('text-xs font-semibold uppercase tracking-[0.08em]', info.tone === 'fail' ? 'text-fail' : info.tone === 'pass' ? 'text-pass' : 'text-accent-ink')} title={`Outcome code ${o.cls}`} data-testid="outcome-label">{info.label}</span>
             {outcomeClaim && (
               <button onClick={() => openClaim(outcomeClaim.claim_id)} className="num rounded-full border border-current/20 px-2 py-0.5 text-[11px] text-ink-2 hover:bg-surface">
                 {outcomeClaim.claim_id}
               </button>
             )}
           </div>
-          <h2 className={cx('text-[28px] font-semibold leading-tight tracking-tight', info.tone === 'fail' ? 'text-fail' : 'text-ink')}>{info.title}</h2>
+          <h2 className={cx('text-balance text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px]', info.tone === 'fail' ? 'text-fail' : 'text-ink')}>{info.title}</h2>
           <p className="text-[17px] text-ink-2" data-testid="outcome-headline">{o.headline}</p>
           {o.comparison && <BoundedComparisonPanel c={o.comparison} claims={claims} openClaim={openClaim} />}
           {!o.comparison && (o.best || o.closest_under_priority) && (
@@ -198,12 +198,12 @@ export function ConstraintMatrix({ report, claims, openClaim }: { report: Report
   if (!req.constraints.length) return null
   return (
     <Panel className="overflow-hidden" data-testid="constraint-matrix">
-      <header className="flex items-end justify-between gap-4 px-5 pb-3 pt-5">
-        <div className="grid gap-1">
+      <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-5">
+        <div className="grid min-w-[min(100%,20rem)] flex-1 gap-1">
           <h3 className="text-lg font-semibold">Your limits, scenario by scenario</h3>
           <p className="text-sm text-muted">PASS and FAIL are decided on unrounded values. Extra decimals appear when a value is close to its limit.</p>
         </div>
-        <span className="shrink-0 text-right text-sm text-muted">
+        <span className="text-sm text-muted sm:text-right">
           {CONFIG_INFO[req.config_id].title}
           {req.config_origin === 'default' && <span className="block text-xs" data-testid="matrix-config-origin">{CONFIG_ORIGIN_LABEL.default}</span>}
         </span>
@@ -214,7 +214,7 @@ export function ConstraintMatrix({ report, claims, openClaim }: { report: Report
             <tr className="border-y border-line bg-sunken text-left text-[13px] text-ink-2">
               <th className="px-5 py-2.5 font-medium">Limit</th>
               {scen.map((s) => (
-                <th key={s} className="px-4 py-2.5 font-medium">
+                <th key={s} className="min-w-[9.5rem] px-4 py-2.5 font-medium">
                   <span className="num font-semibold text-ink">{s}</span> <span className="text-muted">{SCENARIO_INFO[s]}</span>
                 </th>
               ))}
@@ -223,7 +223,7 @@ export function ConstraintMatrix({ report, claims, openClaim }: { report: Report
           <tbody>
             {req.constraints.map((c, i) => (
               <tr key={i} className="border-b border-line align-top last:border-b-0">
-                <th scope="row" className="px-5 py-4 text-left font-medium">
+                <th scope="row" className="min-w-[10rem] px-5 py-4 text-left font-medium">
                   {metricLabel(c.metric)}
                   <div className="num mt-0.5 text-[13px] font-normal text-muted">
                     {OP_LABEL[c.operator]} {thresholdLabel(cr, i)}
@@ -239,7 +239,7 @@ export function ConstraintMatrix({ report, claims, openClaim }: { report: Report
                       <button onClick={() => openClaim(cl.claim_id)} className="group grid w-full gap-1.5 rounded-[var(--radius-control)] text-left">
                         <span className="flex items-center gap-2">
                           <Verdict verdict={k.verdict} />
-                          <span className="num text-[17px] font-semibold group-hover:underline">{cl.rendered}</span>
+                          <span className="num whitespace-nowrap text-[17px] font-semibold group-hover:underline">{cl.rendered}</span>
                         </span>
                         <span className="num text-[13px] text-muted">
                           {k.precision_raised && <>vs {OP_LABEL[k.operator]} {k.rendered_threshold}, </>}
@@ -301,7 +301,7 @@ export function SensitivityPanel({ report, claims, openClaim }: { report: Report
             <tr className="border-y border-line bg-sunken text-left text-[12px] text-ink-2">
               <th className="px-5 py-2 font-medium">Scenario and limit</th>
               {keys.map((k) => (
-                <th key={k} className={cx('px-3 py-2 font-medium', CONFIG_INFO[req.config_id].key === k && 'bg-accent-soft text-accent-ink')}>
+                <th key={k} className={cx('whitespace-nowrap px-3 py-2 font-medium', CONFIG_INFO[req.config_id].key === k && 'bg-accent-soft text-accent-ink')}>
                   <b className="num">{k}</b> {Object.values(CONFIG_INFO).find((c) => c.key === k)?.short}
                   {CONFIG_INFO[req.config_id].key === k && <span className="ml-1 text-[11px]">(this run)</span>}
                 </th>
@@ -315,7 +315,7 @@ export function SensitivityPanel({ report, claims, openClaim }: { report: Report
               const sens = stab.startsWith('SENSITIVE')
               return (
                 <tr key={c.claim_id} className={cx('border-b border-line last:border-b-0', sens && 'bg-sens-soft/60')}>
-                  <th scope="row" className="px-5 py-2.5 text-left font-medium">
+                  <th scope="row" className="min-w-[12rem] px-5 py-2.5 text-left font-medium">
                     <span className="num">{c.scenario_id}</span> <span className="text-ink-2">{METRIC_SHORT[c.metric_id || ''] || c.metric_id}</span>
                     <button onClick={() => openClaim(c.claim_id)} className="num ml-2 text-[11px] text-muted hover:text-accent">{c.claim_id}</button>
                   </th>
@@ -324,7 +324,7 @@ export function SensitivityPanel({ report, claims, openClaim }: { report: Report
                     return (
                       <td key={k} className={cx('px-3 py-2.5', CONFIG_INFO[req.config_id].key === k && 'bg-accent-soft/50')} data-testid={`sens-${c.scenario_id}-${k}`}>
                         {d ? (
-                          <span className="inline-flex items-center gap-2">
+                          <span className="inline-flex items-center gap-2 whitespace-nowrap">
                             <Verdict verdict={d.verdict} size="sm" />
                             <Mono>{d.observed}</Mono>
                           </span>
@@ -332,7 +332,7 @@ export function SensitivityPanel({ report, claims, openClaim }: { report: Report
                       </td>
                     )
                   })}
-                  <td className="px-3 py-2.5">{sens ? <SensTag>{FLAG_LABEL[stab] || stab}</SensTag> : <span className="text-[13px] text-pass">Stable</span>}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5">{sens ? <SensTag>{FLAG_LABEL[stab] || stab}</SensTag> : <span className="inline-flex items-center gap-1 text-[13px] text-ink-2"><CheckCircle size={14} weight="bold" className="text-muted" />Stable</span>}</td>
                 </tr>
               )
             })}
@@ -393,12 +393,12 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
             <tr className="border-y border-line bg-sunken text-left text-[12px] text-ink-2">
               <th className="px-5 py-2 font-medium">Metric</th>
               {req.scenario_ids.map((s) => (
-                <th key={s} className="px-4 py-2 font-medium">
+                <th key={s} className="px-4 py-2 text-right font-medium">
                   <span className="num font-semibold text-ink">{s}</span>
                   {hasLimits && !feasible.has(s) && <span className="ml-1.5 text-[11px] text-fail">fails a limit</span>}
                 </th>
               ))}
-              <th className="px-4 py-2 font-medium">Lowest</th>
+              <th className="px-4 py-2 pl-6 font-medium">Lowest</th>
             </tr>
           </thead>
           <tbody>
@@ -406,23 +406,23 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
               const rk = ranking.find((r) => r.metric_id === m)
               return (
                 <tr key={m} className={cx('border-b border-line last:border-b-0', m === objective && 'bg-accent-soft/60')}>
-                  <th scope="row" className="px-5 py-2 text-left font-medium">
+                  <th scope="row" className="min-w-[11rem] px-5 py-2 text-left font-medium">
                     {metricLabel(m)}
                     {m === objective && <Tag tone="accent" className="ml-2">objective</Tag>}
                   </th>
                   {req.scenario_ids.map((s) => {
                     const c = mv.find((x) => x.metric_id === m && x.scenario_id === s)
                     return (
-                      <td key={s} className="px-4 py-2">
+                      <td key={s} className="px-4 py-2 text-right">
                         {c ? (
-                          <button onClick={() => openClaim(c.claim_id)} className={cx('num text-[13px] hover:text-accent hover:underline', rk?.rendered === s && lowestVerdict(rk, mv).kind === 'best' && 'font-semibold')}>
+                          <button onClick={() => openClaim(c.claim_id)} className={cx('num whitespace-nowrap text-[13px] hover:text-accent hover:underline', rk?.rendered === s && lowestVerdict(rk, mv).kind === 'best' && 'font-semibold')}>
                             {c.rendered}
                           </button>
                         ) : '-'}
                       </td>
                     )
                   })}
-                  <td className="px-4 py-2">
+                  <td className="px-4 py-2 pl-6">
                     {rk && (() => {
                       const v = lowestVerdict(rk, mv)
                       return (
@@ -431,7 +431,7 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
                           data-testid={`lowest-${m}`}
                           data-verdict={v.kind}
                           title={v.title}
-                          className={cx('num text-[13px] hover:text-accent', v.kind === 'best' ? 'font-semibold text-ink' : 'text-ink-2')}
+                          className={cx('whitespace-nowrap text-[13px] hover:text-accent', v.kind === 'best' ? 'num font-semibold text-ink' : 'text-ink-2')}
                         >
                           {v.text}
                         </button>
@@ -545,17 +545,17 @@ export function RejectedView({ report }: { report: Report }) {
   const u = report.request?.unsupported || report.interpreted?.unsupported || []
   return (
     <section className="enter overflow-hidden rounded-[var(--radius-panel)] border-2 border-ink-2 bg-surface" data-testid="rejected">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 p-6">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 p-5 sm:p-6">
         <Prohibit size={40} weight="bold" className="text-fail" />
         <div className="grid gap-2">
-          <span className="num text-sm font-bold tracking-wide text-fail" title="Outcome code REJECTED_UNSUPPORTED">Outside what was simulated</span>
-          <h2 className="text-[28px] font-semibold leading-tight tracking-tight">This question is outside what was simulated. Nothing was computed.</h2>
+          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-fail" title="Outcome code REJECTED_UNSUPPORTED">Outside what was simulated</span>
+          <h2 className="text-balance text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px]">This question is outside what was simulated. Nothing was computed.</h2>
           <p className="text-[17px] text-ink-2">ProcessGuard answers only from stored BSM2 results for three aeration scenarios. It does not simulate, interpolate, or judge real-plant safety.</p>
         </div>
       </div>
-      <ul className="grid gap-3 border-t border-line bg-sunken p-6">
+      <ul className="grid gap-3 border-t border-line bg-sunken p-5 sm:p-6">
         {u.map((x, i) => (
-          <li key={i} className="grid grid-cols-[180px_minmax(0,1fr)] gap-4" data-testid="unsupported-reason">
+          <li key={i} className="grid gap-1.5 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4" data-testid="unsupported-reason">
             <span data-code={x.code} title={x.code}><Tag>{UNSUPPORTED_LABEL[x.code] ?? x.code}</Tag></span>
             <span className="grid gap-1">
               <span className="text-[15px]">You asked: <q className="font-medium">{x.source_span}</q></span>
@@ -564,7 +564,7 @@ export function RejectedView({ report }: { report: Report }) {
           </li>
         ))}
       </ul>
-      <p className="px-6 py-4 text-sm text-muted">Try instead: compare the three tested scenarios, or set limits on violation durations, EQI, OCI or energy.</p>
+      <p className="px-5 py-4 text-sm text-muted sm:px-6">Try instead: compare the three tested scenarios, or set limits on violation durations, EQI, OCI or energy.</p>
     </section>
   )
 }
@@ -579,7 +579,7 @@ export function ProvenanceDrawer({ claim, onClose, configId, configOrigin }: { c
   const [showRaw, setShowRaw] = useState(false)
   if (!claim) return null
   const row = (label: string, v: React.ReactNode) => (
-    <div className="grid grid-cols-[132px_minmax(0,1fr)] gap-3 py-2">
+    <div className="grid gap-1 py-2 sm:grid-cols-[132px_minmax(0,1fr)] sm:gap-3">
       <dt className="text-[13px] text-muted">{label}</dt>
       <dd className="min-w-0 text-[14px]">{v}</dd>
     </div>
@@ -621,9 +621,9 @@ export function ProvenanceDrawer({ claim, onClose, configId, configOrigin }: { c
             {w && row('Evaluation window', <span>day {w.start_d} to day {w.end_d} ({w.span_d} days)</span>)}
             {row('Source file', <Mono className="break-all">{claim.source_file}</Mono>)}
             {row('Source SHA-256', <Mono className="break-all">{claim.source_sha256}</Mono>)}
-            {row('JSON paths', <ul className="grid gap-0.5">{claim.json_paths.map((p) => <li key={p}><Mono className="break-all">{p}</Mono></li>)}</ul>)}
-            {claim.run_ids.length > 0 && row('Simulation runs', <ul className="grid gap-0.5">{claim.run_ids.map((r, i) => <li key={r}><Mono>{r}</Mono> <Mono className="text-muted">{shortHash(claim.run_artifact_sha256s[i], 12)}</Mono></li>)}</ul>)}
-            {claim.hash_recorded?.length > 0 && row('Hash recorded in', <ul className="grid gap-0.5">{claim.hash_recorded.map((h) => <li key={h}><Mono className="break-all">{h}</Mono></li>)}</ul>)}
+            {row('JSON paths', <ul className="grid gap-0.5">{claim.json_paths.map((p, i) => <li key={i}><Mono className="break-all">{p}</Mono></li>)}</ul>)}
+            {claim.run_ids.length > 0 && row('Simulation runs', <ul className="grid gap-0.5">{claim.run_ids.map((r, i) => <li key={i}><Mono>{r}</Mono> <Mono className="text-muted">{shortHash(claim.run_artifact_sha256s[i], 12)}</Mono></li>)}</ul>)}
+            {claim.hash_recorded?.length > 0 && row('Hash recorded in', <ul className="grid gap-0.5">{claim.hash_recorded.map((h, i) => <li key={i}><Mono className="break-all">{h}</Mono></li>)}</ul>)}
             {claim.derived_from && row('Derived from', <span><Mono>{claim.derived_from.formula}</Mono></span>)}
             {claim.sensitivity.result_stability && row('Stability', claim.sensitivity.result_stability.startsWith('SENSITIVE') ? <SensTag>{STABILITY_LABEL[claim.sensitivity.result_stability]}</SensTag> : <span>{STABILITY_LABEL[claim.sensitivity.result_stability] || claim.sensitivity.result_stability}</span>)}
             {claim.result_ref && row('Tool result', <Mono>{claim.result_ref}</Mono>)}

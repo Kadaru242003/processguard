@@ -1,4 +1,4 @@
-import { ArrowRight, CaretRight, Compass, ListChecks, TextAa } from '@phosphor-icons/react'
+import { ArrowRight, CaretRight, Compass, ListChecks, SealCheck, TextAa } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { Nav } from '../App'
 import { ApiError, api, type CatalogInfo, type Preview } from '../api'
@@ -42,6 +42,15 @@ const EXAMPLES: { group: string; items: string[] }[] = [
   { group: 'Asks before running', items: ['Which scenario uses the least energy?', 'Keep ammonia violations low.'] },
 ]
 
+// Held-out results as reported in README.md "Results at a glance" and docs/RESULTS.md: 60 questions written and
+// hashed before any tuning, run once on frozen code. Copied, never computed here; change them only with the README.
+const PROOF: { value: string; label: string; alone: string }[] = [
+  { value: '14 of 15', label: 'right best scenario', alone: '6 of 15' },
+  { value: '21 of 24', label: 'right set of passing scenarios', alone: '3 of 24' },
+  { value: '0 of 14', label: 'recommendations on an ambiguous question', alone: '5 of 14' },
+  { value: '0', label: 'numbers that match no stored value', alone: '20' },
+]
+
 export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | null }) {
   const [prefill] = useState<FormRequest | undefined>(() => {
     const raw = sessionStorage.getItem('pg-builder-prefill')
@@ -82,11 +91,14 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
 
   const status = preview?.validator.status
   return (
-    <div className="grid gap-10 pt-10">
+    <div className="grid gap-12 pt-8 sm:pt-10">
       <section className="grid grid-cols-12 gap-8">
-        <div className="col-span-12 grid content-start gap-6 xl:col-span-7">
-          <div className="grid gap-3">
-            <h1 className="max-w-[24ch] text-[40px] font-semibold leading-[1.08] tracking-[-0.02em]">
+        <div className="col-span-12 grid min-w-0 content-start gap-6 xl:col-span-7">
+          <div className="grid gap-4">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-pass-line bg-pass-soft px-3 py-1 text-[13px] font-medium text-pass">
+              <SealCheck size={15} weight="fill" /> Every number traces to a stored BSM2 result
+            </span>
+            <h1 className="max-w-[24ch] text-balance text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[44px]">
               Screen aeration scenarios against your limits. Every number is verified.
             </h1>
             <p className="max-w-[62ch] text-[17px] leading-relaxed text-ink-2">
@@ -94,8 +106,23 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
             </p>
           </div>
 
+          <div className="grid gap-2" data-testid="proof-strip">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-panel)] border border-line bg-line sm:grid-cols-4">
+              {PROOF.map((p) => (
+                <div key={p.label} className="grid content-start gap-1 bg-surface px-4 py-3">
+                  <dt className="text-[13px] leading-snug text-ink-2">{p.label}</dt>
+                  <dd className="num order-first text-[22px] font-semibold leading-none text-ink">{p.value}</dd>
+                  <dd className="text-xs text-muted">DeepSeek alone: <span className="num">{p.alone}</span></dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-xs leading-relaxed text-muted">
+              60 held-out questions, hashed before any tuning and run once on frozen code, scored the same way for DeepSeek alone (given the full data table) and DeepSeek inside ProcessGuard. The cost: it answers less often (26 of 30 fully answerable questions fully right).
+            </p>
+          </div>
+
           <Panel className="enter grid gap-5 p-5 shadow-[0_1px_2px_rgba(17,24,32,0.04)]">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div role="tablist" className="inline-flex rounded-[var(--radius-control)] bg-sunken p-1">
                 {([['text', 'Describe in words', TextAa], ['build', 'Build step by step', ListChecks]] as const).map(([id, label, Icon]) => (
                   <button
@@ -103,13 +130,13 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
                     role="tab"
                     aria-selected={mode === id}
                     onClick={() => setMode(id)}
-                    className={cx('inline-flex items-center gap-2 rounded-[6px] px-3 py-1.5 text-sm font-medium', mode === id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
+                    className={cx('inline-flex items-center gap-2 whitespace-nowrap rounded-[6px] px-3 py-1.5 text-sm font-medium', mode === id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
                   >
                     <Icon size={16} /> {label}
                   </button>
                 ))}
               </div>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium">
+              <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-sm font-medium">
                 <input type="checkbox" checked={review} onChange={(e) => setReview(e.target.checked)} className="size-4 accent-[var(--color-accent)]" data-testid="review-toggle" />
                 Review before run
               </label>
@@ -129,15 +156,17 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
                     className="resize-none rounded-[var(--radius-control)] border border-line-strong bg-surface px-4 py-3 text-[17px] leading-relaxed text-ink placeholder:text-muted focus:border-accent focus:outline-none"
                   />
                 </label>
-                <div className="grid gap-2">
+                <div className="grid gap-3">
                   {EXAMPLES.map((g) => (
-                    <div key={g.group} className="flex flex-wrap items-center gap-2">
-                      <span className="w-[150px] shrink-0 text-xs font-medium text-muted">{g.group}</span>
-                      {g.items.map((it) => (
-                        <button key={it} onClick={() => setText(it)} className="rounded-full border border-line bg-surface px-3 py-1 text-[13px] text-ink-2 hover:border-accent hover:text-accent-ink">
-                          {it}
-                        </button>
-                      ))}
+                    <div key={g.group} className="grid gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-start sm:gap-3">
+                      <span className="text-xs font-medium text-muted sm:pt-1.5">{g.group}</span>
+                      <div className="flex flex-wrap gap-2">
+                        {g.items.map((it) => (
+                          <button key={it} onClick={() => setText(it)} className="rounded-full border border-line bg-surface px-3 py-1 text-left text-[13px] text-ink-2 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent-ink">
+                            {it}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -163,7 +192,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
                   </div>
                 )}
                 {error && <p role="alert" className="text-sm font-medium text-fail">{error}</p>}
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <Button onClick={() => start(text)} disabled={!text.trim() || busy} data-testid="run-button">
                     {review ? 'Review request' : 'Run analysis'} <ArrowRight size={16} weight="bold" />
                   </Button>
@@ -176,7 +205,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
           </Panel>
         </div>
 
-        <aside className="col-span-12 grid content-start gap-4 xl:col-span-5">
+        <aside className="col-span-12 grid min-w-0 content-start gap-4 xl:col-span-5">
           <Panel className="enter grid gap-2 border-accent bg-accent-soft p-5" data-testid="tour-callout">
             <h2 className="flex items-center gap-2 text-[17px] font-semibold text-accent-ink"><Compass size={18} weight="bold" /> Judging this? Take the two-minute tour</h2>
             <p className="text-sm text-ink-2">Five questions built to break it: a hidden instruction, an untested setting, a permit claim, a quantity it does not hold. Each runs in one click and says what to look for.</p>
@@ -186,7 +215,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
               </Button>
             </div>
           </Panel>
-          <h2 className="text-lg font-semibold">Three demos, one click each</h2>
+          <h2 className="pt-2 text-lg font-semibold">Three demos, one click each</h2>
           {DEMOS.map((d) => (
             <Panel key={d.id} className="enter grid gap-3 p-5" data-testid={`demo-${d.id}`}>
               <div className="flex items-start justify-between gap-3">

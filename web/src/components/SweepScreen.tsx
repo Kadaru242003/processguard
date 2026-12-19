@@ -81,7 +81,10 @@ export function SweepScreenCard({ id }: { id: string }) {
             <tr className="border-b border-line text-left text-xs text-muted">
               <th className="py-2 pr-4 font-semibold">Aeration</th>
               {s.metrics.map((m) => (
-                <th key={m.id} className="py-2 pr-4 text-right font-semibold">{m.label}{m.id === s.objective ? ' (goal)' : ''}</th>
+                <th key={m.id} className="py-2 pr-4 text-right font-semibold">
+                  {m.label}
+                  {m.id === s.objective && <span className="ml-1.5 rounded-full border border-accent/25 bg-accent-soft px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-accent-ink">goal</span>}
+                </th>
               ))}
               {s.constraints.length > 0 && <th className="py-2 text-right font-semibold">Meets every limit</th>}
             </tr>
@@ -89,12 +92,12 @@ export function SweepScreenCard({ id }: { id: string }) {
           <tbody>
             {shown.map((r) => (
               <tr key={r.level_id} className={cx('border-b border-line last:border-0', marked.has(r.level_id) && 'bg-accent-soft')}>
-                <td className="py-2 pr-4 font-medium">
+                <td className="whitespace-nowrap py-2 pr-4 font-medium">
                   <span className="num">{r.rendered_level}</span>
                   {r.stored_scenario && <span className="ml-2 text-xs text-muted">stored run {r.stored_scenario}</span>}
                 </td>
                 {s.metrics.map((m) => (
-                  <td key={m.id} className="num py-2 pr-4 text-right" title={r.json_paths[m.id].join(' + ')}>{r.rendered[m.id]}</td>
+                  <td key={m.id} className="num whitespace-nowrap py-2 pr-4 text-right" title={r.json_paths[m.id].join(' + ')}>{r.rendered[m.id]}</td>
                 ))}
                 {s.constraints.length > 0 && (
                   <td className="py-2 text-right">{r.meets_all !== null && <Verdict verdict={r.meets_all ? 'PASS' : 'FAIL'} size="sm" />}</td>

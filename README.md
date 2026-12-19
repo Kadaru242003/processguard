@@ -249,8 +249,8 @@ showed a plain table of the three stored runs instead of declining. Every number
 question simply should not have been answered. The rules-only interpreter already declines an empty reading, but
 the model path did not. After the held-out run the same safeguard moved into the validator, so it now covers every
 path (`EMPTY_REQUEST_DECLINED`, 5 tests in `tests/test_empty_request.py`). The held-out score stays 53 of 60, as
-measured at the freeze commit; the fix is the one change to a frozen file since then, listed in
-`evals/m4/POST_FREEZE_CHANGES.md`.
+measured at the freeze commit. That fix and every other change to a frozen file since the freeze are listed, each
+with its reason, in `evals/m4/POST_FREEZE_CHANGES.md`; the held-out set has not been rerun.
 
 The held-out questions were written by the same AI assistant that later tuned the prompts, which is why they were
 hashed and committed before any tuning and locked by code until the freeze.

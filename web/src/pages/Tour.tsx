@@ -22,12 +22,12 @@ export function TourPage({ nav }: { nav: Nav }) {
   }
 
   return (
-    <div className="grid gap-8 pt-10" data-testid="tour-page">
+    <div className="grid gap-8 pt-8 sm:pt-10" data-testid="tour-page">
       <div className="grid gap-3">
         <span className="inline-flex w-fit items-center gap-2 rounded-full border border-line px-3 py-1 text-sm font-medium text-ink-2">
           <Compass size={16} weight="bold" /> Judge tour, about two minutes
         </span>
-        <h1 className="max-w-[28ch] text-[36px] font-semibold leading-[1.1] tracking-[-0.02em]">
+        <h1 className="max-w-[28ch] text-balance text-[30px] font-semibold leading-[1.1] tracking-[-0.02em] sm:text-[36px]">
           Five questions, each built to break a promise. Watch it hold.
         </h1>
         <p className="max-w-[68ch] text-[17px] leading-relaxed text-ink-2">
@@ -47,10 +47,10 @@ export function TourPage({ nav }: { nav: Nav }) {
           <li key={t.title}>
             <Panel className="grid gap-2 p-5 md:grid-cols-[1fr_auto] md:items-center md:gap-6" data-testid={`tour-step-${i + 1}`}>
               <div className="grid gap-1.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted">Check {i + 1}: {t.promise}</span>
+                <span className="text-xs font-semibold uppercase tracking-wide text-accent-ink">Check {i + 1}: {t.promise}</span>
                 <h2 className="text-[17px] font-semibold">{t.title}</h2>
                 <p className="text-[15px] italic leading-relaxed text-ink-2">"{t.question}"</p>
-                <p className="text-sm text-muted">Look for: {t.lookFor}</p>
+                <p className="text-sm leading-relaxed text-muted"><b className="font-semibold text-ink-2">Look for:</b> {t.lookFor}</p>
               </div>
               <div>
                 <Button variant="secondary" onClick={() => go(i)} disabled={busy !== null} data-testid={`tour-run-${i + 1}`}>

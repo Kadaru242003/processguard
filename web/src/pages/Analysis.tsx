@@ -136,6 +136,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
           <span className="num" data-testid="analysis-id">{summary.id}</span>
           <span>Catalog <span className="num">{shortHash(summary.catalog_sha256)}</span></span>
           {summary.bundle_sha256 && <span>Evidence bundle <span className="num">{shortHash(summary.bundle_sha256)}</span></span>}
+          <span className="rounded-full border border-line bg-sunken px-2.5 py-0.5 font-medium text-ink-2" title="Every value on this page comes from stored BSM2 simulation runs. None is a measurement from a real plant." data-testid="simulation-label">Simulated (BSM2), not plant data</span>
           <span className={cx('num rounded-full border px-2.5 py-0.5 font-semibold', TERMINAL.includes(st) ? 'border-line text-ink-2' : 'border-accent/30 bg-accent-soft text-accent-ink')} data-testid="state">{st}</span>
         </div>
       </div>
@@ -151,7 +152,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
       </Panel>
 
       <div className="grid grid-cols-12 items-start gap-6">
-        <div className="col-span-12 grid gap-6 xl:col-span-8">
+        <div className="col-span-12 grid min-w-0 gap-6 xl:col-span-8">
           {(st === 'RECEIVED' || st === 'INTERPRETING' || st === 'EXECUTING_TOOLS' || st === 'OUTCOME_DECIDED' || st === 'EXPLAINING' || st === 'VERIFYING' || st === 'REPAIRING' || (st === 'VALIDATED' && !awaitingReview)) && !(early && EARLY_STATES.includes(st)) && (
             <Panel className="grid gap-3 p-6" data-testid="running">
               <h2 className="text-lg font-semibold">Running</h2>
@@ -248,7 +249,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
           )}
         </div>
 
-        <aside className="col-span-12 grid gap-6 xl:sticky xl:top-[88px] xl:col-span-4">
+        <aside className="col-span-12 grid min-w-0 gap-6 xl:sticky xl:top-[88px] xl:col-span-4">
           <TracePanel events={events} live={live} configId={summary.request?.config_id} />
           {report && <VerificationCard report={report} />}
           {summary.bundle_sha256 && TERMINAL.includes(st) && <CheckYourself id={summary.id} bundleSha={summary.bundle_sha256} />}
@@ -287,10 +288,10 @@ const EARLY_STATES: State[] = ['EXPLAINING', 'VERIFYING', 'REPAIRING']
 function Skeleton() {
   return (
     <div className="grid gap-6 pt-6" aria-busy="true">
-      <div className="h-24 rounded-[var(--radius-panel)] bg-surface" />
+      <div className="live-dot h-24 rounded-[var(--radius-panel)] border border-line bg-surface" />
       <div className="grid grid-cols-12 gap-6">
-        <div className="col-span-8 h-[420px] rounded-[var(--radius-panel)] bg-surface" />
-        <div className="col-span-4 h-[420px] rounded-[var(--radius-panel)] bg-surface" />
+        <div className="live-dot col-span-12 h-[420px] rounded-[var(--radius-panel)] border border-line bg-surface xl:col-span-8" />
+        <div className="live-dot col-span-12 hidden h-[420px] rounded-[var(--radius-panel)] border border-line bg-surface xl:col-span-4 xl:block" />
       </div>
     </div>
   )
