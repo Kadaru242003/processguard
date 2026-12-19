@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install the test runner (the app itself uses only the standard library)
-        run: python -m pip install pytest
+        run: python -m pip install pytest numpy
       - name: Unit and integration tests
         env:
           PG_CI_WITHOUT_RESEARCH: "1"
