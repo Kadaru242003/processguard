@@ -13,6 +13,7 @@ import types
 from .numbers import parse_number_text
 from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
 from . import dataset_context
+from .statistics import find_mentions as find_statistic_mentions
 
 INTERPRETED_KEYS = ("objective", "constraints", "scenario_ids", "config_id", "priority_order", "clarifications",
                     "unsupported", "assumptions", "interpretation_notes", "comparison_requested")
@@ -206,7 +207,25 @@ def grammar_interpret(text: str) -> dict:
         for m in re.finditer(r"\bKLa\b[^.?!]*", text, re.I):
             unsupported_spans.append((m.start(), m.end()))  # numbers in a KLa clause are never constraints
 
-    spans = [s for s in _metric_spans(text) if not any(a <= s[0] < b for a, b in unsupported_spans)]
+    # Milestone 1 (Dec 20): a statistic named with a concentration ("95th percentile of effluent ammonia", "median
+    # TSS") decides the metric. The 95th percentile of SNH, Ntot or TSS reads as p95_<c>; any other statistic is not
+    # stored anywhere, so it is declined by name and its limit is never applied with the mean (or anything else) in its
+    # place. Whether the data holds p95_<c> is checked by the validator (rule R11), on every interpretation path.
+    stat_spans, stat_declined = [], []
+    for sm in find_statistic_mentions(text):
+        if sm.stat == "mean" or any(a <= sm.start < b for a, b in unsupported_spans):
+            continue
+        if sm.metric():
+            stat_spans.append((sm.metric_start, sm.metric_end, sm.metric(), "direct"))
+            continue
+        res["unsupported"].append({"code": "OUT_OF_DOMAIN", "source_span": sm.phrase,
+                                   "explanation": unsupported_explanation("OUT_OF_DOMAIN")})
+        stat_declined.append(sm.start)
+        lim = re.match(r"[^.;?!\d]{0,40}?\d[\d,]*(?:\.\d+)?\s*(?:g/m3|g/m³|mg/l|mg/L)?", text[sm.end:]) if sm.is_limit else None
+        unsupported_spans.append((sm.start, sm.end + (lim.end() if lim else 0)))
+    spans = [s for s in _metric_spans(text) if not any(a <= s[0] < b for a, b in unsupported_spans)
+             and not any(a < s[1] and s[0] < b for a, b, _, _ in stat_spans)]
+    spans = sorted(spans + [s for s in stat_spans if not any(a <= s[0] < b for a, b in unsupported_spans)])
     used_metric_spans = set()
 
     # constraints: comparator + number, attached to the nearest preceding metric phrase in the same clause
@@ -417,9 +436,12 @@ def grammar_interpret(text: str) -> dict:
     res["comparison_requested"] = bool(re.search(COMPARE_INTENT, text, re.I))
 
     # safety net: objective wording without a parsed objective is asked about, never dropped (no silent defaults)
-    if not res["objective"] and not res["clarifications"] and re.search(OBJECTIVE_CUE, text, re.I) \
+    cue = re.search(OBJECTIVE_CUE, text, re.I)
+    # Milestone 1: "lowest peak ammonia" names a statistic that is declined above; asking which quantity to rank would
+    # invite the mean in its place, so the decline stands alone
+    stat_target = cue and any(0 <= st - cue.end() <= 20 for st in stat_declined)
+    if not res["objective"] and not res["clarifications"] and cue and not stat_target \
             and not any(re.search(rx, text, re.I) for rx in (r"\brecommend", r"\bsafe")):
-        cue = re.search(OBJECTIVE_CUE, text, re.I)
         res["clarifications"].append({"field": "objective", "question": "Which quantity should be ranked (lowest is best)?",
                                       "options": list(OBJECTIVE_OPTIONS), "source_span": cue.group(0),
                                       "pending": {"kind": "objective"}})

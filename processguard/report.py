@@ -12,6 +12,7 @@ from . import dataset_context
 from .analysis import AnalysisResult
 from .catalog import Catalog
 from .metrics import METRICS
+from .statistics import disclosure, find_mentions
 
 DYNAMIC_START = "<!-- dynamic:start -->"
 DYNAMIC_END = "<!-- dynamic:end -->"
@@ -63,6 +64,10 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
         L.append(f"- Configuration: `{cfg['id']}` (routing {cfg['routing']}, timestep {cfg['timestep_min']} min, "
                  f"role: {cfg['role']}). {cfg['convergence_note']}")
         L.append(f"- Configuration source: {CONFIG_ORIGIN_TEXT.get(req.config_origin, CONFIG_ORIGIN_TEXT['unrecorded'])}")
+        if any(m.startswith("fw_mean_") for m in [c.metric for c in req.constraints] +
+               ([req.objective.metric] if req.objective else [])):
+            L.append("- Concentration statistic: limits and rankings on an effluent concentration use its flow-weighted "
+                     "mean over the evaluation window, because the question named no other statistic.")
         L.append(f"- Evaluation window: [{w['start_d']}, {w['end_d']:.5f}) d, span {w['span_d']:.4f} d")
         L.append("- Scenarios: " + "; ".join(
             f"{s} = {cat.scenario(s)['label']}" + (f" (KLa {cat.scenario(s)['kla']})" if "kla" in cat.scenario(s) else "")
@@ -103,6 +108,16 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
         L.append("")
         for u in req.unsupported:
             L.append(f"- `{u.code}`: \"{_quote(u.source_span)}\"")
+        # Milestone 1 (Dec 20): a statistic that is not answered is named, with what was and was not done
+        stats = [m for m in find_mentions(req.text or "") if m.stat != "mean"
+                 and any(u.source_span and (m.phrase in u.source_span or u.source_span in m.phrase) for u in req.unsupported)]
+        if stats:
+            L.append("")
+            for m in stats:
+                L.append("- " + disclosure(m, bool(m.metric()) and dataset_context.has_metric(m.metric())))
+            if req.only_unsupported and any(m.is_limit for m in stats):
+                L.append("- Nothing was screened: one of the limits in the question cannot be applied, and screening "
+                         "without it would answer a looser question than the one asked.")
         L.append("")
         L.append("Only the precomputed configurations " + ", ".join(cat.scenarios) +
                  " can be compared. No value is produced for untested settings, and no interpolation is performed.")

@@ -18,6 +18,7 @@ from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instru
                         operative_scenarios, selected_scenarios, trusted_unsupported_spans)
 from .metrics import METRICS, UnsupportedMetricError
 from .numbers import values_in
+from .statistics import disclosure, find_mentions, mentions_near
 from .request import (OPERATORS, UNSUPPORTED_CODES, AnalysisRequest, Constraint, Objective, RequestValidationError,
                       Unsupported)
 
@@ -178,6 +179,16 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
         else:
             kept_ok.append(c)
     kept = kept_ok
+
+    # R11 (Milestone 1, Dec 20): statistic semantics, on every interpretation path. A limit or goal on an effluent
+    # concentration is read with the statistic its own words name. The 95th percentile uses p95_<c> when the data holds
+    # it; any other statistic, or a 95th percentile the data does not hold, is declined by name and never replaced by
+    # the mean or another statistic. A LIMIT that cannot be applied declines the whole request (decision of Dec 20):
+    # screening without it would answer a looser question than the one asked.
+    kept, obj, unsupported, clar, blocked, f11 = _r11_statistics(text, kept, obj, unsupported, clar)
+    checks.append(_check("R11", f11))
+    if blocked:
+        interp = {**interp, "comparison_requested": False, "scenario_ids": None}
     # R6 (post-held-out fix, Dec 17): a reading with nothing to run (no constraint, goal, comparison, scenario,
     # clarification or unsupported item, and no scenario named in the question) is declined as out of scope on EVERY interpretation path. The rules-only
     # interpreter already did this; a real-model reading that came back empty used to run as a plain screen.
@@ -349,3 +360,70 @@ def apply_clarifications(interp: dict, answers: dict) -> dict:
             remaining.append(c)
     new["clarifications"] = remaining
     return new
+
+
+def _component(metric_id: str) -> str | None:
+    for pre in ("fw_mean_", "p95_", "viol_days_", "viol_events_", "viol_pct_"):
+        if metric_id.startswith(pre):
+            return metric_id[len(pre):]
+    return None
+
+
+def _r11_statistics(text, kept, obj, unsupported, clar):
+    """Rule R11 (see _validate). Returns kept, obj, unsupported, clar, blocked, failures."""
+    mentions = [m for m in find_mentions(text) if m.stat != "mean"]
+    f11, blocked, used, out = [], False, set(), []
+    if not mentions:
+        return kept, obj, unsupported, clar, False, f11
+
+    def declined(m, limit):
+        nonlocal blocked
+        if not any(u.get("source_span") and (u["source_span"] in m.phrase or m.phrase in u["source_span"])
+                   for u in unsupported):
+            unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": m.phrase,
+                                "explanation": disclosure(m, bool(m.metric()) and dataset_context.has_metric(m.metric()))})
+        f11.append({"code": "STATISTIC_NOT_AVAILABLE", "message": m.phrase})
+        if limit:
+            blocked = True
+
+    def resolve(item, limit):
+        """The item with the metric its words name, or None when that statistic cannot be used."""
+        comp = _component(item["metric"])
+        near = [m for m in mentions_near(text, item.get("source_span") or "", mentions) if m.comp == comp] \
+            if comp and item.get("origin", "text") == "text" else []
+        if not near:
+            return item
+        m = near[0]
+        used.add(m)
+        want = m.metric()
+        if want == item["metric"]:
+            return item
+        if want and want in METRICS and dataset_context.has_metric(want):
+            f11.append({"code": "STATISTIC_CORRECTED", "message": f"{item['metric']} -> {want} ({m.phrase})"})
+            return {**item, "metric": want}
+        declined(m, limit)
+        return None
+
+    for c in kept:
+        r = resolve(c, True)
+        if r is not None:
+            out.append(r)
+    if obj is not None and isinstance(obj, dict) and obj.get("metric") in METRICS:
+        obj = resolve(obj, False)
+    # a statistic the reading did not attach to any limit or goal is never silently dropped
+    for m in mentions:
+        if m in used:
+            continue
+        held = m.metric() and m.metric() in METRICS and dataset_context.has_metric(m.metric())
+        if held and m.is_limit:
+            clar.append({"field": "form", "options": [], "source_span": m.phrase,
+                         "question": f'The limit on "{m.phrase}" was not read. Please confirm it in the structured '
+                                     "builder.", "pending": {"kind": "constraint_check"}})
+            f11.append({"code": "STATISTIC_LIMIT_NOT_READ", "message": m.phrase})
+        elif not held:
+            declined(m, m.is_limit)
+    if blocked:
+        f11.append({"code": "LIMIT_NOT_APPLICABLE", "message": "a limit names a statistic the data does not hold; "
+                                                                "nothing is screened"})
+        return [], None, unsupported, [], True, f11
+    return out, obj, unsupported, clar, False, f11
