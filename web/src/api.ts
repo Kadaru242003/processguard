@@ -55,7 +55,16 @@ export interface Summary {
   text: string; form: unknown; explain_attempt: number; test_label: string | null
   model_usage?: Record<'interpret' | 'explain', StageModelUsage>
   usage?: AnalysisUsage
+  /** Set when the analysis ran on the visitor's own uploaded simulation results (public demo only). */
+  dataset?: { id: string; sha256: string; uploaded: true; simulation_only: true }
 }
+/** One visitor's uploaded dataset (POST /api/datasets). Owner-only; deleted 24 hours after upload. */
+export interface DatasetInfo {
+  id: string; sha256: string; created_at: string; size_bytes: number; format: string
+  scenarios: { id: string; label: string }[]; configs: string[]; metrics: string[]
+  limits_basis: 'bsm2' | 'declared'; effluent_limits_g_m3: Record<string, number>; simulation_only: true; notice: string; expires_at: number
+}
+export interface UploadRejected { error: 'UPLOAD_REJECTED'; code: string; message: string }
 /** Paid model calls for one analysis, priced at the pinned model's catalogue price. Mock and fallback work cost nothing. */
 export interface AnalysisUsage { model_calls: number; input_tokens: number; output_tokens: number; model_latency_ms: number; cost_usd: number }
 export type ModelSource = 'real_model' | 'real_model_unverified' | 'mock' | 'deterministic_fallback' | 'not_called'
@@ -101,6 +110,7 @@ export interface Health {
   circuit_breaker?: { open: boolean }
   persistence: { mode: 'durable' | 'ephemeral'; reasons: string[]; data_dir: string | null; boots: number }
   journal_mode: string; test_label: string | null
+  public_demo?: boolean
 }
 export interface Preview { interpreted: Interpreted; validator: { status: string; checks: Check[]; clarifications: Clarification[] }; request: RequestDict | null }
 
@@ -152,11 +162,22 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   health: () => call<Health>('/healthz'),
   catalog: () => call<CatalogInfo>('/api/catalog'),
-  preview: (text: string) => call<Preview>('/api/interpret/preview', { method: 'POST', body: JSON.stringify({ text }) }),
-  create: (text: string, opts: { form?: unknown; review: boolean }) =>
+  preview: (text: string, datasetId?: string) =>
+    call<Preview>('/api/interpret/preview', { method: 'POST', body: JSON.stringify(datasetId ? { text, dataset_id: datasetId } : { text }) }),
+  create: (text: string, opts: { form?: unknown; review: boolean; datasetId?: string }) =>
     call<{ id: string; state: State }>('/api/analyses', {
-      method: 'POST', body: JSON.stringify({ text, form: opts.form, review_before_run: opts.review }),
+      method: 'POST',
+      body: JSON.stringify({ text, form: opts.form, review_before_run: opts.review, ...(opts.datasetId ? { dataset_id: opts.datasetId } : {}) }),
     }),
+  datasets: () => call<{ datasets: DatasetInfo[] }>('/api/datasets'),
+  dataset: (id: string) => call<DatasetInfo>(`/api/datasets/${id}`),
+  /** The file's bytes go up as they are; the server parses, validates and hashes them. */
+  uploadDataset: async (body: Blob | string): Promise<DatasetInfo> => {
+    const r = await fetch('/api/datasets', { method: 'POST', body, headers: { 'Content-Type': 'application/json' } })
+    const out = await r.json().catch(() => ({}))
+    if (!r.ok) throw new ApiError(r.status, (out as UploadRejected).code || (out as { error?: string }).error || 'ERROR', (out as { message?: string }).message || `upload failed (${r.status})`)
+    return out as DatasetInfo
+  },
   get: (id: string) => call<Summary>(`/api/analyses/${id}`),
   report: (id: string) => call<Report>(`/api/analyses/${id}/report?format=json`),
   claims: (id: string) => call<{ analysis_id: string; claims: Claim[] }>(`/api/analyses/${id}/claims`),

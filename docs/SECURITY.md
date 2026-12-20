@@ -31,6 +31,24 @@ between questions, so most agentic attack paths have nothing to reach.
 - Misconfiguration stops the server at startup instead of running unprotected.
 - History is ephemeral on the demo: it is cleared on restart.
 
+## Uploaded simulation results
+
+- One documented format (`docs/IMPORT_FORMAT.md`), read from the raw request body before anything else: 64 KB at
+  most, strict JSON (duplicate keys, NaN and Infinity refused), nesting at most 4 levels, every key and character set
+  defined. A refused file is never stored and the message never repeats its text.
+- The model never sees the file's text. Labels become "uploaded run R080" in the model's input, the simulator note is
+  never sent, and the prompts' scenario and configuration names are rewritten to the file's ids.
+  `tests/test_byo_upload.py` uploads injection text in every free-text field and checks every prompt and message.
+- Ownership: a file belongs to the visitor session that uploaded it; any other visitor, including one that uploads the
+  same bytes, gets 404 for its id, its analyses and its bundle. 3 files per visitor, 200 in all (oldest deleted first),
+  each deleted 24 hours after upload. Analyses of uploads are never resumed by the built-in orchestrator after a
+  restart: they end as failed with code `RESTARTED`.
+- Spend: model calls for uploads reserve against their own caps (1.00 USD in total, 0.05 USD per visitor address per
+  24 hours) inside the deployment cap, and their answers are never shared through the response cache. Over a cap, the
+  question is answered without the model.
+- Upload, list and read endpoints exist in public demo mode only; the local server and the MCP endpoint keep the
+  built-in catalogue.
+
 ## Evaluation integrity
 
 The held-out set's hash was committed before any prompt tuning or model call. The evaluation code refuses to open

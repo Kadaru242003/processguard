@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -510,6 +511,21 @@ class Http(unittest.TestCase):
         code, _, _ = self.s.req("POST", "/api/analyses", {"text": AMMONIA, "dataset_id": ds["id"]}, token=tok)
         self.assertEqual(code, 404)
 
+    def test_datasets_are_deleted_after_24_hours_and_answers_say_so(self):
+        import time
+        ds, tok = self.mine()
+        self.assertLessEqual(ds["expires_at"], time.time() + 24 * 3600 + 5)
+        aid, _, _ = self.s.create(AMMONIA, token=tok, dataset_id=ds["id"])
+        self.s.wait(aid, tok, ("COMPLETED", "COMPLETED_FALLBACK", "FAILED", "REJECTED_UNSUPPORTED"))
+        self.s.store.x("UPDATE datasets SET expires_at=0")
+        self.s.app._byo.clear()
+        self.assertEqual(self.s.req("GET", "/api/datasets", token=tok)[1]["datasets"], [])
+        self.assertEqual(self.s.store.q("SELECT COUNT(*) FROM datasets")[0][0], 0)     # really deleted
+        self.assertEqual(self.s.req("GET", f"/api/analyses/{aid}", token=tok)[0], 200)  # the answer is kept
+        code, b, _ = self.s.req("GET", f"/api/analyses/{aid}/bundle", token=tok)
+        self.assertEqual((code, b["error"]), (410, "DATASET_EXPIRED"))
+        self.assertEqual(self.s.req("POST", f"/api/analyses/{aid}/rerun", {}, token=tok)[0], 410)
+
     def test_unfinished_upload_analyses_fail_on_restart(self):
         ds, tok = self.mine()
         aid, _, _ = self.s.create(AMMONIA, token=tok, dataset_id=ds["id"], review=True)
@@ -534,3 +550,90 @@ class Http(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ================================================================================ offline re-check and the CLI
+class OfflineCheck(unittest.TestCase):
+    def bundle(self, raw=FOUR, q=AMMONIA):
+        from processguard.byo import ask
+        return ask(raw, q, provider=MockProvider())["bundle"]
+
+    def run_check(self, b):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import verify_bundle
+        return {r["name"]: r["ok"] for r in verify_bundle.check(b)}
+
+    def test_an_upload_bundle_passes_every_check(self):
+        for raw in (FOUR, FIVE):
+            for q in QUESTIONS:
+                rows = self.run_check(self.bundle(raw, q))
+                self.assertNotIn(False, rows.values(), (q, rows))
+                self.assertTrue(rows["Evidence"] and rows["Recompute"], (q, rows))
+
+    def test_a_changed_value_or_claim_is_caught(self):
+        b = self.bundle()
+        b["dataset"]["body"]["values"]["R140/A"]["viol_days_SNH"] = 0.5
+        self.assertFalse(self.run_check(b)["Evidence"])
+        b = self.bundle()
+        c = next(c for c in b["claims"] if c["type"] == "metric_value")
+        c["value"] = c["value"] + 1
+        rows = self.run_check(b)
+        self.assertFalse(rows["Source values"])
+        self.assertFalse(rows["Recompute"])
+
+    def test_cli_answers_and_refuses(self):
+        from processguard import byo
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "bad.json"
+            bad.write_text("{nope")
+            self.assertEqual(byo.main([str(bad), "Compare R080 and R140 on OCI."]), 2)
+            out = Path(d) / "bundle.json"
+            env = {k: v for k, v in os.environ.items() if k not in ("HF_TOKEN", "PG_LLM_MODE", "PG_FAULT_INJECTION")}
+            with unittest.mock.patch.dict(os.environ, env, clear=True):
+                code = byo.main([str(UPLOADS / "sweep_four_levels.json"), "Compare R080 and R140 on OCI.",
+                                 "--bundle", str(out), "--json"])
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(out.read_text())["dataset"]["sha256"],
+                             json.loads((UPLOADS.parent / "UPLOADS_SHA256.json").read_text())["sweep_four_levels.json"])
+
+
+class FormatDocument(unittest.TestCase):
+    def test_schema_file_is_generated_from_the_code(self):
+        self.assertEqual(json.loads((ROOT / "docs" / "import_format.schema.json").read_text()), upload.json_schema())
+
+    def test_schema_accepts_the_challenge_files(self):
+        try:
+            import jsonschema
+        except ImportError:
+            self.skipTest("jsonschema is not installed (optional)")
+        schema = upload.json_schema()
+        jsonschema.Draft202012Validator.check_schema(schema)
+        for raw in (FOUR, FIVE, HOSTILE):
+            jsonschema.validate(json.loads(raw), schema)
+
+    def test_format_document_names_every_refusal_code(self):
+        doc_text = (ROOT / "docs" / "IMPORT_FORMAT.md").read_text()
+        codes = set(re.findall(r'UploadError\("([A-Z_]+)"', (ROOT / "processguard" / "upload.py").read_text()))
+        codes |= {"TOO_MANY_DATASETS"}
+        for c in sorted(codes):
+            self.assertIn(f"`{c}`", doc_text, c)
+
+
+class BudgetFallback(unittest.TestCase):
+    def test_an_exhausted_upload_budget_still_answers_without_the_model(self):
+        from processguard.providers import LLMError
+
+        class Broke(MockProvider):
+            name, model = "hf-test", "pinned"
+
+            def generate_structured(self, *a, **kw):
+                raise LLMError("BUDGET_EXCEEDED", "upload cap reached")
+
+        store, orch, aid = run_upload(FOUR, AMMONIA, Broke())
+        a = store.get(aid)
+        self.assertEqual(a["state"], "COMPLETED_FALLBACK")
+        self.assertEqual(json.loads(a["outcome_json"])["best"], "R140")
+        calls = store.llm_calls(aid)
+        self.assertTrue(calls)
+        self.assertTrue(all(c["error_code"] == "BUDGET_EXCEEDED" for c in calls))
+        self.assertEqual(len([c for c in calls if c["stage"] == "interpret"]), 1)   # not retried

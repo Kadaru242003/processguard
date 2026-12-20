@@ -19,6 +19,11 @@ The checks use only this repository and the Python standard library. Nothing is 
                       the final report is exactly the deterministic report plus that explanation. A withheld one is
                       reported as withheld.
 
+A bundle from an analysis of uploaded results (bring your own runs) carries the normalized dataset. Check 2 then
+re-validates that dataset with this repo's import code and confirms that its SHA-256 is the hash every claim cites, and
+checks 3 to 6 run against it instead of the built-in catalog. The values themselves are the uploader's and are not
+checked: this only proves that the answer follows from that file.
+
 Exit code 0 when every check passes, 1 when any fails, 2 when the file cannot be read.
 """
 from __future__ import annotations
@@ -33,6 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from processguard import dataset_context, upload  # noqa: E402
 from processguard.analysis import run_analysis  # noqa: E402
 from processguard.catalog import VENDORED_RESULTS, Catalog, canonical_json, sha256_file  # noqa: E402
 from processguard.explain import render_explanation  # noqa: E402
@@ -76,12 +82,35 @@ def check(bundle: dict, expect: str | None = None, cat: Catalog | None = None) -
     else:
         add("Bundle hash", True, f"sha256 {h[:16]}... (compare the first 8 characters with the id on the page)")
 
+    ds = bundle.get("dataset")
+    if ds is not None:   # an analysis of uploaded results: re-validate the file and use it as the catalog
+        try:
+            body = ds["body"]
+            norm = upload.validate({k: v for k, v in body.items() if k != "limits_basis"})   # derived on import
+            if norm != body:
+                raise upload.UploadError("NOT_NORMALIZED", "the dataset is not in the normalized form the import makes")
+            digest = upload.dataset_sha256(norm)
+        except (upload.UploadError, KeyError, TypeError) as e:
+            add("Evidence", False, f"the uploaded dataset in the bundle does not validate: {e}")
+            return rows
+        ok = digest == ds.get("sha256") == bundle["catalog_sha256"]
+        add("Evidence", ok, f"uploaded dataset {digest[:12]} re-validated; " +
+            ("its hash is the one every claim cites" if ok else "its hash does not match the bundle"))
+        if not ok:
+            return rows
+        cat, info, ids = upload.build_catalog(norm, ds["id"], digest)
+        with dataset_context.use(info, ids):
+            return _rest(bundle, cat, rows, add, norm)
     cat = cat or Catalog.load()
     same_catalog = bundle["catalog_sha256"] == cat.content_sha256
     add("Evidence", same_catalog, f"catalog {bundle['catalog_sha256'][:12]}" +
         (" is this repo's catalog" if same_catalog else f", but this repo has {cat.content_sha256[:12]}"))
     if not same_catalog:
         return rows
+    return _rest(bundle, cat, rows, add, None)
+
+
+def _rest(bundle: dict, cat: Catalog, rows: list, add, uploaded: dict | None) -> list[dict]:
 
     if bundle["request"] is None:
         add("Recompute", None, f"nothing was computed (state {bundle['state']})")
@@ -94,7 +123,9 @@ def check(bundle: dict, expect: str | None = None, cat: Catalog | None = None) -
         if c.get("type") != "metric_value":
             continue
         name = c["source_file"]
-        if name not in src_cache:
+        if uploaded is not None:
+            src_cache[name] = uploaded
+        elif name not in src_cache:
             # The vendored copy of the source file; Catalog.load() already refused it unless its SHA-256 matches.
             if c["source_sha256"] != sha256_file(VENDORED_RESULTS):
                 bad.append(f"{c['claim_id']} cites a source file this repo does not hold ({name})")

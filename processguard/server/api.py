@@ -44,6 +44,10 @@ STATIC_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 TEST_LABEL = "TEST: fault injection"
 
 
+class DatasetGone(LookupError):
+    """The uploaded dataset an analysis ran on has been deleted (24 hours after upload)."""
+
+
 class Busy(RuntimeError):
     pass
 
@@ -122,6 +126,7 @@ class App:
         self.started = time.time()
         self._byo: dict = {}           # dataset id -> UploadOrchestrator (public mode; bounded, rebuilt on demand)
         if store.public_demo:
+            self.store.dataset_expire(self.DATASETS_TOTAL)
             self._fail_unfinished_uploads()
         self.resumed = self.orch.resume_incomplete()  # restart recovery
         if public is not None and public.examples:
@@ -130,6 +135,7 @@ class App:
     # ------------------------------------------------------------------ bring your own runs (Dec 19)
     DATASETS_PER_VISITOR = 3
     DATASETS_TOTAL = 200
+    DATASET_TTL_S = 24 * 3600   # an uploaded dataset is deleted after 24 hours (sooner if the session ends first)
 
     def _fail_unfinished_uploads(self):
         """Analyses of uploaded data are not resumed after a restart (the built-in orchestrator must never run them):
@@ -149,10 +155,11 @@ class App:
         self.store.dataset_expire(self.DATASETS_TOTAL - 1)
         if len(self.store.dataset_list(owner)) >= self.DATASETS_PER_VISITOR:
             raise upload.UploadError("TOO_MANY_DATASETS", f"at most {self.DATASETS_PER_VISITOR} uploaded datasets per "
-                                     "visitor at a time; they are deleted when your session ends")
+                                     "visitor at a time; each is deleted 24 hours after upload")
         ds_id = "ds_" + uuid.uuid4().hex[:16]
         self.store.dataset_insert(ds_id, owner, hashlib.sha256(client.encode()).hexdigest(), digest,
-                                  json.dumps(norm, sort_keys=True, separators=(",", ":")), self.public.ttl_s)
+                                  json.dumps(norm, sort_keys=True, separators=(",", ":")),
+                                  min(self.DATASET_TTL_S, self.public.ttl_s))
         return self.dataset_summary(ds_id)
 
     def dataset_summary(self, ds_id: str) -> dict | None:
@@ -164,7 +171,7 @@ class App:
                 "format": norm["format"], "scenarios": norm["scenarios"],
                 "configs": [c["key"] for c in norm["configs"]], "metrics": sorted(norm["units"]),
                 "limits_basis": norm["limits_basis"], "effluent_limits_g_m3": norm["effluent_limits_g_m3"],
-                "simulation_only": True,
+                "simulation_only": True, "expires_at": row["expires_at"],
                 "notice": "Your uploaded simulation results, not checked by ProcessGuard. Simulation only, not plant "
                           "data; not for operating a real plant."}
 
@@ -182,7 +189,7 @@ class App:
         from .orchestrator import UploadOrchestrator
         row = self.store.dataset_get(ds_id)
         if row is None:
-            raise LookupError(ds_id)
+            raise DatasetGone(ds_id)
         norm = json.loads(row["body"])
         cat, info, ids = upload.build_catalog(norm, ds_id, row["sha256"])
         provider = copy.copy(self.orch.provider)
@@ -405,7 +412,7 @@ def make_handler(app: App):
                 return self._err(404, "NOT_FOUND", path)
             if not f.is_file():
                 # Only the app's own routes fall back to the SPA; anything else stays a real 404.
-                if not re.fullmatch(r"/|/history|/tour|/a/an_[0-9a-f]{16}", path.split("?")[0]):
+                if not re.fullmatch(r"/|/history|/tour|/upload|/a/an_[0-9a-f]{16}", path.split("?")[0]):
                     return self._err(404, "NOT_FOUND", path)
                 f = root / "index.html"
             ctype = STATIC_TYPES.get(f.suffix, "application/octet-stream")
@@ -475,6 +482,7 @@ def make_handler(app: App):
                     if app.public is None:
                         return self._err(404, "NOT_FOUND", p)
                     owner = self._owner()
+                    app.store.dataset_expire(app.DATASETS_TOTAL)
                     rows = app.store.dataset_list(owner) if owner else []
                     return self._send(200, {"datasets": [app.dataset_summary(r["id"]) for r in rows]})
                 m = re.fullmatch(r"/api/datasets/(ds_[0-9a-f]{16})", p)
@@ -565,6 +573,9 @@ def make_handler(app: App):
                         return self._sse(aid, last, tmo)
                     finally:
                         app.limiter.close_stream(client)
+            except DatasetGone:   # an uploaded dataset that was deleted (24 hours after upload)
+                return self._err(410, "DATASET_EXPIRED", "the uploaded file for this analysis was deleted 24 hours "
+                                                        "after upload; the answer above is kept")
             except Exception as e:  # noqa: BLE001
                 return self._err(500, "INTERNAL", f"{type(e).__name__}: {e}")
 
@@ -711,6 +722,9 @@ def make_handler(app: App):
                     return self._send(202, {"id": aid, "state": "AWAITING_CLARIFICATION", "answered": True})
             except Busy:
                 return self._err(429, "BUDGET_EXCEEDED", "too many analyses in progress; retry later")
+            except DatasetGone:
+                return self._err(410, "DATASET_EXPIRED", "the uploaded file was deleted 24 hours after upload; "
+                                                        "upload it again to ask more")
             except ConflictError as e:
                 return self._err(409, "CONFLICT", str(e))
             except ValueError as e:

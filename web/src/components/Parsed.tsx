@@ -1,13 +1,13 @@
 import { ArrowRight, Prohibit, Question } from '@phosphor-icons/react'
 import type { Interpreted, RequestDict } from '../api'
-import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, OP_LABEL, UNSUPPORTED_LABEL, configOrigin, metricLabel } from '../labels'
+import { configInfo, CONFIG_ORIGIN_LABEL, OP_LABEL, UNSUPPORTED_LABEL, configOrigin, metricLabel } from '../labels'
 import { SpanHighlight, Tag } from '../ui'
 
 const UNIT: Record<string, string> = { EQI: 'kg PU/d', OCI: '', AE: 'kWh/d', PE: 'kWh/d', ME: 'kWh/d', energy_subtotal_AE_PE_ME: 'kWh/d' }
 const ORIGIN: Record<string, string> = { text: 'from your words', clarification: 'from your answer', form: 'from the builder' }
 
 /** "What will run": the structured request, shown before anything executes. */
-export function ParsedRequest({ text, interp, request, compact }: { text: string; interp: Interpreted | null; request: RequestDict | null; compact?: boolean }) {
+export function ParsedRequest({ text, interp, request, compact, uploaded }: { text: string; interp: Interpreted | null; request: RequestDict | null; compact?: boolean; uploaded?: boolean }) {
   if (!interp) return null
   const spans = [
     ...interp.constraints.map((c) => ({ span: c.source_span || '', tone: 'accent' as const })),
@@ -43,7 +43,7 @@ export function ParsedRequest({ text, interp, request, compact }: { text: string
         </dd>
         <dt className="text-muted">Configuration</dt>
         <dd>
-          {CONFIG_INFO[request?.config_id || interp.config_id || 'ref_1min'].title}
+          {configInfo(request?.config_id || interp.config_id || 'ref_1min', uploaded).title}
           <span className="block text-xs text-muted" data-testid="config-origin">{CONFIG_ORIGIN_LABEL[configOrigin(request, interp)]}</span>
         </dd>
         <dt className="text-muted">Scenarios</dt>

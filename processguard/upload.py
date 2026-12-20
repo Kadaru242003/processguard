@@ -326,3 +326,47 @@ def build_catalog(norm: dict, dataset_id: str, sha: str) -> tuple[Catalog, Uploa
                       limits_basis=norm["limits_basis"], limits=tuple((c, lim[c]) for c in comps),
                       config_keys=tuple(c["results_key"] for c in configs))
     return Catalog(data), info, ScenarioIds([s["id"] for s in norm["scenarios"]])
+
+
+# --------------------------------------------------------------------------------------------- documentation
+def json_schema() -> dict:
+    """A JSON Schema (draft 2020-12) of the format, generated from the rules above so the two cannot drift
+    (docs/import_format.schema.json is this, written out; a test keeps them equal). The schema cannot express every
+    rule (one value per listed metric, limits for each component with violation metrics, plausible ranges, the
+    BSM2 limits test); validate() is the authority and docs/IMPORT_FORMAT.md lists the rest."""
+    allowed = [m for m in METRICS if not METRICS[m].derived and m in CATALOG_METRIC_IDS]
+    num = {"type": "number"}
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://github.com/Kadaru242003/processguard/docs/import_format.schema.json",
+        "title": FORMAT, "type": "object", "additionalProperties": False,
+        "required": sorted(TOP_KEYS - {"simulator"}),
+        "properties": {
+            "format": {"const": FORMAT},
+            "protocol": {"const": "BSM2"},
+            "simulator": {"type": "string", "pattern": "^" + NOTE.pattern + "$"},
+            "evaluation_window_d": {"type": "object", "additionalProperties": False, "required": ["start_d", "span_d"],
+                                    "properties": {"start_d": {**num, "minimum": 0, "maximum": 1e5},
+                                                   "span_d": {**num, "minimum": 1, "maximum": 3660}}},
+            "effluent_limits_g_m3": {"type": "object", "additionalProperties": False,
+                                     "properties": {c: {**num, "exclusiveMinimum": 0, "maximum": 1e4}
+                                                    for c in VIOLATION_COMPONENTS}},
+            "units": {"type": "object", "additionalProperties": False, "required": list(REQUIRED_METRICS),
+                      "properties": {m: {"const": METRICS[m].unit or "dimensionless"} for m in allowed}},
+            "scenarios": {"type": "array", "minItems": MIN_SCENARIOS, "maxItems": MAX_SCENARIOS,
+                          "items": {"type": "object", "additionalProperties": False, "required": ["id", "label"],
+                                    "properties": {"id": {"type": "string", "pattern": "^" + SCENARIO_ID.pattern + "$"},
+                                                   "label": {"type": "string", "pattern": "^" + LABEL.pattern + "$"}}}},
+            "configs": {"type": "array", "minItems": 2, "maxItems": 2,
+                        "items": {"type": "object", "additionalProperties": False, "required": ["key", "timestep_min"],
+                                  "properties": {"key": {"enum": sorted(CONFIG_KEYS)},
+                                                 "timestep_min": {"enum": sorted(ts for _, ts in CONFIG_KEYS.values())}},
+                                  "oneOf": [{"properties": {"key": {"const": k}, "timestep_min": {"const": ts}}}
+                                            for k, (_, ts) in CONFIG_KEYS.items()]}},
+            "values": {"type": "object",
+                       "patternProperties": {"^[A-Z][0-9]{2,3}/[AB]$": {
+                           "type": "object", "additionalProperties": False,
+                           "properties": {m: num for m in allowed}}},
+                       "additionalProperties": False},
+        },
+    }

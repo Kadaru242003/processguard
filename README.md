@@ -165,6 +165,29 @@ How the card stays honest:
 - It screens 21 points; it is not an optimizer. The best passing level is the best of those 21, not an optimum, and
   the card says so.
 
+## Screen your own simulation results
+
+The live demo's "Your results" page takes a results file you simulated yourself and runs it through the same pipeline:
+the same question grammar and model contract, decisions in code, claims with JSON pointers into your file, and the same
+verifier on the explanation. Offline, `python3 -m processguard.byo FILE "QUESTION"` does the same with nothing stored.
+The format, every refusal code and what is and is not claimed are in [docs/IMPORT_FORMAT.md](docs/IMPORT_FORMAT.md).
+
+How an upload stays safe and honest:
+
+- One documented format (`processguard-runs/1`, JSON Schema in `docs/import_format.schema.json`), parsed strictly:
+  64 KB at most, no duplicate keys, no NaN, units checked against the metric registry and never converted, plausible
+  ranges, and both a 1-minute and a 15-minute result for every scenario so every answer says whether it holds at both.
+- BSM2 effluent limits are applied only when the file declares exactly those limits; otherwise the answer says it used
+  the file's own limits and cannot be compared with the built-in runs.
+- The normalized file is hashed; the hash is the source hash of every claim, and `tools/verify_bundle.py` re-validates
+  the file inside an evidence bundle and recomputes the answer from it.
+- Nothing written in the file (labels, the simulator note) reaches the model, which sees scenario ids and metric names
+  only. A test uploads labels full of prompt-injection text and checks that no prompt contains them and the answer is
+  identical to the clean file's.
+- Each file is readable only by the visitor who uploaded it and is deleted after 24 hours. Questions about uploads have
+  their own model budget (1.00 USD in total, 0.05 USD per visitor per day) so the demo's budget cannot be used up.
+- Results are labelled as your simulation, not checked by ProcessGuard and not plant data.
+
 ## Measured results
 
 On 60 unseen questions, run once, DeepSeek inside ProcessGuard picked the right best scenario 14 of 15 times
@@ -353,6 +376,8 @@ More: [architecture](docs/ARCHITECTURE.md), [results on one page](docs/RESULTS.m
 | `PG_TRUSTED_PROXY_HOPS` | `0` | Reverse proxies in front of the app (public mode needs at least 1) |
 | `PG_RATE_LIMIT` | `on` | Per-client limits; `PG_RATE_LIMIT_WORK`, `_PREVIEW`, `_READ`, `_SSE_CONCURRENT` tune them |
 | `PG_PUBLIC_EXAMPLES` | off | `on` shows read-only example analyses to new visitors |
+| `PG_UPLOAD_CAP_USD` | `1.00` | Public mode: total model spend for questions about uploaded files, inside the deployment cap |
+| `PG_UPLOAD_VISITOR_DAILY_USD` | `0.05` | Public mode: model spend per visitor address per 24 hours for uploaded files |
 
 ## Error handling
 
@@ -375,6 +400,8 @@ space is exactly what was simulated. The scenario ids themselves are read from t
 build their id patterns from it, so a catalogue with other ids or more scenarios needs no code change. The model
 prompts in `processguard/prompts/` still describe the current three scenarios in their worked examples, so a new
 catalogue should come with a prompt review and a fresh development-set run before its numbers are quoted.
+For a quick look without redeploying, the same stages run on an uploaded file (see "Screen your own simulation
+results" above), with the prompts' scenario and configuration names rewritten to the file's own.
 
 ## Credits and third-party material
 
