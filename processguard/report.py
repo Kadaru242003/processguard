@@ -13,6 +13,7 @@ from .analysis import AnalysisResult
 from .catalog import Catalog
 from .metrics import METRICS
 from .statistics import disclosure, find_mentions
+from .completeness import SIDE_CODES, side_lines
 
 DYNAMIC_START = "<!-- dynamic:start -->"
 DYNAMIC_END = "<!-- dynamic:end -->"
@@ -46,6 +47,9 @@ UPLOAD_NOTICE = ("Uploaded simulation results, not checked by ProcessGuard: ever
 def render_report(cat: Catalog, a: AnalysisResult) -> str:
     req, out = a.request, a.outcome
     L: list[str] = []
+    if req.only_unsupported:  # Milestone 2: a decline begins with why nothing was computed
+        L.append(out.headline)
+        L.append("")
     L.append("# ProcessGuard decision report (deterministic)")
     L.append("")
     L.append("Research prototype. Simulation only. Screening of previously simulated operating scenarios; "
@@ -102,7 +106,13 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
         else:
             L.append("- Result: no ranking; a comparison needs at least two scenarios")
 
-    if req.unsupported:
+    if req.unsupported and not req.only_unsupported and all(u.code in SIDE_CODES for u in req.unsupported):
+        # Milestone 2: the one permitted partial answer, a complete answer beside side questions
+        L.append("")
+        L.append("## What this answer does not cover")
+        L.append("")
+        L += side_lines(req.unsupported)
+    elif req.unsupported:
         L.append("")
         L.append("## Not answerable from the tested scenarios")
         L.append("")

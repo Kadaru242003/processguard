@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from . import dataset_context
+from . import completeness, dataset_context
 from .catalog import DEFAULT_CONFIG, Catalog, UnsupportedConfigError, UnsupportedScenarioError
 from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instruction_spans, named_scenarios,
                         operative_scenarios, selected_scenarios, trusted_unsupported_spans)
@@ -137,13 +137,13 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     f6, kept, unsupported = [], [], list(interp.get("unsupported") or [])
     for c in cons:
         if c["metric"] not in METRICS or METRICS[c["metric"]].direction is None:
-            unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": c["source_span"],
+            unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": c["source_span"], "_src": "reader_metric",
                                 "explanation": f"{c['metric']} cannot be used as a constraint"})
             f6.append({"code": "MOVED_TO_UNSUPPORTED", "message": c["metric"]})
         elif not dataset_context.has_metric(c["metric"]):
             # Dec 19: an uploaded dataset may hold a subset of the metrics; a limit on one it lacks is declined by
             # name, like a quantity the built-in runs do not hold (always kept for the built-in catalogue)
-            unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": c["source_span"],
+            unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": c["source_span"], "_src": "reader_metric",
                                 "explanation": dataset_context.missing_metric_explanation(c["metric"])})
             f6.append({"code": "NOT_IN_UPLOAD", "message": c["metric"]})
         else:
@@ -195,12 +195,12 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     # A question that names a scenario is left to the bare-comparison rule and R10 below.
     if not (kept or obj or unsupported or clar or interp.get("comparison_requested") or interp.get("scenario_ids")
             or operative_scenarios(text)):
-        unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
+        unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text, "_src": "empty",
                             "explanation": "Nothing in the question could be checked against the stored runs."})
         f6.append({"code": "EMPTY_REQUEST_DECLINED", "message": "no constraint, goal or scenario was read"})
     if obj and obj.get("metric") in METRICS and not dataset_context.has_metric(obj["metric"]):
         unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": obj.get("source_span") or obj["metric"],
-                            "explanation": dataset_context.missing_metric_explanation(obj["metric"])})
+                            "_src": "reader_metric", "explanation": dataset_context.missing_metric_explanation(obj["metric"])})
         f6.append({"code": "NOT_IN_UPLOAD", "message": obj["metric"]})
         obj = None
     checks.append(_check("R6", f6))  # informational: not a rejection
@@ -302,6 +302,59 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                                              "would_run": sorted(ran)}})
     checks.append(_check("R10", f10))
 
+    # R12 request completeness (Milestone 2, Dec 20): one policy for every reader (processguard/completeness.py).
+    # Decline takes priority over asking and over a partial answer: a request whose computation needs something the
+    # data does not hold (a limit, a goal, a compared quantity, a statistic, a setting that was never simulated), whose
+    # named scenarios are all missing, or that asks only a side question, computes nothing. A mix of named scenarios
+    # that exist and ones that do not is asked about. Side questions beside a complete answer are reported as not
+    # assessed. Nothing is substituted: no other scenarios, metrics, statistics or objectives.
+    reading_ok = not any(c["status"] == "fail" and c["rule"] in ("R1", "R2", "R3", "R4", "R5", "R9") for c in checks)
+    for u in completeness.missing_metric_mentions(text):
+        if not any(u["source_span"] in (x.get("source_span") or "") for x in unsupported):
+            unsupported.append(u)
+    pol = completeness.classify(unsupported, text, reading_ok)
+    # a bare comparison computes something only when the question itself asks for one (the fixed grammar finds a
+    # comparison in its words) or names two or more scenarios the data holds; a reader's comparison flag alone on
+    # "Is T125 safe?" does not turn a side question into an answer
+    from .interpret import grammar_interpret
+    compares = bool(interp.get("comparison_requested")) and (
+        len(pol["valid_ids"]) >= 2 or bool(grammar_interpret(text).get("comparison_requested")))
+    computes = bool(kept8 or obj or compares)
+    f12 = []
+    if pol["compute"]:
+        f12.append({"code": "DECLINE_UNSUPPORTED_PART", "message": "; ".join(u.get("source_span", "") for u in pol["compute"])})
+    if pol["all_named_missing"]:
+        f12.append({"code": "DECLINE_NO_NAMED_SCENARIO", "message": ", ".join(pol["invalid_ids"])})
+    if pol["side"] and not computes and not clar and not pol["compute"] and not pol["all_named_missing"]:
+        f12.append({"code": "DECLINE_SIDE_QUESTION_ONLY", "message": "; ".join(u.get("source_span", "") for u in pol["side"])})
+    if f12:
+        items = list(unsupported)
+        for tok in pol["invalid_ids"]:
+            if not any(u.get("source_span", "").strip() == tok for u in items):
+                items.append({"code": "UNSIMULATED_SETTING", "source_span": tok})
+        declined = AnalysisRequest(
+            constraints=(), objective=None, scenario_ids=None, config_id=DEFAULT_CONFIG, config_origin="default",
+            unsupported=tuple(Unsupported(u["code"], u.get("source_span", "")) for u in items),
+            text=text, comparison_requested=False).validated(cat)
+        if clar:
+            f12.append({"code": "CLARIFICATION_SUPERSEDED", "message": f"{len(clar)} question(s) not asked: the request is declined"})
+        checks.append(_check("R12", f12))
+        checks.append(_check("R7", []))
+        checks.sort(key=lambda c: c["rule"])
+        return ValidatorReport("valid", checks, declined, [])
+    if pol["some_named_missing"]:
+        missing = sorted(pol["invalid_ids"])
+        clar = [c for c in clar if (c.get("pending") or {}).get("kind") != "scenarios"]
+        clar.append({"field": "form", "options": [], "source_span": missing[0],
+                     "question": f"The question names {', '.join(missing)}, which "
+                                 f"{'is' if len(missing) == 1 else 'are'} not in this data. It holds "
+                                 f"{completeness.current_ids().listed_and}. Please confirm the scenarios you mean in "
+                                 "the structured builder.",
+                     "pending": {"kind": "scenarios", "named": sorted(pol["valid_ids"]) + missing,
+                                 "would_run": sorted(pol["valid_ids"])}})
+        f12.append({"code": "ASK_SOME_NAMED_SCENARIOS_MISSING", "message": ", ".join(missing)})
+    checks.append(_check("R12", f12))
+
     # R7 pending clarifications: never a default threshold
     checks.append(_check("R7", [{"code": "CLARIFICATION_REQUIRED", "message": c["field"]} for c in clar]))
     checks.sort(key=lambda c: c["rule"])
@@ -380,7 +433,7 @@ def _r11_statistics(text, kept, obj, unsupported, clar):
         nonlocal blocked
         if not any(u.get("source_span") and (u["source_span"] in m.phrase or m.phrase in u["source_span"])
                    for u in unsupported):
-            unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": m.phrase,
+            unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": m.phrase, "_src": "statistic",
                                 "explanation": disclosure(m, bool(m.metric()) and dataset_context.has_metric(m.metric()))})
         f11.append({"code": "STATISTIC_NOT_AVAILABLE", "message": m.phrase})
         if limit:

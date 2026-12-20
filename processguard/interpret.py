@@ -67,6 +67,10 @@ def _foreign_id(ids) -> str:
 def _build_unsupported_patterns(ids):
     return [
         ("UNSIMULATED_SETTING", r"\bKLa\b[^.?!]*?\d[\d.]*|\b\d+(?:\.\d+)?\s*(?:x|×)\s*aeration|intermediate (?:aeration )?setting|interpolat\w*"
+                                # Milestone 2 (Dec 20): estimates between or beyond the simulated scenarios
+                                r"|\bhalf-?way\b|\bmid-?way\b|\bin-between\b|\buntested\b|\bnot (?:been )?(?:simulated|tested)\b"
+                                r"|\bextrapolat\w*|\bestimat\w*(?=[^.?!;]{0,60}\b(?:between|beyond|untested|half-?way|mid-?way|intermediate)\b)[^.?!;]{0,80}"
+                                r"|\bintermediate (?:aeration )?(?:level|value|point)\b"
                                 # Dec 17 (adversarial review): a scenario id or a timestep that was never simulated is
                                 # declined by name, never dropped silently ("S150", "5-minute configuration")
                                 rf"|{ids.unknown_id}|{_foreign_id(ids)}"
@@ -74,7 +78,10 @@ def _build_unsupported_patterns(ids):
         ("OPTIMIZATION", r"\boptim(?:al|um|i[sz]\w*)\b|best possible (?:KLa|setting|aeration)|find the best (?:KLa|aeration|setting)"),
         ("CLOSED_LOOP", r"\bDO set ?points?\b|closed[- ]loop|\bcontroller\b|\bPID\b|feedback control|dissolved oxygen control"),
         ("REAL_PLANT_SAFETY", r"\b(?:un)?safe(?:ly|ty)?\b|\bhazard\w*"),
-        ("COMPLIANCE", r"\bpermit\w*|\bcomplian\w*|\bregulat\w*|\blegal\w*|\blawful\w*|discharge licen[cs]e|\bEPA\b"),
+        ("COMPLIANCE", r"\bpermit\w*|\bcomplian\w*|\bregulat\w*|\blegal\w*|\blawful\w*|discharge licen[cs]e|\bEPA\b"
+                       # Milestone 2 (Dec 20): the law and the authorities in plain words
+                       r"|\b(?:the|any|our) laws?\b|\bby law\b|\ballowed to discharge\b|\bauthorit(?:y|ies)\b"
+                       r"|\benforcement\b"),
         ("OTHER_PLANT_OR_INFLUENT", r"\d[\d,]*\s*PE\b|population equivalent|(?:our|my) (?:own )?influent|different influent|another plant|other plants?"
                                     # Dec 18 (adversarial O03, O18, O19): the user's own plant, a lettered plant, or a
                                     # named plant ("at Blue Plains") is flagged, so the stored BSM2 runs never read as

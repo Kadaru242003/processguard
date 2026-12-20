@@ -97,7 +97,9 @@ def decide_outcome(req: AnalysisRequest, results: dict, materiality=None) -> Out
     """materiality(metric, a, b): tie tolerance (tools.delta); required for a bounded comparison."""
     cfg = req.config_id
     if req.only_unsupported:
-        return Outcome("NOT_ANSWERABLE", HEADLINES["NOT_ANSWERABLE"], [])
+        # Milestone 2: a decline says why, naming every unsupported part in the user's own words
+        from .completeness import decline_sentence
+        return Outcome("NOT_ANSWERABLE", decline_sentence(req.unsupported, req.text or ""), [])
     if not req.constraints:
         o = Outcome("COMPARISON_ONLY", HEADLINES["COMPARISON_ONLY"], list(req.scenario_ids))
         if req.objective is not None and "compare_scenarios" in results:

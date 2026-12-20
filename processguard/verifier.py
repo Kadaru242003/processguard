@@ -17,6 +17,7 @@ from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
 SECTION_IDS = ("summary", "constraints", "tradeoffs", "robustness", "next_steps")
 ASSERTION_KINDS = ("passes", "fails", "ranks_best", "dominated_by", "in_pareto_set", "sensitive")
 PH = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
+P95_NAME = re.compile(r"\b95(?:th)?[- ]?percentile\b|\bp95\b|\bninety[- ]fifth\b", re.I)
 PH_TOKEN = re.compile(r"^(C\d+)(?:\.([A-Za-z_]+))?$")
 ALLOWED_FIELDS = {"constraint_result": {"threshold", "exceedance", "margin"}, "sensitivity": set("ABCD")}
 # A bare value placeholder written as a limit: "{{C31}} limit", "{{C31}} d threshold", "limit of {{C31}}".
@@ -209,7 +210,8 @@ class Verifier:
         full_text = " ".join(seg["text"] for s in expl["sections"] for seg in s["segments"])
         n_ph = len(PH.findall(full_text))
         rules = [("V2", self.v2), ("V3", self.v3), ("V4", self.v4), ("V5", self.v5), ("V6", self.v6),
-                 ("V7", self.v7), ("V8", self.v8), ("V9", self.v9), ("V10", self.v10), ("V11", self.v11)]
+                 ("V7", self.v7), ("V8", self.v8), ("V9", self.v9), ("V10", self.v10), ("V11", self.v11),
+                 ("V12", self.v12)]
         for name, fn in rules:
             try:
                 f = fn(expl, units, full_text)
@@ -219,6 +221,27 @@ class Verifier:
         codes = sorted({x["code"] for c in checks for x in c["failures"]})
         return VerificationReport("fail" if codes else "pass", attempt, checks, n_ph, len(expl.get("assertions", [])),
                                   codes)
+
+    # V12 (Dec 20, carried forward from Milestone 1): a sentence citing a 95th-percentile value never calls it a mean or
+    # average, and a sentence citing a flow-weighted mean never calls it a percentile, median, peak or maximum. The
+    # whole explanation never says a percentile was used when the request used none.
+    STAT_MEAN_WORDS = re.compile(r"\b(?:mean|average|averaged|flow[- ]weighted)\b", re.I)
+    STAT_OTHER_WORDS = re.compile(r"\bpercentile\b|\bp95\b|\bmedian\b|\bpeak\b|\bmaximum\b|\bhighest (?:hourly|daily)\b", re.I)
+
+    def v12(self, expl, units, full_text):
+        f = []
+        used = {c.metric for c in self.req.constraints} | ({self.req.objective.metric} if self.req.objective else set())
+        for sec, i, sent, ids, refs, toks in units:
+            metrics = {c.metric_id or (c.constraint or {}).get("metric") for c in self._cited(ids, [])}
+            metrics.discard(None)
+            if any(m.startswith("p95_") for m in metrics) and self.STAT_MEAN_WORDS.search(sent):
+                f.append(_fail("STATISTIC_MISLABELED", f"a 95th-percentile value is called a mean: {sent[:120]!r}"))
+            elif any(m.startswith("fw_mean_") for m in metrics) and self.STAT_OTHER_WORDS.search(sent):
+                f.append(_fail("STATISTIC_MISLABELED", f"a flow-weighted mean is called another statistic: {sent[:120]!r}"))
+        if not any(m.startswith("p95_") for m in used) and re.search(r"\b95(?:th)?[- ]?percentile\b|\bp95\b", full_text, re.I) \
+                and not re.search(r"\bnot (?:calculated|in this data|held)\b", full_text, re.I):
+            f.append(_fail("STATISTIC_MISLABELED", "the explanation speaks of a 95th percentile the request did not use"))
+        return f
 
     def referenced(self, expl, full_text) -> set[str]:
         ids = {PH_TOKEN.match(t).group(1) for t in PH.findall(full_text) if PH_TOKEN.match(t)}
@@ -520,6 +543,10 @@ class Verifier:
             allowed_user |= set(re.findall(r"\d[\d,.]*\d|\d", u.source_span))
         for sid_, i, sent, ids, refs, toks in units:
             t = _whitelist().sub(" ", PH.sub(" ", sent))
+            # Dec 20 (CF1): naming the statistic the request uses is not a number ("95th percentile", "p95")
+            if any(m.startswith("p95_") for m in [c.metric for c in self.req.constraints] +
+                   ([self.req.objective.metric] if self.req.objective else [])):
+                t = P95_NAME.sub(" ", t)
             if _v11()[0].search(sent) and not ids:
                 for n in sorted(allowed_user, key=len, reverse=True):
                     t = re.sub(rf"(?<![\d.]){re.escape(n)}(?![\d])", " ", t)
