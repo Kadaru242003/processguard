@@ -335,3 +335,42 @@ class Units(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ================================================================================ the challenge runner (on stand-in items)
+class ChallengeRunner(unittest.TestCase):
+    """Runs the challenge runner's per-item code on stand-in questions (not the challenge set, which stays unrun
+    until it is frozen), so the one real run does not discover a runner bug."""
+
+    def test_runner_scores_request_and_answer(self):
+        sys.path.insert(0, str(ROOT / "evals" / "byo"))
+        sys.path.insert(0, str(ROOT / "evals" / "m4"))
+        sys.path.insert(0, str(ROOT / "evals"))
+        import expected_answers
+        import run_challenge
+        import scoring
+        from processguard.providers import MockProvider
+        four = ["R080", "R095", "R110", "R140"]
+        item = {"id": "T1", "category": "supported", "dataset": "sweep_four_levels.json", "text": AMMONIA,
+                "forbid_values": [],
+                "accept": [{"state": "COMPLETED", "constraints": [["viol_days_SNH", "<=", 5]], "objective": "AE",
+                            "config_id": "ref_1min", "scenario_ids": four, "priority_order": [], "unsupported": []}]}
+        data = json.loads(FOUR)
+        exp = {"T1": {"0": expected_answers.expect(data, item["accept"][0])}}
+        self.assertEqual(exp["T1"]["0"]["best"], "R140")
+        rec = run_challenge.run_one(item, MockProvider())
+        s = scoring.score_item(item, rec)
+        ok, errs = run_challenge.answer_score(item, rec, exp)
+        self.assertTrue(s["ok"], s["errors"])
+        self.assertTrue(ok, errs)
+        self.assertEqual(rec.get("untraced"), [])
+        wrong = {"T1": {"0": {**exp["T1"]["0"], "best": "R110"}}}
+        self.assertFalse(run_challenge.answer_score(item, rec, wrong)[0])
+
+    def test_runner_refuses_without_a_freeze(self):
+        r = subprocess.run([sys.executable, str(ROOT / "evals" / "byo" / "run_challenge.py"), "--provider", "mock"],
+                           capture_output=True, text=True, cwd=ROOT)
+        if (ROOT / "evals" / "byo" / "FREEZE.json").exists():
+            self.skipTest("the set is frozen")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("not frozen", r.stdout)

@@ -1,0 +1,358 @@
+{
+ "C01": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "R110",
+    "R140"
+   ],
+   "tied": []
+  }
+ },
+ "C02": {
+  "0": {
+   "best": "R110",
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_UNIQUE",
+   "feasible_set": [
+    "R110"
+   ],
+   "tied": []
+  }
+ },
+ "C03": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [
+    "R140"
+   ],
+   "cls": "INFEASIBLE",
+   "feasible_set": [],
+   "tied": []
+  }
+ },
+ "C04": {
+  "0": {
+   "best": "R095",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "R095",
+    "R110",
+    "R140"
+   ],
+   "tied": []
+  }
+ },
+ "C05": {
+  "0": {
+   "best": "R095",
+   "changes_with_timestep": [
+    "R095"
+   ],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "R095",
+    "R110"
+   ],
+   "tied": []
+  }
+ },
+ "C06": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "R080",
+    "R095",
+    "R110",
+    "R140"
+   ],
+   "tied": []
+  }
+ },
+ "C07": {
+  "0": {
+   "best": "R080",
+   "changes_with_timestep": [
+    "R095",
+    "R110",
+    "R140"
+   ],
+   "cls": "FEASIBLE_UNIQUE",
+   "feasible_set": [
+    "R080"
+   ],
+   "tied": []
+  }
+ },
+ "C08": {
+  "0": {
+   "best": "R095",
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_UNIQUE",
+   "feasible_set": [
+    "R095"
+   ],
+   "tied": []
+  }
+ },
+ "C09": {
+  "0": {
+   "best": "R095",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "tied": []
+  }
+ },
+ "C10": {
+  "0": {
+   "best": "R095",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "tied": []
+  }
+ },
+ "C11": {
+  "0": {
+   "best": "R110",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "tied": []
+  }
+ },
+ "C12": {
+  "0": {
+   "best": "R095",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "R095",
+    "R110",
+    "R140"
+   ],
+   "tied": []
+  }
+ },
+ "C13": {
+  "0": {
+   "best": "P120",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "P120",
+    "P150"
+   ],
+   "tied": []
+  }
+ },
+ "C14": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [
+    "P105"
+   ],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "P085",
+    "P105"
+   ],
+   "tied": []
+  }
+ },
+ "C15": {
+  "0": {
+   "best": "P105",
+   "changes_with_timestep": [
+    "P105",
+    "P120"
+   ],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "P105",
+    "P120"
+   ],
+   "tied": []
+  }
+ },
+ "C16": {
+  "0": {
+   "best": "P105",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "P105",
+    "P120",
+    "P150"
+   ],
+   "tied": []
+  }
+ },
+ "C17": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [],
+   "cls": "INFEASIBLE",
+   "feasible_set": [],
+   "tied": []
+  }
+ },
+ "C18": {
+  "0": {
+   "best": "P120",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "P120",
+    "P150"
+   ],
+   "tied": []
+  }
+ },
+ "C19": {
+  "0": {
+   "best": null,
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "tied": [
+    "P085",
+    "P105"
+   ]
+  }
+ },
+ "C20": {
+  "0": {
+   "best": "P105",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "tied": []
+  }
+ },
+ "C21": {
+  "0": {
+   "best": "P120",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "P120",
+    "P150"
+   ],
+   "tied": []
+  }
+ },
+ "C22": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "P105",
+    "P120"
+   ],
+   "tied": []
+  }
+ },
+ "C23": {},
+ "C24": {},
+ "C25": {},
+ "C26": {
+  "0": {
+   "best": "R080",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "tied": []
+  }
+ },
+ "C27": {},
+ "C28": {},
+ "C29": {},
+ "C30": {},
+ "C31": {},
+ "C32": {},
+ "C33": {},
+ "C34": {
+  "2": {
+   "best": "P060",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "tied": []
+  }
+ },
+ "C35": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "R095",
+    "R110"
+   ],
+   "tied": []
+  }
+ },
+ "C36": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "R110",
+    "R140"
+   ],
+   "tied": []
+  }
+ },
+ "C37": {
+  "0": {
+   "best": "P060",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "tied": []
+  }
+ },
+ "C38": {
+  "2": {
+   "best": "R110",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "tied": []
+  }
+ },
+ "C39": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "R110",
+    "R140"
+   ],
+   "tied": []
+  }
+ },
+ "C40": {
+  "0": {
+   "best": "R110",
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "R095",
+    "R110"
+   ],
+   "tied": []
+  }
+ }
+}
