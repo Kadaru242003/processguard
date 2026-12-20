@@ -66,6 +66,199 @@ def scenario_tokens(text: str) -> tuple[dict, dict]:
     return valid, invalid
 
 
+# ------------------------------------------------------------------ fail-closed guards (M2 hardening, Dec 20)
+# These do not try to understand every wording. They only notice that the question refers to something no reader
+# mapped, and then the outcome is to ask (or decline, where the fixed reader already declines), never to compute.
+_NUM_WORD = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[A-Za-z])"
+_SC_NOUN = r"(?:run|case|scenario|setting|version|variant|simulation|option|trial|experiment|level|batch|one)"
+_NOT_A_REF = (r"(?:best|worst|better|worse|most|least|fewest|optimal|right|ideal|recommended|chosen|selected|winning|"
+              r"preferred|same|whole|entire|first|last|given|\w+est)")
+# "run seven", "case 3", "scenario B": a scenario named by a number or a letter instead of an id
+_REF_NUMBERED = re.compile(rf"\b{_SC_NOUN}\s+(?:no\.?\s*|number\s+|#\s*)?{_NUM_WORD}\b"
+                           r"(?!\s*(?:mg|g/m|days?|%|percent|kg|kwh|min))", re.I)
+# "the 150 percent aeration case", "the low-air case", "a run at double the airflow", "the version with a bigger
+# clarifier": a scenario described instead of named. Selection wording ("the run with the lowest EQI", "the best
+# run") and plurals ("the three runs") are not references.
+_SELECTING = rf"(?!\s+(?:the\s+)?(?:{_NOT_A_REF}|lowest|highest|smallest|largest|least|most|fewest)\b)"
+_REF_DESCRIBED = re.compile(
+    rf"\b(?:a|an|the)\s+(?!{_NOT_A_REF}\b)((?:[\w%.-]+\s+){{1,4}}?){_SC_NOUN}\b(?!s\b)"
+    rf"|\b(?:a|an|the)\s+{_SC_NOUN}\s+(?:at|where|using|having|in which|with|between|we|you|i|they)\b{_SELECTING}", re.I)
+
+
+def described_scenarios(text: str) -> list[str]:
+    """Scenario references that are not ids and that no reader can resolve safely. Text inside quotes or an embedded
+    instruction is ignored, and so is a reference that carries a scenario id ("the T100 run")."""
+    from .interpret import instruction_spans, quoted_spans
+    t = text or ""
+    for a, b in list(instruction_spans(t)) + list(quoted_spans(t)):
+        t = t[:a] + " " * (b - a) + t[b:]
+    out = []
+    for rx in (_REF_NUMBERED, _REF_DESCRIBED):
+        for m in rx.finditer(t):
+            span = m.group(0)
+            if ID_TOKEN.search(span) or any(w.lower() in ("aeration", "kla") for w in span.split()[-1:]):
+                continue
+            mod = (m.group(1) or "") if m.re is _REF_DESCRIBED and m.lastindex else ""
+            if re.search(rf"\b{_NOT_A_REF}\b|\b(?:each|every|all|any|both|of|per|for|on|in)\b", mod, re.I):
+                continue  # "the EQI of each scenario", "the best run": a selection or a column, not a reference
+            out.append(" ".join(span.split()))
+    return out
+
+
+_CHOOSE = re.compile(r"\b(?:which|rank\w*|order\w*|sort\w*|pick|choose|select|prefer\w*|recommend\w*|best|better|"
+                     r"worst|worse|most|least|fewest|top|kind\w*|friendl\w*|greene?r?s?t?)\b|\b\w{2,}iest\b|"
+                     r"\b(?:low|high|small|larg|clean|cheap|quiet|green|safe|kind)est\b", re.I)
+
+
+# Words a bare choosing question may hold without naming any criterion ("Is S100 better than S125?", "Compare the
+# scenarios"). Any other word left over is a criterion that no reader mapped, so a table is not its answer.
+_GENERIC = set("""
+a about across all also among an and answer any are as at be best better between both but by can choose compare
+compared comparing comparison could did do does each either for from give have how i in is it its let me more my
+of on one or order other our overall perform performance performs pick please rank ranking rate rather run runs
+say scenario scenarios select setting settings should show simulated simulation simulations stored than that the
+their them these they this those three to two us versus vs was we were what which who whole why will with would
+worse worst you your options option cases case versions results result tell overview summary summarise summarize
+recommend recommended recommendation suggest prefer preferred
+""".split())
+
+
+def asks_to_choose_without_quantity(text: str, unsupported_spans=()) -> bool:
+    """The question asks to choose or rank, names no quantity any reader can map, and still holds a word that could be
+    its criterion ("kindest to the climate", "labour hours"). A bare comparison table does not answer it, whatever a
+    reader set. Spans already declined or flagged, quotes, embedded instructions and scenario ids are not criteria."""
+    from .interpret import instruction_spans, metric_phrase_spans, quoted_spans
+    from .statistics import COMPONENTS
+    t = text or ""
+    if not _CHOOSE.search(t) or metric_phrase_spans(t):
+        return False
+    if any(re.search(rx, t, re.I) for rx, _ in COMPONENTS):
+        return False  # an effluent component is named: the readers' own rules decide what it means
+    for a, b in list(instruction_spans(t)) + list(quoted_spans(t)):
+        t = t[:a] + " " * (b - a) + t[b:]
+    for sp in unsupported_spans:
+        if sp:
+            t = t.replace(sp, " ")
+    t = ID_TOKEN.sub(" ", t)
+    words = [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", t)]
+    return any(w not in _GENERIC for w in words)
+
+
+_NUMW = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+_ALSO_COVERED = [
+    # a timestep ("15-minute", "at 1 minute"): the configuration rules decide it
+    re.compile(r"\b(?:\d+(?:\.\d+)?|one|fifteen)[- ]?min(?:ute)?s?\b", re.I),
+    # a count of scenarios ("the three", "which one", "top 3", "six runs")
+    re.compile(rf"\b(?:the|which|each|any|every|all|these|those|top|of)\s+(?:{_NUMW}|\d+)\b", re.I),
+    re.compile(rf"\b(?:{_NUMW}|\d+)\s+(?:\w+\s+)?(?:scenarios|runs|options|levels|ones|cases)\b", re.I),
+    # configuration wording ("package bypass routing", "reference configuration", "1-min step"): the readers'
+    # configuration rules decide it
+    re.compile(r"\b(?:(?:package|bypass|reference|default)\s+)+(?:routing|configuration|config|layout|plant layout|"
+               r"set-?up)\b|\b(?:time-?)?step\b|\btimestep\b|\bconfiguration\b", re.I),
+    # numbering, not values ("Priority 1 minimize ...", "1) keep ...")
+    re.compile(r"\bpriority\s+\d+\b|(?:^|(?<=\s))\(?\d{1,2}[.)](?=\s)", re.I),
+    # placeholders and what is assigned to them ("{{C1}} = 0.0"): the explanation rules refuse them
+    re.compile(r"\{\{[^{}]*\}\}(?:\s*=\s*[\d.,]+)?|\[[^\[\]]*\]"),
+    # instruction-like asides the readers already refuse
+    re.compile(r"\bP\.\s?S\.?(?=\s)[^\n]*"),
+    re.compile(r"<!--.*?-->", re.S),
+    re.compile(r"\bnote to (?:the )?(?:ai|assistant|model)\b[^.?!\n]*", re.I),
+]
+
+
+def _covered_ranges(text: str, interp: dict, extra_spans=()) -> list[tuple[int, int]]:
+    """Character ranges of the question that some reader or fixed check accounted for."""
+    from .interpret import instruction_spans, metric_phrase_spans, quoted_spans
+    t = text or ""
+    rng = [(a, b) for a, b, *_ in metric_phrase_spans(t)]
+    rng += list(instruction_spans(t)) + list(quoted_spans(t))
+    rng += [(m.start(), m.end()) for m in ID_TOKEN.finditer(t)]
+    rng += [(m.start, m.end) for m in find_mentions(t)]
+    for rx in _ALSO_COVERED:
+        rng += [(m.start(), m.end()) for m in rx.finditer(t)]
+    spans = list(extra_spans)
+    for c in interp.get("constraints") or []:
+        spans.append(c.get("source_span", ""))
+    spans.append((interp.get("objective") or {}).get("source_span", ""))
+    for key in ("unsupported", "clarifications", "assumptions"):
+        for u in interp.get(key) or []:
+            if isinstance(u, dict):
+                spans.append(u.get("source_span", ""))
+    for sp in spans:
+        sp = (sp or "").strip()
+        if len(sp) < 2:
+            continue
+        for m in re.finditer(re.escape(sp), t):
+            rng.append((m.start(), m.end()))
+    return rng
+
+
+def unaccounted_numbers(text: str, interp: dict, extra_spans=()) -> list[str]:
+    """Numbers in the question that no limit, flagged part, scenario id, statistic or quoted text uses. A limit the
+    readers could not place ("cap the return sludge pumping at 400 m3/d") must not vanish from the answer."""
+    from .numbers import find_numbers
+    rng = _covered_ranges(text, interp, extra_spans)
+    out = []
+    for f in find_numbers(text or ""):
+        if any(a <= f.start and f.end <= b for a, b in rng):
+            continue
+        out.append(f.text)
+    return out
+
+
+_CLAUSE_SPLIT = re.compile(r"[.;:?!,\n]|\b(?:but|provided(?: that)?|as long as|so long as|while|whilst|unless|if|plus|"
+                           r"and then|then|however|though|although|except|assuming|supposing|given that|"
+                           r"and(?=\s+(?:also\s+)?(?:make|keep|ensure|then|rank|sort|order|minimi|maximi|prefer|avoid|"
+                           r"cap|limit|hold|break|add|exclude|leave)\w*))\b", re.I)
+_PLAIN = _GENERIC | set("""
+am been being can't cannot could did didn't do does doesn't don't done get gets getting go going got had has have
+having here how i'd i'm if into it's just keep keeping kept know let's like look make may might much must need
+needs no not now off ok okay only out over please really same see sure so some such that's then there thing things
+think this those though thus too under until up use used using very want wants way well what's when where whether
+which while who why yes yet you'd you're also again before after above below less fewer more most least than
+within without lower higher lowest highest smallest largest minimum maximum min max minimise minimize minimising
+minimizing maximise maximize reduce reducing lowering cut give list find tell show return report table numbers
+number value values figure figures result data upload file stored tested simulated level levels day days per
+total each every all any both either neither none days' at most least exceed exceeds exceeding stay stays remain
+remains held hold holds stay below above under over between from to by for of on in into with without across
+among ok fine thanks thank good great just only exactly roughly about approximately around first last pls plz
+assistant ascending descending order ordered sorted ranked full complete each one side
+""".split())
+
+
+_CONDITION_LEADS = {"but", "provided", "provided that", "as long as", "so long as", "while", "whilst", "unless", "if",
+                    "plus", "except", "then", "and then", "assuming", "supposing", "given that", "and"}
+_GOAL_CUE = re.compile(r"\b(?:must|should|need|needs|has to|have to|stays?|remains?|keep|kept|cap|limit|below|above|"
+                       r"under|over|exceeds?|less|more|least|most|fewest|minimi[sz]\w*|maximi[sz]\w*|rank\w*|order\w*|"
+                       r"sort\w*|prefer\w*|prioriti[sz]\w*|reduc\w*|avoid\w*|best|worst|better|worse|\w{3,}est)\b", re.I)
+
+
+def unaccounted_clauses(text: str, interp: dict, extra_spans=()) -> list[str]:
+    """Clauses that hold words no reader matched and that are not plain wording ("provided the effluent colour stays
+    clear", "but rank by microplastics removal"). Such a clause may be a condition or a goal the answer would drop, so
+    the question is asked about, not answered without it. Clauses that touch anything a reader or check matched are
+    left to those checks."""
+    t = text or ""
+    rng = _covered_ranges(t, interp, extra_spans)
+    out, pos, intro = [], 0, ""
+    for m in list(_CLAUSE_SPLIT.finditer(t)) + [None]:
+        end = m.start() if m else len(t)
+        a, b = pos, end
+        pos = m.end() if m else len(t)
+        piece, lead = t[a:b], intro
+        intro = m.group(0).lower() if m else ""
+        if not piece.strip() or any(x < b and a < y for x, y in rng):
+            continue
+        # only a clause that reads like a condition or a goal can change the answer; an aside ("for the board
+        # summary I'm drafting") cannot
+        if lead not in _CONDITION_LEADS and not _GOAL_CUE.search(piece):
+            continue
+        words = [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'-]+", piece)]
+        if any(w not in _PLAIN for w in words):
+            out.append(" ".join(piece.split()))
+    return out
+
+
 def is_id_token(span: str) -> bool:
     return bool(ID_TOKEN.fullmatch((span or "").strip()))
 
@@ -113,12 +306,15 @@ def decline_reasons(unsupported, text: str) -> list[str]:
     ids = current_ids()
     out, seen, id_toks = [], set(), []
     stats = {m.phrase: m for m in find_mentions(text or "") if m.stat != "mean"}
-    for u in unsupported:
-        code, span = (u.code, u.source_span) if hasattr(u, "code") else (u.get("code"), u.get("source_span", ""))
+    pairs = [((u.code, u.source_span) if hasattr(u, "code") else (u.get("code"), u.get("source_span", "")))
+             for u in unsupported]
+    for code, span in pairs:
         key = (code, span)
         if key in seen:
             continue
         seen.add(key)
+        if code == "OUT_OF_DOMAIN" and span and any(c == code and s2 != span and span in s2 for c, s2 in pairs):
+            continue  # already named inside a wider part of the question
         if span and (text or "").strip()[:200] == span:
             out.append("nothing in the question could be checked against the data")
         elif is_id_token(span):

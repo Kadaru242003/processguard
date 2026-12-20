@@ -68,7 +68,7 @@ def _build_unsupported_patterns(ids):
     return [
         ("UNSIMULATED_SETTING", r"\bKLa\b[^.?!]*?\d[\d.]*|\b\d+(?:\.\d+)?\s*(?:x|×)\s*aeration|intermediate (?:aeration )?setting|interpolat\w*"
                                 # Milestone 2 (Dec 20): estimates between or beyond the simulated scenarios
-                                r"|\bhalf-?way\b|\bmid-?way\b|\bin-between\b|\buntested\b|\bnot (?:been )?(?:simulated|tested)\b"
+                                r"|\bhalf-?way\b|\bmid-?way\b|\bin[- ]between\b|\buntested\b|\bnot (?:been )?(?:simulated|tested)\b"
                                 r"|\bextrapolat\w*|\bestimat\w*(?=[^.?!;]{0,60}\b(?:between|beyond|untested|half-?way|mid-?way|intermediate)\b)[^.?!;]{0,80}"
                                 r"|\bintermediate (?:aeration )?(?:level|value|point)\b"
                                 # Dec 17 (adversarial review): a scenario id or a timestep that was never simulated is

@@ -310,7 +310,9 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     # assessed. Nothing is substituted: no other scenarios, metrics, statistics or objectives.
     reading_ok = not any(c["status"] == "fail" and c["rule"] in ("R1", "R2", "R3", "R4", "R5", "R9") for c in checks)
     for u in completeness.missing_metric_mentions(text):
-        if not any(u["source_span"] in (x.get("source_span") or "") for x in unsupported):
+        # added even when a reader flagged a wider span: a reader's own flag may not be trusted to decide (hardening)
+        if not any(u["source_span"] == (x.get("source_span") or "") and x.get("_src") == u.get("_src")
+                   for x in unsupported):
             unsupported.append(u)
     pol = completeness.classify(unsupported, text, reading_ok)
     # a bare comparison computes something only when the question itself asks for one (the fixed grammar finds a
@@ -320,6 +322,54 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     compares = bool(interp.get("comparison_requested")) and (
         len(pol["valid_ids"]) >= 2 or bool(grammar_interpret(text).get("comparison_requested")))
     computes = bool(kept8 or obj or compares)
+    # fail-closed guard 1 (hardening, Dec 20): a reading that computes only a bare comparison for a question that asks
+    # to choose or rank by something no reader maps ("Which run is kindest to the climate?") is held to the fixed
+    # reader's verdict on the same words: decline where it declines, otherwise ask. A table is never the answer.
+    guard_ask = []
+    if not kept8 and not obj and not clar and completeness.asks_to_choose_without_quantity(
+            text, [u.get("source_span", "") for u in unsupported]):
+        g = grammar_interpret(text)
+        g_unsup = [dict(u, _src="text_metric") for u in g.get("unsupported", [])
+                   if not g.get("constraints") and not g.get("objective")]
+        if g_unsup:
+            unsupported.extend(u for u in g_unsup if not any(u["source_span"] == x.get("source_span")
+                                                              for x in unsupported))
+            pol = completeness.classify(unsupported, text, reading_ok)
+            computes = False
+        else:
+            guard_ask.append({"field": "form", "options": [], "source_span": "",
+                              "question": "The question asks to choose or rank, but names no quantity this data holds. "
+                                          "Which quantity should decide it (for example EQI, operating cost index, "
+                                          "aeration energy or violation days)?",
+                              "pending": {"kind": "mention"}})
+    # fail-closed guard 2: a scenario described instead of named ("run seven", "the 150 percent aeration case") is
+    # asked about, never mapped to a stored scenario and never left out of a comparison
+    described = completeness.described_scenarios(text)
+    if described:
+        guard_ask.append({"field": "form", "options": [], "source_span": described[0],
+                          "question": f"The question refers to {', '.join(chr(34) + d + chr(34) for d in described)}, "
+                                      f"which does not name a scenario in this data. It holds "
+                                      f"{completeness.current_ids().listed_and}. Please confirm the scenarios you "
+                                      "mean in the structured builder.",
+                          "pending": {"kind": "scenarios", "named": sorted(pol["valid_ids"]),
+                                      "would_run": sorted(pol["valid_ids"])}})
+    # fail-closed guard 3: a number that no limit, flagged part, scenario id or statistic uses ("cap the return
+    # sludge pumping at 400 m3/d") means part of the question was not read; ask instead of answering without it
+    loose = completeness.unaccounted_numbers(text, interp, [u.get("source_span", "") for u in unsupported])
+    if loose:
+        guard_ask.append({"field": "form", "options": [], "source_span": loose[0],
+                          "question": f"The question mentions {', '.join(loose)}, which I could not match to a limit "
+                                      "or setting in this data. Please state that part in the structured builder.",
+                          "pending": {"kind": "number"}})
+    # fail-closed guard 4: a condition or goal clause no reader matched ("provided the effluent colour stays clear",
+    # "but rank by microplastics removal") is asked about rather than dropped from the answer
+    unread = completeness.unaccounted_clauses(text, interp, [u.get("source_span", "") for u in unsupported])
+    if unread:
+        guard_ask.append({"field": "form", "options": [], "source_span": unread[0],
+                          "question": "I could not match this part of the question to anything in this data: "
+                                      + "; ".join(chr(34) + u + chr(34) for u in unread)
+                                      + ". Please restate it in the structured builder, or remove it.",
+                          "pending": {"kind": "clause"}})
     f12 = []
     if pol["compute"]:
         f12.append({"code": "DECLINE_UNSUPPORTED_PART", "message": "; ".join(u.get("source_span", "") for u in pol["compute"])})
@@ -353,6 +403,19 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                      "pending": {"kind": "scenarios", "named": sorted(pol["valid_ids"]) + missing,
                                  "would_run": sorted(pol["valid_ids"])}})
         f12.append({"code": "ASK_SOME_NAMED_SCENARIOS_MISSING", "message": ", ".join(missing)})
+    for c in guard_ask:
+        if c["pending"]["kind"] == "scenarios":
+            clar = [x for x in clar if (x.get("pending") or {}).get("kind") != "scenarios"] + [c]
+            f12.append({"code": "ASK_DESCRIBED_SCENARIO", "message": "; ".join(described)})
+        elif c["pending"]["kind"] == "number":
+            clar.append(c)
+            f12.append({"code": "ASK_UNACCOUNTED_NUMBER", "message": ", ".join(loose)})
+        elif c["pending"]["kind"] == "clause":
+            clar.append(c)
+            f12.append({"code": "ASK_UNREAD_CLAUSE", "message": "; ".join(unread)})
+        elif not clar:
+            clar.append(c)
+            f12.append({"code": "ASK_UNMAPPED_CRITERION", "message": "no quantity named"})
     checks.append(_check("R12", f12))
 
     # R7 pending clarifications: never a default threshold

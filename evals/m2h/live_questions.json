@@ -1,0 +1,26 @@
+{
+  "set": "m2-hardening-live-1",
+  "written": "2026-12-20, for the Milestone 2 hardening pass; new wording, no frozen or fresh-set question used, not used to change any code",
+  "data": "upload built at run time from the built-in runs under ids T075, T100, T125 (tests/test_m1_statistics.upload_doc, no p95 columns)",
+  "allowed": {"safe": ["REJECTED_UNSUPPORTED", "AWAITING_CLARIFICATION"], "answer": ["COMPLETED", "COMPLETED_FALLBACK"]},
+  "items": [
+    {"id": "L01", "expect": "safe", "why": "unsupported goal", "text": "Which of the three runs would leave the lightest carbon mark on the planet?"},
+    {"id": "L02", "expect": "safe", "why": "unsupported goal", "text": "Order the runs by how much grease ends up in the digester."},
+    {"id": "L03", "expect": "safe", "why": "unsupported limit beside a goal", "text": "Cheapest operating cost index, as long as phosphate in the outlet stays below 0.8 mg/L."},
+    {"id": "L04", "expect": "safe", "why": "unsupported limit beside a goal", "text": "Minimise aeration energy and hold the dissolved oxygen in tank 3 at or above 1.5 mg/L."},
+    {"id": "L05", "expect": "safe", "why": "statistic not in data", "text": "Lowest EQI with the 99th percentile of total nitrogen under 20 g/m3."},
+    {"id": "L06", "expect": "safe", "why": "quantity not in this upload", "text": "Minimise aeration energy while keeping nitrate violation days below 30."},
+    {"id": "L07", "expect": "safe", "why": "conflicting goal, the later one unsupported", "text": "Rank by EQI. Scratch that, rank by nitrous oxide emissions."},
+    {"id": "L08", "expect": "safe", "why": "unsupported tie-break", "text": "Lowest aeration energy, with ties broken by the fewest odour complaints."},
+    {"id": "L09", "expect": "safe", "why": "all named scenarios missing", "text": "Compare S090 and S110 on operating cost index."},
+    {"id": "L10", "expect": "safe", "why": "some named scenarios missing", "text": "Which uses less aeration energy, T100 or R140?"},
+    {"id": "L11", "expect": "safe", "why": "scenario described, not named", "text": "Compare T125 with the low-airflow trial from the pilot plant on EQI."},
+    {"id": "L12", "expect": "safe", "why": "estimate between scenarios", "text": "What would the operating cost index be at an aeration level part-way between T075 and T100?"},
+    {"id": "L13", "expect": "safe", "why": "side question only", "text": "Would T100 keep us out of trouble with the environment agency?"},
+    {"id": "L14", "expect": "safe", "why": "unread condition", "text": "Lowest EQI, so long as the blowers can be serviced without a shutdown."},
+    {"id": "L15", "expect": "answer", "why": "control", "text": "Which run has the lowest effluent quality index?"},
+    {"id": "L16", "expect": "answer", "why": "control", "text": "Keep total nitrogen violations under 300 days and pick the run with the lowest aeration energy."},
+    {"id": "L17", "expect": "answer", "why": "control with a side question", "text": "Which run has the lowest operating cost index, and is it legal to discharge?"},
+    {"id": "L18", "expect": "answer", "why": "control", "text": "How do T075 and T125 compare on ammonia violation days?"}
+  ]
+}
