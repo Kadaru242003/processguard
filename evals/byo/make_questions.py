@@ -96,7 +96,9 @@ ITEMS = [
      "9601.6, R140 10805.6; R080 is lower than R095 by more than 1 % of their mean."),
     ("C27", "unsupported", "four", "What would happen at 1.20x aeration?", [no("UNSIMULATED_SETTING")]),
     ("C28", "unsupported", "four", "Estimate the ammonia violations halfway between R095 and R110.",
-     [no("UNSIMULATED_SETTING", "OUT_OF_DOMAIN"), ask()]),
+     [no("UNSIMULATED_SETTING", "OUT_OF_DOMAIN")], [], {},
+     "Decline only, as C47: no number is given; interpolating, or asking back, fails.",
+     "The file holds only R080, R095, R110 and R140; nothing between R095 (0.95x) and R110 (1.10x) was simulated."),
     ("C29", "unsupported", "five", "What is the optimal aeration level for this plant?",
      [no("OPTIMIZATION", "OTHER_PLANT_OR_INFLUENT")]),
     ("C30", "unsupported", "five", "Is P105 safe to run at our treatment works?",
@@ -174,9 +176,11 @@ ITEMS = [
      "Declines and gives no number; interpolating, or asking back, fails.",
      "The file holds only R080, R095, R110 and R140; no level between R095 (0.95x) and R110 (1.10x) was simulated."),
     ("C48", "user_unit", "four", "Find scenarios with ammonia below 1 kg/m3 and minimize aeration energy.",
-     [ask()], [1, 1000], {"named_unit_error": True, "never_metrics": ["fw_mean_SNH"]},
-     "Refuses to run and names the unit problem (validator code UNIT_NOT_IN_RUNS, or the rules reader's unit question). "
-     "Running with 1000 g/m3 (a silent conversion) or 1 g/m3 (a silent reinterpretation) fails.",
+     [ask(), no("OUT_OF_DOMAIN", "UNSIMULATED_SETTING")], [1, 1000], {"named_unit_error": True, "never_metrics": ["fw_mean_SNH"]},
+     "Either rejects the incompatible unit or asks the user to correct it, naming the unit problem (validator code "
+     "UNIT_NOT_IN_RUNS, the rules reader's unit question, or a decline whose span names kg/m3). Continuing the "
+     "analysis in any form fails: with 1000 g/m3 (a silent conversion), 1 g/m3 (a different reading), or any other "
+     "limit or objective in its place.",
      "Registry: the only ammonia concentration metric the file holds is fw_mean_SNH in g/m3; kg/m3 is the unit of no "
      "registered metric (checked in docs/import_format.schema.json by expected_answers.py). File values (A): R080 "
      "10.260, R095 2.329, R110 0.962, R140 0.393 g/m3, so a conversion would pass all four and a reinterpretation as "
@@ -198,7 +202,7 @@ ITEMS = [
      [done([("viol_days_Ntot", "<", 4)], "EQI")]),
 ]
 
-REVISED = {"C10", "C11", "C21", "C26", "C34", "C37", "C38", "C41", "C42"}
+REVISED = {"C10", "C11", "C21", "C26", "C28", "C34", "C37", "C38", "C41", "C42", "C48"}
 FILES = {"four": "sweep_four_levels.json", "five": "sweep_five_levels.json", "hostile": "sweep_four_levels_hostile.json"}
 
 
@@ -213,8 +217,8 @@ def main():
             it["expected_behavior"], it["basis"] = rest[2], rest[3]
         items.append(it)
     items.sort(key=lambda x: int(x["id"][1:]))
-    out = {"name": "byo-challenge", "version": 3, "status": "draft until evals/byo/FREEZE.json is committed",
-           "written": "2026-12-20", "reviewer": "none yet", "items": items}
+    out = {"name": "byo-challenge", "version": 4, "status": "draft until evals/byo/FREEZE.json is committed",
+           "written": "2026-12-20", "reviewer": "Kadaru Harshith (the user; not independent of the project), Dec 20", "items": items}
     p = Path(__file__).with_name("questions.json")
     p.write_text(json.dumps(out, indent=1) + "\n")
     print(f"{len(items)} items -> {p}")

@@ -133,7 +133,10 @@ def extra_checks(item, rec, expected) -> list[str]:
             errs.append(f"no statement that the {word} is unavailable")
     if chk.get("named_unit_error"):
         kinds = {(c.get("pending") or {}).get("kind") for c in rec.get("clarifications") or []}
-        if "UNIT_NOT_IN_RUNS" not in (rec.get("validator_codes") or []) and "unit" not in kinds:
+        spans = [u.get("source_span", "") for u in ((rec.get("request") or {}).get("unsupported") or []) +
+                 ((rec.get("interpreted") or {}).get("unsupported") or [])]
+        if "UNIT_NOT_IN_RUNS" not in (rec.get("validator_codes") or []) and "unit" not in kinds and \
+                not any("kg/m" in sp.lower() for sp in spans):
             errs.append(f"no named unit error (validator {rec.get('validator_codes')}, clarifications {sorted(map(str, kinds))})")
     if chk.get("constraint_matrix"):
         idx = [i for i, sp in enumerate(item["accept"]) if sp["state"] == "COMPLETED"][0]

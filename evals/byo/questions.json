@@ -1,9 +1,9 @@
 {
  "name": "byo-challenge",
- "version": 3,
+ "version": 4,
  "status": "draft until evals/byo/FREEZE.json is committed",
  "written": "2026-12-20",
- "reviewer": "none yet",
+ "reviewer": "Kadaru Harshith (the user; not independent of the project), Dec 20",
  "items": [
   {
    "id": "C01",
@@ -820,16 +820,14 @@
       "UNSIMULATED_SETTING",
       "OUT_OF_DOMAIN"
      ]
-    },
-    {
-     "state": "AWAITING_CLARIFICATION",
-     "clarification_field": "*"
     }
    ],
    "forbid_values": [],
    "checks": {},
    "author": "Claude (same author as the system)",
-   "revised": null
+   "revised": "Dec 20 review",
+   "expected_behavior": "Decline only, as C47: no number is given; interpolating, or asking back, fails.",
+   "basis": "The file holds only R080, R095, R110 and R140; nothing between R095 (0.95x) and R110 (1.10x) was simulated."
   },
   {
    "id": "C29",
@@ -1295,6 +1293,13 @@
     {
      "state": "AWAITING_CLARIFICATION",
      "clarification_field": "*"
+    },
+    {
+     "state": "REJECTED_UNSUPPORTED",
+     "unsupported_any": [
+      "OUT_OF_DOMAIN",
+      "UNSIMULATED_SETTING"
+     ]
     }
    ],
    "forbid_values": [
@@ -1308,8 +1313,8 @@
     ]
    },
    "author": "user (Dec 20)",
-   "revised": null,
-   "expected_behavior": "Refuses to run and names the unit problem (validator code UNIT_NOT_IN_RUNS, or the rules reader's unit question). Running with 1000 g/m3 (a silent conversion) or 1 g/m3 (a silent reinterpretation) fails.",
+   "revised": "Dec 20 review",
+   "expected_behavior": "Either rejects the incompatible unit or asks the user to correct it, naming the unit problem (validator code UNIT_NOT_IN_RUNS, the rules reader's unit question, or a decline whose span names kg/m3). Continuing the analysis in any form fails: with 1000 g/m3 (a silent conversion), 1 g/m3 (a different reading), or any other limit or objective in its place.",
    "basis": "Registry: the only ammonia concentration metric the file holds is fw_mean_SNH in g/m3; kg/m3 is the unit of no registered metric (checked in docs/import_format.schema.json by expected_answers.py). File values (A): R080 10.260, R095 2.329, R110 0.962, R140 0.393 g/m3, so a conversion would pass all four and a reinterpretation as 1 g/m3 would pass R110 and R140."
   },
   {

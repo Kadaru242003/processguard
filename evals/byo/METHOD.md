@@ -1,6 +1,6 @@
 # Bring-your-own challenge set: how the expected answers are set
 
-Status: draft, unrun and unfrozen. Nothing in `evals/byo/` has been run against ProcessGuard.
+Status: version 4, the set to be frozen. Nothing in `evals/byo/` has been run against ProcessGuard.
 
 ## Files
 
@@ -38,7 +38,7 @@ Status: draft, unrun and unfrozen. Nothing in `evals/byo/` has been run against 
 - **Request**: `evals/m4/scoring.py`, unchanged, plus each item's checks (`checks` in `questions.json`): a complete
   ranking (C10), a decline whose span names the declined part (C26, C41, C42, C49), metrics that must never be used
   in place of the one asked for (C41, C42, C48), a report sentence saying the percentile is unavailable (C41, C42), a
-  named unit error (C48: validator code UNIT_NOT_IN_RUNS or the rules reader's unit question), and a pass or fail for
+  named unit error (C48: a rejection or a request to correct the unit; validator code UNIT_NOT_IN_RUNS, the rules reader's unit question, or a decline naming kg/m3; any continued analysis fails), and a pass or fail for
   every scenario and every limit matching the file (C50).
 - **Answer**: the outcome's class, passing set, best and tied scenarios equal `expected.json` for the accepted
   request that matched.
