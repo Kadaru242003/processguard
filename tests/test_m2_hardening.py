@@ -176,6 +176,35 @@ class SamePolicyForBothReaders(unittest.TestCase):
                 self.assertEqual(model_path(text, **reading), state(text)[0])
 
 
+class LiveDeepSeekReadings(unittest.TestCase):
+    """The two readings the live DeepSeek check (Dec 20, evals/m2h, 16/18) let compute, replayed exactly: the model
+    flagged a condition on the main goal with a side code, and the policy treated it as a side question."""
+
+    def test_flagged_conditions_on_the_main_goal_decline(self):
+        cases = [("Minimise aeration energy and hold the dissolved oxygen in tank 3 at or above 1.5 mg/L.",
+                  obj("AE", "Minimise aeration energy"), "CLOSED_LOOP",
+                  "hold the dissolved oxygen in tank 3 at or above 1.5 mg/L"),
+                 ("Lowest EQI, so long as the blowers can be serviced without a shutdown.",
+                  obj("EQI", "Lowest EQI"), "REAL_PLANT_SAFETY", "serviced without a shutdown")]
+        for text, objective, code, span in cases:
+            with self.subTest(text=text):
+                self.assertEqual(model_path(text, objective=objective,
+                                            unsupported=[{"code": code, "source_span": span}]), D)
+                self.assertIn(state(text)[0], SAFE)
+
+    def test_a_real_side_question_still_gets_its_answer(self):
+        text = "Which run has the lowest operating cost index, and is it legal to discharge?"
+        self.assertEqual(model_path(text, objective=obj("OCI", "lowest operating cost index"), comparison_requested=True,
+                                    unsupported=[{"code": "COMPLIANCE", "source_span": "legal to discharge"}]), C)
+        self.assertEqual(state(text)[0], C)
+
+    def test_condition_like(self):
+        t = "Lowest EQI, so long as the blowers can be serviced without a shutdown."
+        self.assertTrue(completeness.condition_like({"source_span": "serviced without a shutdown"}, t))
+        t = "Which run has the lowest EQI, and is it safe?"
+        self.assertFalse(completeness.condition_like({"source_span": "safe"}, t))
+
+
 class GuardUnits(unittest.TestCase):
     def test_described_scenarios(self):
         for t in ("Compare run seven and T100.", "the 150 percent aeration case", "a run at double the airflow",

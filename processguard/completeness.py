@@ -180,7 +180,7 @@ def _covered_ranges(text: str, interp: dict, extra_spans=()) -> list[tuple[int, 
     for c in interp.get("constraints") or []:
         spans.append(c.get("source_span", ""))
     spans.append((interp.get("objective") or {}).get("source_span", ""))
-    for key in ("unsupported", "clarifications", "assumptions"):
+    for key in ("clarifications", "assumptions"):  # unsupported spans come only from the caller, trusted ones
         for u in interp.get(key) or []:
             if isinstance(u, dict):
                 spans.append(u.get("source_span", ""))
@@ -263,6 +263,13 @@ def is_id_token(span: str) -> bool:
     return bool(ID_TOKEN.fullmatch((span or "").strip()))
 
 
+def _in_instruction(u: dict, text: str) -> bool:
+    from .interpret import instruction_spans
+    span = u.get("source_span", "")
+    i = (text or "").find(span) if span else -1
+    return i >= 0 and any(a <= i and i + len(span) <= b for a, b in instruction_spans(text))
+
+
 def _grounded(u: dict, text: str, reading_ok: bool) -> bool:
     """May this unsupported item decide the outcome? Items found in the question's own words always may: a fixed
     unsupported pattern, a statistic phrase, or the validator's own statistic rule. Items derived from the reader's
@@ -285,12 +292,37 @@ def _grounded(u: dict, text: str, reading_ok: bool) -> bool:
     return any(m.phrase in span or span in m.phrase for m in find_mentions(text) if m.stat != "mean") if span else False
 
 
+_LIMIT_IN_SPAN = re.compile(r"(?:at or (?:above|below)|above|below|under|over|less than|more than|at least|at most|"
+                            r"no (?:more|less|higher|lower) than|exceed\w*|within|between|<=|>=|<|>|=)\s*-?\d", re.I)
+
+
+def condition_like(u: dict, text: str) -> bool:
+    """A flagged part that sets a limit ("hold the dissolved oxygen at or above 1.5 mg/L") or sits in a condition
+    clause ("so long as the blowers can be serviced without a shutdown") is a condition on the main question, not a
+    side question, whatever code a reader gave it: the answer would be computed without it, so nothing is computed.
+    This is read from the question's own words, so it does not rest on trusting the reader's flag."""
+    span = (u.get("source_span") or "").strip()
+    if not span or span not in (text or "") or is_id_token(span):
+        return False
+    if _LIMIT_IN_SPAN.search(span):
+        return True
+    i = text.find(span)
+    head = text[:i]
+    cut = max((m.end() for m in re.finditer(r"[.;?!\n]", head)), default=0)
+    lead = head[cut:].lower()
+    return bool(re.search(r"\b(?:so long as|as long as|provided(?: that)?|on condition that|only if|unless|assuming|"
+                          r"supposing|given that|subject to|while (?:keeping|holding|making sure)|"
+                          r"(?:and|but) (?:also )?(?:hold|keep|make sure|ensure))\b[^.;?!]*$", lead))
+
+
 def classify(unsupported: list[dict], text: str, reading_ok: bool = True) -> dict:
     """Sort the unsupported items and the question's scenario tokens into the policy's conditions."""
     valid, invalid = scenario_tokens(text)
-    compute = [u for u in unsupported if u.get("code") in COMPUTE_CODES and not is_id_token(u.get("source_span", ""))
-               and _grounded(u, text, reading_ok)]
-    side = [u for u in unsupported if u.get("code") in SIDE_CODES and _grounded(u, text, reading_ok)]
+    compute = [u for u in unsupported if not is_id_token(u.get("source_span", "")) and (
+        (u.get("code") in COMPUTE_CODES and _grounded(u, text, reading_ok))
+        or (u.get("code") in SIDE_CODES and condition_like(u, text) and not _in_instruction(u, text)))]
+    side = [u for u in unsupported if u.get("code") in SIDE_CODES and _grounded(u, text, reading_ok)
+            and u not in compute]
     return {"compute": compute, "side": side, "valid_ids": valid, "invalid_ids": invalid,
             "all_named_missing": bool(invalid) and not valid,
             "some_named_missing": bool(invalid) and bool(valid)}

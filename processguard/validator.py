@@ -353,9 +353,13 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                                       "mean in the structured builder.",
                           "pending": {"kind": "scenarios", "named": sorted(pol["valid_ids"]),
                                       "would_run": sorted(pol["valid_ids"])}})
+    # the guards matter only when something would be computed; a reading that computes nothing is declined as before
+    would_compute = bool(kept8 or obj or interp.get("comparison_requested") or interp.get("scenario_ids"))
+    # only trusted flagged parts count as read: an untrusted flag over an unread condition must not silence guards 3, 4
+    trusted_spans = [u.get("source_span", "") for u in pol["compute"] + pol["side"]]
     # fail-closed guard 3: a number that no limit, flagged part, scenario id or statistic uses ("cap the return
     # sludge pumping at 400 m3/d") means part of the question was not read; ask instead of answering without it
-    loose = completeness.unaccounted_numbers(text, interp, [u.get("source_span", "") for u in unsupported])
+    loose = completeness.unaccounted_numbers(text, interp, trusted_spans) if would_compute else []
     if loose:
         guard_ask.append({"field": "form", "options": [], "source_span": loose[0],
                           "question": f"The question mentions {', '.join(loose)}, which I could not match to a limit "
@@ -363,7 +367,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                           "pending": {"kind": "number"}})
     # fail-closed guard 4: a condition or goal clause no reader matched ("provided the effluent colour stays clear",
     # "but rank by microplastics removal") is asked about rather than dropped from the answer
-    unread = completeness.unaccounted_clauses(text, interp, [u.get("source_span", "") for u in unsupported])
+    unread = completeness.unaccounted_clauses(text, interp, trusted_spans) if would_compute else []
     if unread:
         guard_ask.append({"field": "form", "options": [], "source_span": unread[0],
                           "question": "I could not match this part of the question to anything in this data: "
