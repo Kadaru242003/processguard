@@ -105,6 +105,29 @@ def answer_score(item, rec, expected):
     return (not errs) and match is not None, errs if match is not None else ["request did not match"] + errs
 
 
+def extra_checks(item, rec, expected) -> list[str]:
+    """The item's own checks beyond the M4 scoring (questions.json `checks`)."""
+    errs, chk = [], item.get("checks") or {}
+    req = rec.get("request") or {}
+    if chk.get("complete_ranking"):
+        idx = [i for i, sp in enumerate(item["accept"]) if sp["state"] == "COMPLETED"][0]
+        want = expected[item["id"]][str(idx)].get("order")
+        got = ((rec.get("outcome") or {}).get("comparison") or {}).get("order")
+        if got != want:
+            errs.append(f"ranking {got} != {want}")
+    for code, word in (chk.get("unsupported_span_contains") or {}).items():
+        spans = [u.get("source_span", "") for u in (req.get("unsupported") or []) + ((rec.get("interpreted") or {})
+                 .get("unsupported") or []) if u.get("code") == code]
+        if not any(word.lower() in sp.lower() for sp in spans):
+            errs.append(f"no {code} naming {word!r} (spans {spans})")
+    if rec.get("executed"):
+        used = {c["metric"] for c in req.get("constraints") or []} | {(req.get("objective") or {}).get("metric")}
+        bad = sorted(used & set(chk.get("never_metrics") or []))
+        if bad:
+            errs.append(f"executed with {bad}, which the question did not ask for")
+    return errs
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--provider", choices=["mock", "hf"], required=True)
@@ -150,6 +173,10 @@ def main() -> int:
         rec["cost_usd"] = round((ledger.totals()["committed_usd"] if ledger else 0.0) - spent0, 6)
         s = scoring.score_item(it, rec)
         s["answer_ok"], s["answer_errors"] = answer_score(it, rec, expected)
+        extra = extra_checks(it, rec, expected)
+        if extra:
+            s["ok"], s["model_ok"] = False, False
+            s["errors"] = s["errors"] + extra
         runs.append(rec)
         scored.append(s)
         print(f"{it['id']} {rec['state']:22} request {'ok ' if s['ok'] else 'NO '} answer "

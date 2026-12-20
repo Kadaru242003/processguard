@@ -367,6 +367,21 @@ class ChallengeRunner(unittest.TestCase):
         wrong = {"T1": {"0": {**exp["T1"]["0"], "best": "R110"}}}
         self.assertFalse(run_challenge.answer_score(item, rec, wrong)[0])
 
+    def test_extra_checks(self):
+        sys.path.insert(0, str(ROOT / "evals" / "byo"))
+        import run_challenge
+        item = {"id": "T2", "accept": [{"state": "COMPLETED"}],
+                "checks": {"complete_ranking": True, "never_metrics": ["fw_mean_SNH"],
+                           "unsupported_span_contains": {"OUT_OF_DOMAIN": "percentile"}}}
+        exp = {"T2": {"0": {"order": ["R095", "R110"]}}}
+        good = {"executed": True, "outcome": {"comparison": {"order": ["R095", "R110"]}},
+                "request": {"constraints": [], "objective": {"metric": "AE"},
+                            "unsupported": [{"code": "OUT_OF_DOMAIN", "source_span": "95th percentile of ammonia"}]}}
+        self.assertEqual(run_challenge.extra_checks(item, good, exp), [])
+        bad = {"executed": True, "outcome": {"comparison": {"order": ["R110", "R095"]}},
+               "request": {"constraints": [{"metric": "fw_mean_SNH"}], "objective": None, "unsupported": []}}
+        self.assertEqual(len(run_challenge.extra_checks(item, bad, exp)), 3)
+
     def test_runner_refuses_without_a_freeze(self):
         r = subprocess.run([sys.executable, str(ROOT / "evals" / "byo" / "run_challenge.py"), "--provider", "mock"],
                            capture_output=True, text=True, cwd=ROOT)

@@ -109,7 +109,18 @@
    "best": "R095",
    "cls": "COMPARISON_ONLY",
    "feasible_set": [],
-   "tied": []
+   "gaps_material": [
+    true
+   ],
+   "order": [
+    "R095",
+    "R140"
+   ],
+   "tied": [],
+   "values": {
+    "R095": 5845.633289731026,
+    "R140": 6044.684978025461
+   }
   }
  },
  "C10": {
@@ -117,7 +128,24 @@
    "best": "R095",
    "cls": "COMPARISON_ONLY",
    "feasible_set": [],
-   "tied": []
+   "gaps_material": [
+    true,
+    true,
+    true
+   ],
+   "order": [
+    "R095",
+    "R110",
+    "R140",
+    "R080"
+   ],
+   "tied": [],
+   "values": {
+    "R080": 73.68402777777794,
+    "R095": 0.2687500000000682,
+    "R110": 3.015972222222274,
+    "R140": 56.14305555555558
+   }
   }
  },
  "C11": {
@@ -125,7 +153,18 @@
    "best": "R110",
    "cls": "COMPARISON_ONLY",
    "feasible_set": [],
-   "tied": []
+   "gaps_material": [
+    true
+   ],
+   "order": [
+    "R110",
+    "R095"
+   ],
+   "tied": [],
+   "values": {
+    "R095": 69.52777777777749,
+    "R110": 10.801388888888766
+   }
   }
  },
  "C12": {
@@ -221,10 +260,30 @@
    "best": null,
    "cls": "COMPARISON_ONLY",
    "feasible_set": [],
+   "gaps_material": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "order": [
+    "P105",
+    "P085",
+    "P120",
+    "P150",
+    "P060"
+   ],
    "tied": [
     "P085",
     "P105"
-   ]
+   ],
+   "values": {
+    "P060": 363.98958333333337,
+    "P085": 1.1291666666667197,
+    "P105": 0.974999999999909,
+    "P120": 13.329166666666254,
+    "P150": 85.8493055555557
+   }
   }
  },
  "C20": {
@@ -232,7 +291,18 @@
    "best": "P105",
    "cls": "COMPARISON_ONLY",
    "feasible_set": [],
-   "tied": []
+   "gaps_material": [
+    true
+   ],
+   "order": [
+    "P105",
+    "P120"
+   ],
+   "tied": [],
+   "values": {
+    "P105": 5601.294945046042,
+    "P120": 5754.476338334635
+   }
   }
  },
  "C21": {
@@ -267,7 +337,24 @@
    "best": "R080",
    "cls": "COMPARISON_ONLY",
    "feasible_set": [],
-   "tied": []
+   "gaps_material": [
+    true,
+    true,
+    true
+   ],
+   "order": [
+    "R080",
+    "R095",
+    "R110",
+    "R140"
+   ],
+   "tied": [],
+   "values": {
+    "R080": 8359.148774379175,
+    "R095": 8992.84662619469,
+    "R110": 9601.551821794868,
+    "R140": 10805.583971935714
+   }
   }
  },
  "C27": {},
@@ -282,7 +369,27 @@
    "best": "P060",
    "cls": "COMPARISON_ONLY",
    "feasible_set": [],
-   "tied": []
+   "gaps_material": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "order": [
+    "P060",
+    "P085",
+    "P105",
+    "P120",
+    "P150"
+   ],
+   "tied": [],
+   "values": {
+    "P060": 2400.0,
+    "P085": 3400.0,
+    "P105": 4200.0,
+    "P120": 4800.0,
+    "P150": 6000.0
+   }
   }
  },
  "C35": {
@@ -311,20 +418,30 @@
    "tied": []
   }
  },
- "C37": {
-  "0": {
-   "best": "P060",
-   "cls": "COMPARISON_ONLY",
-   "feasible_set": [],
-   "tied": []
-  }
- },
+ "C37": {},
  "C38": {
   "2": {
    "best": "R110",
    "cls": "COMPARISON_ONLY",
    "feasible_set": [],
-   "tied": []
+   "gaps_material": [
+    true,
+    true,
+    true
+   ],
+   "order": [
+    "R110",
+    "R095",
+    "R140",
+    "R080"
+   ],
+   "tied": [],
+   "values": {
+    "R080": 10014.780766802378,
+    "R095": 5845.633289731026,
+    "R110": 5622.8689290162765,
+    "R140": 6044.684978025461
+   }
   }
  },
  "C39": {
@@ -344,6 +461,21 @@
  "C40": {
   "0": {
    "best": "R110",
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "R095",
+    "R110"
+   ],
+   "tied": []
+  }
+ },
+ "C41": {},
+ "C42": {
+  "0": {
+   "best": "R095",
    "changes_with_timestep": [
     "R110"
    ],

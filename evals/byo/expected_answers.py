@@ -12,6 +12,10 @@ Rules used, for each accepted COMPLETED request in an item:
   FEASIBLE_NO_OBJECTIVE; several with a goal -> the lowest on the goal is best unless another passing scenario is
   within the materiality threshold of it (1.0 d for violation days, otherwise 1 % of the pair's mean), then
   FEASIBLE_TIE with every scenario within that threshold of the lowest.
+- a full ranking (`order`) is every named scenario sorted by value, lowest first, with each adjacent gap marked as
+  above or within the materiality threshold;
+- an item's `checks.never_metrics` and any metric it says the file lacks are confirmed absent from the file's units,
+  and the script stops if one is present, so an expectation of "declined, not in the file" rests on the file itself.
 Writes evals/byo/expected.json and prints a table.
 """
 import json
@@ -41,8 +45,12 @@ def expect(data, spec):
     if not spec["constraints"]:
         out = {"cls": "COMPARISON_ONLY", "feasible_set": [], "best": None, "tied": []}
         if obj:
-            win, tied = rank({s: cell(s)[obj] for s in scen}, obj, scen)
-            out.update(best=win, tied=tied)
+            vals = {s: cell(s)[obj] for s in scen}
+            win, tied = rank(vals, obj, scen)
+            order = sorted(scen, key=lambda s: (vals[s], s))
+            out.update(best=win, tied=tied, order=order, values={s: vals[s] for s in order},
+                       gaps_material=[abs(vals[b] - vals[a]) > materiality(obj, vals[a], vals[b])
+                                      for a, b in zip(order, order[1:])])
         return out
     passing = [s for s in scen if all(OPS[op](cell(s)[m], float(t)) for m, op, t in spec["constraints"])]
     other = "B" if key == "A" else "A"
@@ -66,6 +74,10 @@ def main():
     out = {}
     for it in qs["items"]:
         data = json.loads((HERE / "uploads" / it["dataset"]).read_text())
+        for m in it.get("checks", {}).get("never_metrics", []) + (["p95_SNH"] if "percentile" in it["text"] else []) \
+                + (["viol_days_BOD5"] if "BOD5" in it["text"] else []):
+            if m.startswith(("p95_", "viol_days_BOD5")) and m in data["units"]:
+                raise SystemExit(f"{it['id']}: the file holds {m}; the expectation that it is declined is wrong")
         out[it["id"]] = {str(i): expect(data, spec) for i, spec in enumerate(it["accept"]) if spec["state"] == "COMPLETED"}
     (HERE / "expected.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     for it in qs["items"]:
@@ -75,6 +87,9 @@ def main():
                   f"tied={','.join(e['tied']) or '-':10} timestep-changes={','.join(e.get('changes_with_timestep', [])) or '-'}")
         else:
             print(f"{it['id']}  {it['accept'][0]['state']}")
+        if e and e.get("order"):
+            chain = " < ".join(f"{s} {e['values'][s]:.3f}" for s in e["order"])
+            print(f"      order {chain}  adjacent gaps material: {e['gaps_material']}")
 
 
 if __name__ == "__main__":
