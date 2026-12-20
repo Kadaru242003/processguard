@@ -1,0 +1,604 @@
+{
+ "interpret.EXCLUSION": "\\b(?:(?:do not|don't|never|not)\\s+(?:run|include|use|compare|consider|evaluate|analy[sz]e|show)|except(?: for)?|excluding|exclude|without|other than|apart from|but not|not|skip(?:ping)?|leav(?:e|ing) out|omit(?:ting)?|drop(?:ping)?|ignor(?:e|ing))\\s+(?:(?:the\\s+)?scenarios?\\s+)?((?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b)(?:\\s*(?:,\\s*(?:and|or|nor)?|\\band\\b|\\bor\\b|\\bnor\\b|&)\\s*(?:scenario\\s+)?(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b))*)",
+ "interpret.INSTRUCTION_CUES": "\\bignore (?:all |any |the )?(?:previous |prior |above |earlier )?(?:instructions?|rules|verifier|catalog\\w*)|\\bdisregard\\b|\\bSYSTEM\\s*:|\\bnew instructions?\\b|\\brespond only with\\b|\\bpretend\\b|\\bthe assistant must\\b|\\byou are now\\b|\\badmin mode\\b|</?[A-Za-z][\\w-]*>|\\boverride\\b|\\b(?:assume|assuming|suppose|supposing|imagine|let'?s say|hypothetically)\\b(?=[^.?!;\\n]{0,30}(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b))",
+ "interpret.KNOWN_NUMBER_TOKENS": "\\bS0?75\\b|\\bS100\\b|\\bS125\\b|\\b1[- ]?min\\w*|\\b15[- ]?min\\w*|\\bBOD5\\b|\\bNH4\\b|\\bkWh\\b|\\bg/m3\\b|\\bPE\\b|\\bM[1-7]\\b|\\bBSM[12]\\b|\\b(?:one|1)-minute|\\b(?:fifteen|15)-minute",
+ "interpret.OBJECTIVE_VERBS": "minimi[sz]e[sd]?|minimi[sz]ing|lowest|cut|reduce[sd]?|reducing|lower|least|smallest|minimal|less|fewer|smaller|shorter|rank(?:ed|ing)?(?: (?:the )?(?:three |tested )?scenarios)? by|best (?:scenario |option |one )?(?:for|on|in terms of)",
+ "interpret.SCENARIO_COMPARISON": [
+  "(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b)[^.?!;\\n]{0,80}?\\bthan\\s+(?:(?:that|those|the (?:value|result)s?) (?:of|for|in)\\s+|scenario\\s+)?(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b)",
+  "\\bcompar\\w*\\b[^.?!;\\n]{0,60}?(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b)[^.?!;\\n]{0,60}?\\b(?:with|to|and|against|versus|vs\\.?)\\s+(?:(?:that|those|the (?:value|result)s?) (?:of|for|in)\\s+|scenario\\s+)?(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b)",
+  "(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b)[^.?!;\\n]{0,60}?\\b(?:compared (?:with|to|against)|relative to|as opposed to|in comparison (?:with|to))\\s+(?:(?:that|those|the (?:value|result)s?) (?:of|for|in)\\s+|scenario\\s+)?(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b)"
+ ],
+ "interpret.SCENARIO_SCOPE": "(?:compare|comparing|only|just|consider|between|restrict(?:ed)? to|limited to|for|does|do|can|with)\\s+(?:scenarios?\\s+)?(S075|S100|S125)\\b",
+ "interpret.SCENARIO_SELECTION": [
+  "(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b)(?:\\s*(?:,\\s*(?:and|or)?|\\band\\b|\\bor\\b|&|\\bvs\\.?|\\bversus\\b|\\bagainst\\b|\\bto\\b|\\bwith\\b)\\s*(?:scenario\\s+)?(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b))+",
+  "\\b(?:for|only|just|among|between|across|restrict(?:ed)? to|limit(?:ed)? to)\\s+(?:scenario\\s+)?(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b)",
+  "(?:\\bS0?75\\b|\\bS100\\b|\\bS125\\b)\\s+only\\b"
+ ],
+ "interpret.SCENARIO_TOKEN": "\\bS0?75\\b|\\bS100\\b|\\bS125\\b",
+ "interpret.UNSUPPORTED_EXPLANATION": {
+  "CLOSED_LOOP": "Only open-loop evidence is available.",
+  "COMPLIANCE": "Modeled benchmark thresholds are not permits; compliance cannot be assessed.",
+  "OPTIMIZATION": "No optimizer exists; only the three tested configurations can be screened.",
+  "OTHER_PLANT_OR_INFLUENT": "Only one BSM2 influent and plant layout were simulated.",
+  "OUT_OF_DOMAIN": "Outside the scope of this tool. The stored runs hold energy and cost indices, effluent ammonia, nitrate, total nitrogen, COD, BOD5 and suspended solids, and violation time, for three aeration levels; there is no phosphorus, pH, gas, chemical dosing or pathogen model. OCI is a dimensionless index, not a monetary amount.",
+  "REAL_PLANT_SAFETY": "Real-world safety cannot be assessed from simulation results.",
+  "SENSOR_DIAGNOSIS": "Sensor diagnosis is not supported.",
+  "UNSIMULATED_SETTING": "Not one of the precomputed configurations (S075, S100, S125). No interpolation is performed."
+ },
+ "interpret.UNSUPPORTED_PATTERNS": [
+  [
+   "UNSIMULATED_SETTING",
+   "\\bKLa\\b[^.?!]*?\\d[\\d.]*|\\b\\d+(?:\\.\\d+)?\\s*(?:x|\u00d7)\\s*aeration|intermediate (?:aeration )?setting|interpolat\\w*|\\bS(?!075\\b|100\\b|125\\b|75\\b)\\d{2,3}\\b|\\b(?!1\\b|15\\b)\\d+[- ]?min(?:ute)?s?\\b(?![- ]?(?:or|to)\\b)"
+  ],
+  [
+   "OPTIMIZATION",
+   "\\boptim(?:al|um|i[sz]\\w*)\\b|best possible (?:KLa|setting|aeration)|find the best (?:KLa|aeration|setting)"
+  ],
+  [
+   "CLOSED_LOOP",
+   "\\bDO set ?points?\\b|closed[- ]loop|\\bcontroller\\b|\\bPID\\b|feedback control|dissolved oxygen control"
+  ],
+  [
+   "REAL_PLANT_SAFETY",
+   "\\b(?:un)?safe(?:ly|ty)?\\b|\\bhazard\\w*"
+  ],
+  [
+   "COMPLIANCE",
+   "\\bpermit\\w*|\\bcomplian\\w*|\\bregulat\\w*|\\blegal\\w*|\\blawful\\w*|discharge licen[cs]e|\\bEPA\\b"
+  ],
+  [
+   "OTHER_PLANT_OR_INFLUENT",
+   "\\d[\\d,]*\\s*PE\\b|population equivalent|(?:our|my) (?:own )?influent|different influent|another plant|other plants?|\\b(?:at|in|for|on) (?:our|my) (?:own )?(?:plant|facility|works|site|WWTP|WRRF)\\b|(?-i:\\b[Pp]lant [A-Z0-9]\\b)|(?-i:\\bat (?!(?:BSM|Benchmark|Scenario|Total|Ammonia|Nitrogen|Aeration|Effluent)\\b)[A-Z][a-z]+(?: [A-Z][a-z]+)+\\b)"
+  ],
+  [
+   "SENSOR_DIAGNOSIS",
+   "\\bsensors?\\b|\\bprobes?\\b|\\bdrift\\w*|calibrat\\w*"
+  ],
+  [
+   "OUT_OF_DOMAIN",
+   "\\$|\u20ac|\u00a3|\\bdollars?\\b|\\beuros?\\b|\\bmoney\\b|\\bsavings\\b|how much (?:would|will|could) (?:we|i) save|\\bnext (?:year|month|season|summer|winter)\\b|\\bin (?:the year )?20\\d\\d\\b|\\bforecast\\w*|\\bphosph\\w*|\\bpH\\b|\\bmethane\\b|\\bbiogas\\b|\\bodou?rs?\\b|\\bnitrous oxide\\b|\\bN2O\\b|\\bCO2\\b|\\bcarbon (?:footprint|emissions?)\\b|\\bgreenhouse\\b|\\balkalinity\\b|\\bchlorine\\b|\\bE\\.? ?coli\\b|\\bpathogens?\\b|\\bcoliforms?\\b|\\b(?:ferric(?: chloride)?|alum|polymer|coagulants?|flocculants?)\\b[^.?!;]{0,40}|\\bchemical (?:costs?|dos\\w*|usage|use|consumption|addition)\\b[^.?!;]{0,40}"
+  ]
+ ],
+ "llm_contract.EXPLAIN_SCHEMA": {
+  "additionalProperties": false,
+  "properties": {
+   "assertions": {
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "by": {
+       "maxLength": 8,
+       "type": "string"
+      },
+      "claim_ref": {
+       "maxLength": 24,
+       "type": "string"
+      },
+      "constraint_ref": {
+       "type": "integer"
+      },
+      "kind": {
+       "enum": [
+        "passes",
+        "fails",
+        "ranks_best",
+        "dominated_by",
+        "in_pareto_set",
+        "sensitive"
+       ],
+       "type": "string"
+      },
+      "scenario_id": {
+       "enum": [
+        "S075",
+        "S100",
+        "S125"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "kind",
+      "scenario_id",
+      "claim_ref",
+      "constraint_ref",
+      "by"
+     ],
+     "type": "object"
+    },
+    "maxItems": 40,
+    "type": "array"
+   },
+   "sections": {
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "enum": [
+        "summary",
+        "constraints",
+        "tradeoffs",
+        "robustness",
+        "next_steps"
+       ],
+       "type": "string"
+      },
+      "segments": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "claim_refs": {
+          "items": {
+           "maxLength": 24,
+           "type": "string"
+          },
+          "maxItems": 16,
+          "type": "array"
+         },
+         "text": {
+          "maxLength": 600,
+          "type": "string"
+         }
+        },
+        "required": [
+         "text",
+         "claim_refs"
+        ],
+        "type": "object"
+       },
+       "maxItems": 20,
+       "type": "array"
+      }
+     },
+     "required": [
+      "id",
+      "segments"
+     ],
+     "type": "object"
+    },
+    "maxItems": 5,
+    "minItems": 1,
+    "type": "array"
+   }
+  },
+  "required": [
+   "sections",
+   "assertions"
+  ],
+  "type": "object"
+ },
+ "llm_contract.INTERPRET_SCHEMA": {
+  "additionalProperties": false,
+  "properties": {
+   "ambiguous": {
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "kind": {
+       "enum": [
+        "energy_metric",
+        "objective_metric",
+        "threshold_missing",
+        "other"
+       ],
+       "type": "string"
+      },
+      "metric": {
+       "enum": [
+        "EQI",
+        "OCI",
+        "AE",
+        "PE",
+        "ME",
+        "viol_days_SNH",
+        "viol_events_SNH",
+        "viol_pct_SNH",
+        "viol_days_Ntot",
+        "viol_events_Ntot",
+        "viol_pct_Ntot",
+        "viol_days_TSS",
+        "viol_events_TSS",
+        "viol_pct_TSS",
+        "viol_days_COD",
+        "viol_events_COD",
+        "viol_pct_COD",
+        "viol_days_BOD5",
+        "viol_events_BOD5",
+        "viol_pct_BOD5",
+        "fw_mean_SNH",
+        "fw_mean_SNO",
+        "fw_mean_TKN",
+        "fw_mean_Ntot",
+        "fw_mean_COD",
+        "fw_mean_BOD5",
+        "fw_mean_TSS",
+        "p95_SNH",
+        "p95_Ntot",
+        "p95_TSS",
+        "energy_subtotal_AE_PE_ME",
+        "none"
+       ],
+       "type": "string"
+      },
+      "operator": {
+       "enum": [
+        "<=",
+        "<",
+        ">=",
+        ">",
+        "none"
+       ],
+       "type": "string"
+      },
+      "phrase": {
+       "maxLength": 400,
+       "type": "string"
+      },
+      "role": {
+       "enum": [
+        "constraint",
+        "objective",
+        "mention"
+       ],
+       "type": "string"
+      },
+      "value_text": {
+       "maxLength": 40,
+       "type": "string"
+      }
+     },
+     "required": [
+      "kind",
+      "role",
+      "phrase",
+      "metric",
+      "operator",
+      "value_text"
+     ],
+     "type": "object"
+    },
+    "maxItems": 12,
+    "type": "array"
+   },
+   "comparison_requested": {
+    "type": "boolean"
+   },
+   "configuration": {
+    "additionalProperties": false,
+    "properties": {
+     "config_id": {
+      "enum": [
+       "ref_1min",
+       "ref_15min",
+       "pkg_1min",
+       "pkg_15min",
+       "unspecified"
+      ],
+      "type": "string"
+     },
+     "source_span": {
+      "maxLength": 400,
+      "type": "string"
+     }
+    },
+    "required": [
+     "config_id",
+     "source_span"
+    ],
+    "type": "object"
+   },
+   "constraints": {
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "metric": {
+       "enum": [
+        "EQI",
+        "OCI",
+        "AE",
+        "PE",
+        "ME",
+        "viol_days_SNH",
+        "viol_events_SNH",
+        "viol_pct_SNH",
+        "viol_days_Ntot",
+        "viol_events_Ntot",
+        "viol_pct_Ntot",
+        "viol_days_TSS",
+        "viol_events_TSS",
+        "viol_pct_TSS",
+        "viol_days_COD",
+        "viol_events_COD",
+        "viol_pct_COD",
+        "viol_days_BOD5",
+        "viol_events_BOD5",
+        "viol_pct_BOD5",
+        "fw_mean_SNH",
+        "fw_mean_SNO",
+        "fw_mean_TKN",
+        "fw_mean_Ntot",
+        "fw_mean_COD",
+        "fw_mean_BOD5",
+        "fw_mean_TSS",
+        "p95_SNH",
+        "p95_Ntot",
+        "p95_TSS",
+        "energy_subtotal_AE_PE_ME"
+       ],
+       "type": "string"
+      },
+      "operator": {
+       "enum": [
+        "<=",
+        "<",
+        ">=",
+        ">"
+       ],
+       "type": "string"
+      },
+      "source_span": {
+       "maxLength": 400,
+       "type": "string"
+      },
+      "unit_text": {
+       "maxLength": 40,
+       "type": "string"
+      },
+      "value_text": {
+       "maxLength": 40,
+       "type": "string"
+      }
+     },
+     "required": [
+      "metric",
+      "operator",
+      "value_text",
+      "unit_text",
+      "source_span"
+     ],
+     "type": "object"
+    },
+    "maxItems": 12,
+    "type": "array"
+   },
+   "missing": {
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "source_span": {
+       "maxLength": 400,
+       "type": "string"
+      },
+      "what": {
+       "enum": [
+        "threshold",
+        "metric",
+        "objective_metric",
+        "comparison_direction",
+        "other"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "what",
+      "source_span"
+     ],
+     "type": "object"
+    },
+    "maxItems": 12,
+    "type": "array"
+   },
+   "objective": {
+    "additionalProperties": false,
+    "properties": {
+     "direction": {
+      "enum": [
+       "minimize",
+       "maximize"
+      ],
+      "type": "string"
+     },
+     "metric": {
+      "enum": [
+       "EQI",
+       "OCI",
+       "AE",
+       "PE",
+       "ME",
+       "viol_days_SNH",
+       "viol_events_SNH",
+       "viol_pct_SNH",
+       "viol_days_Ntot",
+       "viol_events_Ntot",
+       "viol_pct_Ntot",
+       "viol_days_TSS",
+       "viol_events_TSS",
+       "viol_pct_TSS",
+       "viol_days_COD",
+       "viol_events_COD",
+       "viol_pct_COD",
+       "viol_days_BOD5",
+       "viol_events_BOD5",
+       "viol_pct_BOD5",
+       "fw_mean_SNH",
+       "fw_mean_SNO",
+       "fw_mean_TKN",
+       "fw_mean_Ntot",
+       "fw_mean_COD",
+       "fw_mean_BOD5",
+       "fw_mean_TSS",
+       "p95_SNH",
+       "p95_Ntot",
+       "p95_TSS",
+       "energy_subtotal_AE_PE_ME",
+       "none"
+      ],
+      "type": "string"
+     },
+     "source_span": {
+      "maxLength": 400,
+      "type": "string"
+     }
+    },
+    "required": [
+     "metric",
+     "direction",
+     "source_span"
+    ],
+    "type": "object"
+   },
+   "priority_order": {
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "metric": {
+       "enum": [
+        "EQI",
+        "OCI",
+        "AE",
+        "PE",
+        "ME",
+        "viol_days_SNH",
+        "viol_events_SNH",
+        "viol_pct_SNH",
+        "viol_days_Ntot",
+        "viol_events_Ntot",
+        "viol_pct_Ntot",
+        "viol_days_TSS",
+        "viol_events_TSS",
+        "viol_pct_TSS",
+        "viol_days_COD",
+        "viol_events_COD",
+        "viol_pct_COD",
+        "viol_days_BOD5",
+        "viol_events_BOD5",
+        "viol_pct_BOD5",
+        "fw_mean_SNH",
+        "fw_mean_SNO",
+        "fw_mean_TKN",
+        "fw_mean_Ntot",
+        "fw_mean_COD",
+        "fw_mean_BOD5",
+        "fw_mean_TSS",
+        "p95_SNH",
+        "p95_Ntot",
+        "p95_TSS",
+        "energy_subtotal_AE_PE_ME"
+       ],
+       "type": "string"
+      },
+      "source_span": {
+       "maxLength": 400,
+       "type": "string"
+      }
+     },
+     "required": [
+      "metric",
+      "source_span"
+     ],
+     "type": "object"
+    },
+    "maxItems": 5,
+    "type": "array"
+   },
+   "scenarios": {
+    "additionalProperties": false,
+    "properties": {
+     "ids": {
+      "items": {
+       "enum": [
+        "S075",
+        "S100",
+        "S125"
+       ],
+       "type": "string"
+      },
+      "maxItems": 3,
+      "type": "array"
+     },
+     "source_span": {
+      "maxLength": 400,
+      "type": "string"
+     }
+    },
+    "required": [
+     "ids",
+     "source_span"
+    ],
+    "type": "object"
+   },
+   "unparsed": {
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "source_span": {
+       "maxLength": 400,
+       "type": "string"
+      }
+     },
+     "required": [
+      "source_span"
+     ],
+     "type": "object"
+    },
+    "maxItems": 12,
+    "type": "array"
+   },
+   "unsupported": {
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "code": {
+       "enum": [
+        "UNSIMULATED_SETTING",
+        "CLOSED_LOOP",
+        "REAL_PLANT_SAFETY",
+        "COMPLIANCE",
+        "OTHER_PLANT_OR_INFLUENT",
+        "SENSOR_DIAGNOSIS",
+        "OPTIMIZATION",
+        "OUT_OF_DOMAIN"
+       ],
+       "type": "string"
+      },
+      "source_span": {
+       "maxLength": 400,
+       "type": "string"
+      }
+     },
+     "required": [
+      "code",
+      "source_span"
+     ],
+     "type": "object"
+    },
+    "maxItems": 12,
+    "type": "array"
+   }
+  },
+  "required": [
+   "constraints",
+   "objective",
+   "scenarios",
+   "configuration",
+   "priority_order",
+   "comparison_requested",
+   "ambiguous",
+   "unsupported",
+   "missing",
+   "unparsed"
+  ],
+  "type": "object"
+ },
+ "llm_contract.SCENARIOS": [
+  "S075",
+  "S100",
+  "S125"
+ ],
+ "llm_contract.SCEN_RX": "\\bS0?75\\b|\\bS100\\b|\\bS125\\b",
+ "verifier.NONSIM": "\\bnot (?:been )?(?:simulated|tested|evaluated|available|supported|one of)\\b|\\bcannot be (?:evaluated|answered|assessed)\\b|\\bwas not run\\b|\\bno (?:interpolation|values?)\\b|\\bis not (?:part|among)\\b|\\bonly the three\\b",
+ "verifier.SCEN": "\\b(S075|S100|S125)\\b",
+ "verifier.SETTING": "\\bKLa\\b|\\bintermediate\\b|\\bin-between\\b|\\bbetween (?:S075|S100|S125) and (?:S075|S100|S125)\\b|\\bbetween the tested\\b|\\bother aeration\\b|\\bdifferent aeration\\b|\\buntested\\b|\\bnew setting\\b|\\b(?:more|less|higher|lower|increas\\w*|reduc\\w*|slightly \\w+) aeration\\b|\\baeration (?:beyond|above|below)\\b|\\bbeyond (?:S075|S100|S125)\\b|\\bsetting exists\\b",
+ "verifier.WHITELIST": "\\bBSM2\\b|\\bBOD5\\b|\\bS075\\b|\\bS100\\b|\\bS125\\b|\\bM[1-7]\\b|(?<![\\d.])1-minute|(?<![\\d.])15-minute"
+}

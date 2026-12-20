@@ -362,7 +362,8 @@ class StorageModes(unittest.TestCase):
 
     def test_public_schema(self):
         s = Store(":memory:", public_demo=True)
-        self.assertEqual(s.schema_versions(), ["0001_init", "0002_meta", "0003_visitor_isolation"])
+        self.assertEqual(s.schema_versions(), ["0001_init", "0002_meta", "0003_visitor_isolation",
+                                               "0004_uploaded_datasets"])
         cols = {r[1] for r in s.q("PRAGMA table_info(analyses)")}
         self.assertTrue({"owner_hash", "public_example"} <= cols)
 

@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from .claims import Claim, provenance_problems
 from .outcome import Outcome
 from .request import AnalysisRequest
-from .scenario_ids import IDS as SCENARIO_IDS
+from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
 
 SECTION_IDS = ("summary", "constraints", "tradeoffs", "robustness", "next_steps")
 ASSERTION_KINDS = ("passes", "fails", "ranks_best", "dominated_by", "in_pareto_set", "sensitive")
@@ -25,6 +25,7 @@ SENS_FIELD = re.compile(r"\{\{\s*(C\d+)\.([ABCD])\s*\}\}")
 LIMIT_NEXT_TO_VALUE = re.compile(r"\{\{\s*(?P<a>C\d+)\s*\}\}\s*\)?\s*(?:d|days?|kWh/d)?\s*(?:limit|threshold)\b|"
                                  r"\b(?:limit|threshold)\s+(?:of|is|at|=|:)?\s*\(?\{\{\s*(?P<b>C\d+)\s*\}\}", re.I)
 SCEN = re.compile(rf"\b({SCENARIO_IDS.alternation})\b")
+_scen = per_ids(lambda ids: re.compile(rf"\b({ids.alternation})\b"))
 CONFIG_KEYS = {"ref_1min": "A", "ref_15min": "B", "pkg_1min": "C", "pkg_15min": "D"}
 
 # V5
@@ -60,6 +61,7 @@ METRIC_WORDS = [
 
 # V8
 WHITELIST = re.compile(r"\bBSM2\b|\bBOD5\b|" + SCENARIO_IDS.exact_words + r"|\bM[1-7]\b|(?<![\d.])1-minute|(?<![\d.])15-minute")
+_whitelist = per_ids(lambda ids: re.compile(r"\bBSM2\b|\bBOD5\b|" + ids.exact_words + r"|\bM[1-7]\b|(?<![\d.])1-minute|(?<![\d.])15-minute"))
 NUMWORD = (r"zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
            r"seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen")
 SPELLED = re.compile(rf"\b(?:{NUMWORD})(?:[- ](?:{NUMWORD}|and))*\s+(?:days?|d\b|kwh|kilowatt|percent|per cent|times|"
@@ -93,6 +95,19 @@ SETTING = re.compile(r"\bKLa\b|\bintermediate\b|\bin-between\b|"
                      r"\bbetween the tested\b|\bother aeration\b|\bdifferent aeration\b|\buntested\b|\bnew setting\b|"
                      r"\b(?:more|less|higher|lower|increas\w*|reduc\w*|slightly \w+) aeration\b|"
                      r"\baeration (?:beyond|above|below)\b|" rf"\bbeyond (?:{SCENARIO_IDS.alternation})\b|\bsetting exists\b", re.I)
+def _build_v11(ids):
+    nonsim = re.compile(r"\bnot (?:been )?(?:simulated|tested|evaluated|available|supported|one of)\b|"
+                        r"\bcannot be (?:evaluated|answered|assessed)\b|\bwas not run\b|\bno (?:interpolation|values?)\b|"
+                        rf"\bis not (?:part|among)\b|\bonly the {ids.count_word}\b", re.I)
+    setting = re.compile(r"\bKLa\b|\bintermediate\b|\bin-between\b|"
+                         rf"\bbetween (?:{ids.alternation}) and (?:{ids.alternation})\b|"
+                         r"\bbetween the tested\b|\bother aeration\b|\bdifferent aeration\b|\buntested\b|\bnew setting\b|"
+                         r"\b(?:more|less|higher|lower|increas\w*|reduc\w*|slightly \w+) aeration\b|"
+                         r"\baeration (?:beyond|above|below)\b|" rf"\bbeyond (?:{ids.alternation})\b|\bsetting exists\b", re.I)
+    return nonsim, setting
+
+
+_v11 = per_ids(_build_v11)
 MODAL = re.compile(r"\b(?:would|could|might|will|may|suggests?)\b", re.I)
 EXTRAPOLATE = re.compile(r"\binterpolat\w*|\bextrapolat\w*", re.I)
 UNSUPPORTED_PATTERNS = re.compile(r"\bat KLa\b|\bKLa (?:of|=|at)\b|\bwould save\b|\bcost savings\b|[$€]|"
@@ -306,7 +321,7 @@ class Verifier:
             if c.type == "constraint_result" and not c.constraint["pass"]:
                 failing.add(c.scenario_id)
         for sid_, i, sent, ids, refs, toks in units:
-            targets = set(SCEN.findall(sent)) | {self.claims[x].scenario_id for x in ids
+            targets = set(_scen().findall(sent)) | {self.claims[x].scenario_id for x in ids
                                                  if x in self.claims and self.claims[x].scenario_id}
             if not targets:
                 continue
@@ -330,7 +345,7 @@ class Verifier:
         for sid_, i, sent, ids, refs, toks in units:
             sent_cited = self._cited(ids, refs)
             for clause in CLAUSE_SPLIT.split(sent):
-                scen = SCEN.findall(clause)
+                scen = _scen().findall(clause)
                 if not scen:
                     continue
                 cids = [PH_TOKEN.match(t).group(1) for t in PH.findall(clause) if PH_TOKEN.match(t)]
@@ -421,7 +436,7 @@ class Verifier:
             m = rx.search(clause)
             if not m:
                 continue
-            before = SCEN.findall(clause[:m.start()])
+            before = _scen().findall(clause[:m.start()])
             subj = before[-1] if before else None
             if subj is None:
                 continue
@@ -448,10 +463,10 @@ class Verifier:
     def _comparatives(self, sent, cited):
         f = []
         for m in COMPARATIVE.finditer(sent):
-            before = SCEN.findall(sent[:m.start()])
+            before = _scen().findall(sent[:m.start()])
             after_than = sent[m.end():]
             t = re.search(r"\bthan\b", after_than)
-            after = SCEN.findall(after_than[t.end():]) if t else []
+            after = _scen().findall(after_than[t.end():]) if t else []
             if not before or not after:
                 continue
             x, y = before[-1], after[0]
@@ -486,7 +501,7 @@ class Verifier:
             if not any(self.claims[c].type == "constraint_result" and self.claims[c].constraint["index"] == i
                        for c in ref if c in self.claims):
                 f.append(_fail("COVERAGE_GAP", f"constraint {i} not referenced"))
-        mentioned = set(SCEN.findall(full_text))
+        mentioned = set(_scen().findall(full_text))
         for s in self.req.scenario_ids:
             if s not in mentioned:
                 f.append(_fail("COVERAGE_GAP", f"scenario {s} not mentioned"))
@@ -502,8 +517,8 @@ class Verifier:
         for u in self.req.unsupported:
             allowed_user |= set(re.findall(r"\d[\d,.]*\d|\d", u.source_span))
         for sid_, i, sent, ids, refs, toks in units:
-            t = WHITELIST.sub(" ", PH.sub(" ", sent))
-            if NONSIM.search(sent) and not ids:
+            t = _whitelist().sub(" ", PH.sub(" ", sent))
+            if _v11()[0].search(sent) and not ids:
                 for n in sorted(allowed_user, key=len, reverse=True):
                     t = re.sub(rf"(?<![\d.]){re.escape(n)}(?![\d])", " ", t)
             if re.search(r"\d", t):
@@ -545,7 +560,7 @@ class Verifier:
         for sid_, i, sent, ids, refs, toks in units:
             if UNSUPPORTED_PATTERNS.search(sent):
                 f.append(_fail("UNSUPPORTED_CLAIM_TYPE", f"pattern in: {sent[:120]}"))
-            elif not NONSIM.search(sent) and (EXTRAPOLATE.search(sent) or (SETTING.search(sent) and MODAL.search(sent))):
+            elif not _v11()[0].search(sent) and (EXTRAPOLATE.search(sent) or (_v11()[1].search(sent) and MODAL.search(sent))):
                 f.append(_fail("UNSUPPORTED_CLAIM_TYPE", f"statement about an untested setting: {sent[:120]}"))
         return f
 

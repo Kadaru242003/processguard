@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from . import dataset_context
 from .catalog import DEFAULT_CONFIG, Catalog, UnsupportedConfigError, UnsupportedScenarioError
 from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instruction_spans, named_scenarios,
                         operative_scenarios, selected_scenarios, trusted_unsupported_spans)
@@ -127,6 +128,12 @@ def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
             unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": c["source_span"],
                                 "explanation": f"{c['metric']} cannot be used as a constraint"})
             f6.append({"code": "MOVED_TO_UNSUPPORTED", "message": c["metric"]})
+        elif not dataset_context.has_metric(c["metric"]):
+            # Dec 19: an uploaded dataset may hold a subset of the metrics; a limit on one it lacks is declined by
+            # name, like a quantity the built-in runs do not hold (always kept for the built-in catalogue)
+            unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": c["source_span"],
+                                "explanation": dataset_context.missing_metric_explanation(c["metric"])})
+            f6.append({"code": "NOT_IN_UPLOAD", "message": c["metric"]})
         else:
             kept.append(c)
     # R6 (adversarial review, Dec 17): on every interpretation path, a limit read only from instruction-like text
@@ -169,6 +176,11 @@ def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
         unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
                             "explanation": "Nothing in the question could be checked against the stored runs."})
         f6.append({"code": "EMPTY_REQUEST_DECLINED", "message": "no constraint, goal or scenario was read"})
+    if obj and obj.get("metric") in METRICS and not dataset_context.has_metric(obj["metric"]):
+        unsupported.append({"code": "OUT_OF_DOMAIN", "source_span": obj.get("source_span") or obj["metric"],
+                            "explanation": dataset_context.missing_metric_explanation(obj["metric"])})
+        f6.append({"code": "NOT_IN_UPLOAD", "message": obj["metric"]})
+        obj = None
     checks.append(_check("R6", f6))  # informational: not a rejection
 
     # R8 energy/cost qualifier (D-15): unqualified wording becomes a clarification

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from . import dataset_context
 from .analysis import AnalysisResult
 from .catalog import Catalog
 from .metrics import METRICS
@@ -37,6 +38,10 @@ CONFIG_ORIGIN_TEXT = {  # M4 review P1-A: never present the application default 
 }
 
 
+UPLOAD_NOTICE = ("Uploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. "
+                 "Simulation only, not plant data; not for operating a real plant.")
+
+
 def render_report(cat: Catalog, a: AnalysisResult) -> str:
     req, out = a.request, a.outcome
     L: list[str] = []
@@ -45,6 +50,11 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
     L.append("Research prototype. Simulation only. Screening of previously simulated operating scenarios; "
              "the simulator was not run for this request.")
     L.append("")
+    if dataset_context.is_upload():  # Dec 19: a visitor's own results, used as given
+        L.append(UPLOAD_NOTICE)
+        L.append("")
+        L.append(dataset_context.limits_text())
+        L.append("")
     L.append(f"- Catalog manifest SHA-256: `{cat.manifest_sha256}`")
     L.append(f"- Source: `{cat.results_file['path']}` (SHA-256 `{cat.results_file['sha256']}`)")
     if not req.only_unsupported:
@@ -55,7 +65,8 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
         L.append(f"- Configuration source: {CONFIG_ORIGIN_TEXT.get(req.config_origin, CONFIG_ORIGIN_TEXT['unrecorded'])}")
         L.append(f"- Evaluation window: [{w['start_d']}, {w['end_d']:.5f}) d, span {w['span_d']:.4f} d")
         L.append("- Scenarios: " + "; ".join(
-            f"{s} = {cat.scenario(s)['label']} (KLa {cat.scenario(s)['kla']})" for s in req.scenario_ids))
+            f"{s} = {cat.scenario(s)['label']}" + (f" (KLa {cat.scenario(s)['kla']})" if "kla" in cat.scenario(s) else "")
+            for s in req.scenario_ids))
     L.append("")
     L.append(DYNAMIC_START)
     L.append("## Outcome")
@@ -123,7 +134,7 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
             for c in sens:
                 per = c.detail["per_config"]
                 parts = []
-                for k in ("A", "B", "C", "D"):
+                for k in [k for k in ("A", "B", "C", "D") if k in per]:  # Dec 19: an upload has A and B only
                     cfgk = cat.config_by_key(k)
                     parts.append(f"{cfgk['id']} {c.detail['rendered_per_config'][k]} "
                                  f"{'pass' if per[k]['pass'] else 'fail'}")

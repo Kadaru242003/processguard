@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field
 
+from . import dataset_context
 from .catalog import Catalog
 from .metrics import METRICS, VIOLATION_COMPONENTS
 from .request import AnalysisRequest
@@ -113,7 +114,7 @@ def provenance_problems(c: Claim) -> list[str]:
         p.append("run_ids")
     if len(c.run_artifact_sha256s) != len(c.run_ids) or not all(HEX64.match(h) for h in c.run_artifact_sha256s):
         p.append("run_artifact_sha256s")
-    if len(c.hash_recorded) != len(c.run_ids) or not all(h in ("at_run", "post_hoc") for h in c.hash_recorded):
+    if len(c.hash_recorded) != len(c.run_ids) or not all(h in ("at_run", "post_hoc", "at_upload") for h in c.hash_recorded):
         p.append("hash_recorded")
     w = c.evaluation_window or {}
     if not all(k in w for k in ("start_d", "end_d", "span_d")):
@@ -242,4 +243,5 @@ class ClaimBuilder:
 
 
 def concern_metrics() -> tuple[str, ...]:
-    return tuple(f"viol_days_{c}" for c in VIOLATION_COMPONENTS)
+    # Dec 19: only the violation metrics the dataset holds (all five for the built-in runs)
+    return tuple(f"viol_days_{c}" for c in VIOLATION_COMPONENTS if dataset_context.has_metric(f"viol_days_{c}"))

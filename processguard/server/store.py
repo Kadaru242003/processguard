@@ -244,5 +244,34 @@ class Store:
     def public_examples(self) -> list[str]:
         return [r[0] for r in self.q("SELECT id FROM analyses WHERE public_example=1 ORDER BY created_at, rowid")]
 
+    # ----------------------------------------------------------------------------- uploaded datasets (Dec 19)
+    def dataset_insert(self, ds_id: str, owner_hash: str, client_hash: str, sha256: str, body: str,
+                       ttl_s: float) -> None:
+        import time
+        self.x("INSERT INTO datasets (id, owner_hash, client_hash, sha256, created_at, expires_at, size_bytes, body) "
+               "VALUES (?,?,?,?,?,?,?,?)", (ds_id, owner_hash, client_hash, sha256, now(), time.time() + ttl_s,
+                                            len(body), body))
+
+    def dataset_get(self, ds_id: str) -> dict | None:
+        import time
+        r = self.q("SELECT * FROM datasets WHERE id=? AND expires_at>?", (ds_id, time.time()))
+        return dict(r[0]) if r else None
+
+    def dataset_list(self, owner_hash: str) -> list[dict]:
+        import time
+        return [dict(r) for r in self.q("SELECT id, sha256, created_at, size_bytes FROM datasets WHERE owner_hash=? "
+                                        "AND expires_at>? ORDER BY created_at", (owner_hash, time.time()))]
+
+    def dataset_expire(self, keep_total: int) -> int:
+        """Delete expired datasets, then the oldest beyond `keep_total`. Returns how many were deleted."""
+        import time
+        with self._lock:
+            n = self.conn.execute("DELETE FROM datasets WHERE expires_at<=?", (time.time(),)).rowcount
+            extra = self.conn.execute("SELECT COUNT(*) FROM datasets").fetchone()[0] - keep_total
+            if extra > 0:
+                n += self.conn.execute("DELETE FROM datasets WHERE id IN (SELECT id FROM datasets ORDER BY created_at, "
+                                       "rowid LIMIT ?)", (extra,)).rowcount
+        return n
+
     def mark_public_example(self, aid: str) -> None:
         self.x("UPDATE analyses SET public_example=1, owner_hash=NULL WHERE id=?", (aid,))

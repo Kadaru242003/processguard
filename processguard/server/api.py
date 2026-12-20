@@ -7,16 +7,21 @@ from __future__ import annotations
 
 import argparse
 import html
+import contextlib
+import copy
+import hashlib
 import json
 import os
 import re
 import threading
 import time
+import uuid
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from .. import dataset_context
 from .. import sweep as SWEEP
 from .. import tools as T
 from ..catalog import Catalog
@@ -62,7 +67,12 @@ def hf_provider_from_env(env=os.environ):
     except ValueError as e:
         return MockProvider(), f"huggingface requested, but {e}; paid calls disabled, mock in use"
     from ..hf_router import HFRouterProvider   # the only network client; imported only in this mode
-    ledger = Ledger(env.get("PG_LEDGER_PATH") or DEFAULT_LEDGER, deployment_cap_usd=cap)
+    # Dec 19: uploaded-data questions reserve against their own caps as well (defaults 1.00 USD in total and 0.05 USD
+    # per visitor per 24 hours), so visitors' uploads cannot use up the demo budget
+    up_total = parse_deployment_cap(env.get("PG_UPLOAD_CAP_USD") or "1.00")
+    up_daily = parse_deployment_cap(env.get("PG_UPLOAD_VISITOR_DAILY_USD") or "0.05")
+    ledger = Ledger(env.get("PG_LEDGER_PATH") or DEFAULT_LEDGER, deployment_cap_usd=cap, upload_cap_usd=up_total,
+                    upload_visitor_daily_usd=up_daily)
     return HFRouterProvider(model_config.CANDIDATES[model_config.SELECTED], ledger, run_tag="app"), None
 
 
@@ -110,9 +120,85 @@ class App:
         self.pending = 0
         self._lock = threading.Lock()
         self.started = time.time()
+        self._byo: dict = {}           # dataset id -> UploadOrchestrator (public mode; bounded, rebuilt on demand)
+        if store.public_demo:
+            self._fail_unfinished_uploads()
         self.resumed = self.orch.resume_incomplete()  # restart recovery
         if public is not None and public.examples:
             self.seed_public_examples()
+
+    # ------------------------------------------------------------------ bring your own runs (Dec 19)
+    DATASETS_PER_VISITOR = 3
+    DATASETS_TOTAL = 200
+
+    def _fail_unfinished_uploads(self):
+        """Analyses of uploaded data are not resumed after a restart (the built-in orchestrator must never run them):
+        each one still in progress ends FAILED with code RESTARTED; the visitor can ask again."""
+        for (aid,) in self.store.q("SELECT id FROM analyses WHERE dataset_id IS NOT NULL"):
+            cur = self.store.get(aid)["state"]
+            if cur in TERMINAL:
+                continue
+            self.store.update_analysis(aid, state="FAILED", error_json=json.dumps(
+                {"code": "RESTARTED", "message": "the demo restarted while this question was running; please ask again"}))
+            self.store.append_event(aid, "state.changed", "orchestrator", {"from": cur, "to": "FAILED"})
+
+    def upload_dataset(self, raw: bytes, owner: str, client: str) -> dict:
+        """Validate, hash and store one visitor's dataset. Raises upload.UploadError (code, message) on any problem."""
+        from .. import upload
+        norm, digest = upload.load(raw)
+        self.store.dataset_expire(self.DATASETS_TOTAL - 1)
+        if len(self.store.dataset_list(owner)) >= self.DATASETS_PER_VISITOR:
+            raise upload.UploadError("TOO_MANY_DATASETS", f"at most {self.DATASETS_PER_VISITOR} uploaded datasets per "
+                                     "visitor at a time; they are deleted when your session ends")
+        ds_id = "ds_" + uuid.uuid4().hex[:16]
+        self.store.dataset_insert(ds_id, owner, hashlib.sha256(client.encode()).hexdigest(), digest,
+                                  json.dumps(norm, sort_keys=True, separators=(",", ":")), self.public.ttl_s)
+        return self.dataset_summary(ds_id)
+
+    def dataset_summary(self, ds_id: str) -> dict | None:
+        row = self.store.dataset_get(ds_id)
+        if row is None:
+            return None
+        norm = json.loads(row["body"])
+        return {"id": ds_id, "sha256": row["sha256"], "created_at": row["created_at"], "size_bytes": row["size_bytes"],
+                "format": norm["format"], "scenarios": norm["scenarios"],
+                "configs": [c["key"] for c in norm["configs"]], "metrics": sorted(norm["units"]),
+                "limits_basis": norm["limits_basis"], "effluent_limits_g_m3": norm["effluent_limits_g_m3"],
+                "simulation_only": True,
+                "notice": "Your uploaded simulation results, not checked by ProcessGuard. Simulation only, not plant "
+                          "data; not for operating a real plant."}
+
+    def dataset_owned(self, ds_id, owner) -> bool:
+        row = self.store.dataset_get(ds_id) if isinstance(ds_id, str) else None
+        return row is not None and owner is not None and row["owner_hash"] == owner
+
+    def orch_for_dataset(self, ds_id: str):
+        """The UploadOrchestrator for one stored dataset, built on first use. Its provider is a copy of the demo's
+        with run_tag 'upload:<client hash>', so its model calls count against the separate upload caps."""
+        hit = self._byo.get(ds_id)
+        if hit is not None:
+            return hit
+        from .. import upload
+        from .orchestrator import UploadOrchestrator
+        row = self.store.dataset_get(ds_id)
+        if row is None:
+            raise LookupError(ds_id)
+        norm = json.loads(row["body"])
+        cat, info, ids = upload.build_catalog(norm, ds_id, row["sha256"])
+        provider = copy.copy(self.orch.provider)
+        if hasattr(provider, "run_tag"):
+            provider.run_tag = "upload:" + row["client_hash"][:16]
+        orch = UploadOrchestrator(self.store, cat, provider, self.orch.breaker, info, ids, norm)
+        with self._lock:
+            if len(self._byo) >= 64:
+                self._byo.pop(next(iter(self._byo)))
+            self._byo[ds_id] = orch
+        return orch
+
+    def orch_for(self, a: dict):
+        """The orchestrator that owns an analysis: the built-in one, or the one for its uploaded dataset."""
+        ds = a.get("dataset_id")
+        return self.orch if not ds else self.orch_for_dataset(ds)
 
     # ------------------------------------------------------------------ public demo ownership
     def readable(self, a: dict, owner: str | None) -> bool:
@@ -227,7 +313,9 @@ class App:
                 "prompt_versions": json.loads(a["prompt_versions_json"]),
                 "model_usage": self.model_usage(aid), "usage": self.usage(aid),
                 "events_url": f"/api/analyses/{aid}/events", "test_label": self.test_label,
-                **({"public_example": a.get("public_example") == 1} if self.public is not None else {})}
+                **({"public_example": a.get("public_example") == 1} if self.public is not None else {}),
+                **({"dataset": {"id": a["dataset_id"], "sha256": a["catalog_sha256"], "uploaded": True,
+                                "simulation_only": True}} if a.get("dataset_id") else {})}
 
 
 def make_handler(app: App):
@@ -383,6 +471,17 @@ def make_handler(app: App):
                                             "provenance": {s: app.cat.provenance(s, cid) for s in app.cat.scenarios}})
                 if p == "/api/sweep":   # read-only: the pipeline never reads the sweep (processguard/sweep.py)
                     return self._send(200, SWEEP.load())
+                if p == "/api/datasets":   # your own uploaded datasets (public demo only)
+                    if app.public is None:
+                        return self._err(404, "NOT_FOUND", p)
+                    owner = self._owner()
+                    rows = app.store.dataset_list(owner) if owner else []
+                    return self._send(200, {"datasets": [app.dataset_summary(r["id"]) for r in rows]})
+                m = re.fullmatch(r"/api/datasets/(ds_[0-9a-f]{16})", p)
+                if m:
+                    if app.public is None or not app.dataset_owned(m.group(1), self._owner()):
+                        return self._err(404, "NOT_FOUND", p)   # not yours: identical to a missing dataset
+                    return self._send(200, app.dataset_summary(m.group(1)))
                 if p == "/api/analyses":
                     ids = [i for i in (qs.get("ids") or [""])[0].split(",") if i][:100]
                     if not ids and qs.get("recent"):
@@ -432,7 +531,7 @@ def make_handler(app: App):
                     if fmt == "json":
                         tokens = None
                         if a["state"] == "COMPLETED" and a["explanation_json"]:
-                            res = app.orch._analysis(aid)
+                            res = app.orch_for(a)._analysis(aid)
                             tokens = tokenize_explanation(json.loads(a["explanation_json"]),
                                                           {c.claim_id: c for c in res.claims}, res.outcome.headline)
                         return self._send(200, {**app.summary(aid), "claims": app.store.claims(aid),
@@ -441,12 +540,14 @@ def make_handler(app: App):
                                                 "deterministic_report_md": a["deterministic_report_md"],
                                                 "final_report_md": md})
                     return self._err(400, "VALIDATION_FAILED", "format must be md, html or json")
+                if sub == "sweep" and a.get("dataset_id"):
+                    return self._err(409, "NOT_AVAILABLE", "the 21-level sweep covers the built-in runs only")
                 if sub == "sweep":   # this analysis's limits and goal screened against the 21-level sweep, in code
                     req = json.loads(a["request_json"] or "null") or {}
                     return self._send(200, {"analysis_id": aid, **SWEEP.screen_file(
                         app.cat, req, json.loads(a["outcome_json"] or "null"))})
                 if sub == "bundle":
-                    b = app.orch.bundle(aid)
+                    b = app.orch_for(a).bundle(aid)
                     h = sha(b)
                     if h != a["bundle_sha256"]:
                         return self._err(500, "INTERNAL", "bundle hash mismatch")
@@ -498,6 +599,8 @@ def make_handler(app: App):
             p = urlparse(self.path).path.rstrip("/")
             if self._insecure(p):
                 return
+            if p == "/api/datasets":
+                return self._upload()
             try:
                 body = self._body()
             except OverflowError:
@@ -521,30 +624,43 @@ def make_handler(app: App):
                         return self._err(400, "VALIDATION_FAILED", "text (string) is required")
                     if len(text) > 2000:
                         return self._err(413, "VALIDATION_FAILED", "text exceeds 2000 characters")
-                    interp = grammar_interpret(text)
-                    rep = validate(app.cat, interp, text)
-                    return self._send(200, {"interpreted": interp, "validator": rep.to_dict(),
-                                            "request": req_to_dict(rep.request) if rep.request else None,
-                                            "grammar": "mock grammar v2"})
+                    ds = body.get("dataset_id")
+                    if ds is not None and (app.public is None or not app.dataset_owned(ds, self._owner())):
+                        return self._err(404, "NOT_FOUND", "dataset not found")
+                    orch = app.orch_for({"dataset_id": ds})
+                    scope = (dataset_context.use(orch.info, orch.ids) if ds else contextlib.nullcontext())
+                    with scope:
+                        interp = grammar_interpret(text)
+                        rep = validate(orch.cat, interp, text)
+                        out = {"interpreted": interp, "validator": rep.to_dict(),
+                               "request": req_to_dict(rep.request) if rep.request else None, "grammar": "mock grammar v2"}
+                    return self._send(200, out)
                 if p == "/api/analyses":
                     if not isinstance(body, dict) or not isinstance(body.get("text", None), str):
                         return self._err(400, "VALIDATION_FAILED", "text (string) is required")
                     if len(body["text"]) > 2000:
                         return self._err(413, "VALIDATION_FAILED", "text exceeds 2000 characters")
                     idem, parent, cookie = self.headers.get("Idempotency-Key"), body.get("parent_analysis_id"), {}
+                    ds = body.get("dataset_id")
+                    if ds is not None and app.public is None:
+                        return self._err(404, "NOT_FOUND", "uploaded datasets are available in the public demo only")
                     if app.public is not None:
                         owner, cookie = self._ensure_owner()
-                        idem = scoped_idempotency_key(owner, idem) if idem else None
+                        if ds is not None and not app.dataset_owned(ds, owner):
+                            return self._err(404, "NOT_FOUND", "dataset not found")
+                        idem = scoped_idempotency_key(owner, f"{idem}:{ds}" if ds else idem) if idem else None
                         pa = app.store.get(parent) if isinstance(parent, str) else None
-                        parent = parent if pa is not None and app.readable(pa, owner) else None
-                    aid = app.orch.create(body["text"], body.get("form"), bool(body.get("review_before_run", True)),
+                        parent = parent if pa is not None and app.readable(pa, owner) and \
+                            pa.get("dataset_id") == ds else None
+                    orch = app.orch_for({"dataset_id": ds})
+                    aid = orch.create(body["text"], body.get("form"), bool(body.get("review_before_run", True)),
                                           idem, parent)
                     if app.public is not None:
                         app.store.claim_owner(aid, owner)
                         if not app.writable(app.store.get(aid), owner):   # defensive: never hand out another's id
                             return self._err(409, "CONFLICT", "idempotency key already used")
                     if app.store.get(aid)["state"] == "RECEIVED":
-                        app.submit(app.orch.run, aid)
+                        app.submit(orch.run, aid)
                     return self._send(202, {"id": aid, "state": app.store.get(aid)["state"],
                                             "events_url": f"/api/analyses/{aid}/events"}, headers=cookie)
                 m = re.fullmatch(r"/api/analyses/(an_[0-9a-f]{16})/(confirm|clarify|rerun)", p)
@@ -559,11 +675,14 @@ def make_handler(app: App):
                     cookie = {}
                     if app.public is not None:
                         owner, cookie = self._ensure_owner()
-                    new = app.orch.create(a["text"], json.loads(a["form_json"]) if a["form_json"] else None,
+                    if a.get("dataset_id") and not app.dataset_owned(a["dataset_id"], owner):
+                        return self._err(410, "DATASET_EXPIRED", "the uploaded dataset for this analysis is gone")
+                    orch = app.orch_for(a)
+                    new = orch.create(a["text"], json.loads(a["form_json"]) if a["form_json"] else None,
                                           bool(a["review_before_run"]), None, aid, no_cache=True)
                     if app.public is not None:
                         app.store.claim_owner(new, owner)
-                    app.submit(app.orch.run, new)
+                    app.submit(orch.run, new)
                     return self._send(202, {"id": new, "state": "RECEIVED", "parent_analysis_id": aid,
                                             "events_url": f"/api/analyses/{new}/events"}, headers=cookie)
                 if not app.writable(a, owner):    # readable but not writable: a public example
@@ -571,7 +690,7 @@ def make_handler(app: App):
                 if action == "confirm":
                     if a["state"] != "VALIDATED" or a["confirmed"]:
                         return self._err(409, "CONFLICT", f"cannot confirm in state {a['state']}")
-                    app.submit(self._safe, app.orch.confirm, aid, body.get("patch"))
+                    app.submit(self._safe, app.orch_for(a).confirm, aid, body.get("patch"))
                     return self._send(202, {"id": aid, "state": "VALIDATED", "confirmed": True})
                 if action == "clarify":
                     if a["state"] != "AWAITING_CLARIFICATION":
@@ -579,13 +698,16 @@ def make_handler(app: App):
                     answers = body.get("answers")
                     if not isinstance(answers, dict):
                         return self._err(400, "VALIDATION_FAILED", "answers (object) is required")
+                    orch = app.orch_for(a)
+                    scope = dataset_context.use(orch.info, orch.ids) if a.get("dataset_id") else contextlib.nullcontext()
                     try:
                         interp = json.loads(a["interpreted_json"])
                         if "form" not in answers:
-                            apply_clarifications(interp, answers)  # validate answers synchronously
+                            with scope:
+                                apply_clarifications(interp, answers)  # validate answers synchronously
                     except RequestValidationError as e:
                         return self._err(400, "VALIDATION_FAILED", str(e))
-                    app.submit(self._safe, app.orch.clarify, aid, answers)
+                    app.submit(self._safe, orch.clarify, aid, answers)
                     return self._send(202, {"id": aid, "state": "AWAITING_CLARIFICATION", "answered": True})
             except Busy:
                 return self._err(429, "BUDGET_EXCEEDED", "too many analyses in progress; retry later")
@@ -595,6 +717,37 @@ def make_handler(app: App):
                 return self._err(413 if "TOO_LONG" in str(e) else 400, "VALIDATION_FAILED", str(e))
             except Exception as e:  # noqa: BLE001
                 return self._err(500, "INTERNAL", f"{type(e).__name__}: {e}")
+
+        def _upload(self):
+            """POST /api/datasets: the raw body is one dataset in the documented format (docs/IMPORT_FORMAT.md). It is
+            parsed strictly, validated, normalized and hashed before anything is stored; nothing from it reaches a
+            model prompt. Public demo only, same-origin only, rate limited as work."""
+            from .. import upload
+            if app.public is None:
+                return self._err(404, "NOT_FOUND", "/api/datasets")
+            if not csrf_ok(app.public, self.headers.get("Origin"), self.headers.get("Sec-Fetch-Site")):
+                return self._err(403, "CSRF_REJECTED", "cross-origin or origin-less request refused")
+            if self._rate_limited("work"):
+                return
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return self._err(400, "VALIDATION_FAILED", "bad Content-Length")
+            if n <= 0:
+                return self._send(422, {"error": "UPLOAD_REJECTED", "code": "EMPTY", "message": "the file is empty"})
+            if n > upload.MAX_BYTES:
+                return self._send(413, {"error": "UPLOAD_REJECTED", "code": "TOO_LARGE",
+                                        "message": f"the file is larger than {upload.MAX_BYTES // 1024} KB"})
+            raw = self.rfile.read(n)
+            owner, cookie = self._ensure_owner()
+            try:
+                out = app.upload_dataset(raw, owner, self._client())
+            except upload.UploadError as e:
+                return self._send(422, {"error": "UPLOAD_REJECTED", "code": e.code, "message": e.message},
+                                  headers=cookie)
+            except Exception as e:  # noqa: BLE001
+                return self._err(500, "INTERNAL", type(e).__name__)
+            return self._send(201, out, headers=cookie)
 
         def _mcp(self, body):
             """Model Context Protocol (mcp.py). No cookies are read or set, so CSRF does not apply; a browser Origin

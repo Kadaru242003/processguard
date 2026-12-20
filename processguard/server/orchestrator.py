@@ -16,6 +16,7 @@ import time
 import uuid
 from dataclasses import asdict
 
+from .. import dataset_context
 from ..analysis import AnalysisResult, run_analysis
 from ..catalog import Catalog, canonical_json
 from ..explain import explain_payload, render_explanation
@@ -248,9 +249,13 @@ class Orchestrator:
 
     # ------------------------------------------------------------------------------- stages
     def _catalog_meta(self) -> dict:
-        return {"scenarios": [{"id": s["id"], "label": s["label"]} for s in self.cat.scenarios.values()],
+        # Uploaded labels are the visitor's text: under an upload the prompt gets a fixed label built from the id only
+        up = dataset_context.is_upload()
+        return {"scenarios": [{"id": s["id"], "label": f"uploaded run {s['id']}" if up else s["label"]}
+                              for s in self.cat.scenarios.values()],
                 "configs": list(self.cat.configs),
-                "metrics": [{"id": m.id, "label": m.label, "unit": m.unit} for m in METRICS.values()]}
+                "metrics": [{"id": m.id, "label": m.label, "unit": m.unit} for m in METRICS.values()
+                            if dataset_context.has_metric(m.id)]}
 
     def _interpret(self, aid: str):
         a = self.store.get(aid)
@@ -523,3 +528,43 @@ class Orchestrator:
                     self._event(aid, "model.circuit_open", "llm", self.breaker.state())
                 raise
         raise LLMError("LLM_UNAVAILABLE", "exhausted retries")
+
+
+class UploadOrchestrator(Orchestrator):
+    """The same pipeline over one visitor's uploaded dataset (processguard/upload.py). Every entry point runs inside
+    dataset_context.use(...), so each stage sees the upload's scenario ids, metrics and limits and nothing else; the
+    built-in orchestrator is untouched. The bundle carries the normalized dataset and its hash, so a reader can re-check
+    every number offline (tools/verify_bundle.py)."""
+
+    def __init__(self, store: Store, catalog: Catalog, provider, breaker, info, ids, norm: dict, **kw):
+        super().__init__(store, catalog, provider, breaker, **kw)
+        self.info, self.ids, self.norm = info, ids, norm
+
+    def _scoped(self, fn, *args, **kw):
+        with dataset_context.use(self.info, self.ids):
+            return fn(*args, **kw)
+
+    def create(self, *a, **kw):
+        kw["no_cache"] = True   # an upload's model answers are never shared through the response cache
+        aid = self._scoped(super().create, *a, **kw)
+        self.store.update_analysis(aid, dataset_id=self.info.dataset_id)
+        return aid
+
+    def run(self, aid):
+        return self._scoped(super().run, aid)
+
+    def confirm(self, aid, patch=None):
+        return self._scoped(super().confirm, aid, patch)
+
+    def clarify(self, aid, answers):
+        return self._scoped(super().clarify, aid, answers)
+
+    def _analysis(self, aid, emit=None):
+        return self._scoped(super()._analysis, aid, emit)
+
+    def bundle(self, aid):
+        b = super().bundle(aid)
+        b["dataset"] = {"id": self.info.dataset_id, "sha256": self.info.sha256, "format": self.norm.get("format"),
+                        "limits_basis": self.info.limits_basis, "body": self.norm,
+                        "nature": "uploaded simulation results, not checked by ProcessGuard; not plant data"}
+        return b

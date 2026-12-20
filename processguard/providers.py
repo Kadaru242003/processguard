@@ -12,6 +12,8 @@ import json
 import time
 from pathlib import Path
 
+from . import dataset_context, scenario_ids
+
 from .explain import template_explanation
 from .interpret import grammar_interpret
 
@@ -28,7 +30,26 @@ class LLMError(Exception):
 
 
 def prompt_text(stage: str, version: str | None = None) -> str:
-    return (PROMPT_DIR / f"{version or PROMPT_VERSIONS[stage]}.md").read_text()
+    text = (PROMPT_DIR / f"{version or PROMPT_VERSIONS[stage]}.md").read_text()
+    return upload_prompt(text) if dataset_context.is_upload() else text
+
+
+# Dec 19 (bring your own runs): for an uploaded dataset the prompts name its scenario ids instead of the built-in
+# ones, and describe the catalogue as uploaded results. Only code-checked ids are inserted: no uploaded text (labels,
+# notes) ever reaches a prompt. For the built-in catalogue the prompt file is used unchanged.
+_UPLOAD_CONFIGS = "configurations ref_1min, ref_15min, pkg_1min and pkg_15min exist"
+
+
+def upload_prompt(text: str) -> str:
+    ids = scenario_ids.current()
+    text = text.replace("a precomputed BSM2 wastewater-treatment screening catalog",
+                        "a catalog of uploaded wastewater-treatment simulation results")
+    text = text.replace("S075, S100, S125", ids.listed).replace("S075, S100 and S125", ids.listed_and)
+    text = text.replace('"harder than S125"', f'"harder than {ids.ids[-1]}"')
+    text = text.replace(_UPLOAD_CONFIGS, "configurations ref_1min (1-minute step, the default) and ref_15min "
+                                         "(15-minute step) exist")
+    text = text.replace("Untested KLa values", "Untested aeration settings")
+    return text
 
 
 def prompt_sha256(stage: str, version: str | None = None) -> str:

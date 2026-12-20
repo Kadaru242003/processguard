@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
+from . import dataset_context
 from .metrics import METRICS
 from .request import AnalysisRequest
 
@@ -29,7 +30,8 @@ class ToolCall:
 
 
 def metric_set(req: AnalysisRequest) -> tuple[str, ...]:
-    ms = list(STANDARD_METRICS)
+    # Dec 19: an uploaded dataset may hold a subset of the standard metrics (the full list for the built-in runs)
+    ms = [m for m in STANDARD_METRICS if dataset_context.has_metric(m)]
     extra = list(req.extra_metrics) + [c.metric for c in req.constraints]
     if req.objective:
         extra.insert(0, req.objective.metric)

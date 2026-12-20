@@ -20,6 +20,16 @@ HEADLINES = {
 # so the headline carries no digit that the untraced-number checks would have to explain.
 CONFIG_WORDS = {"ref_1min": "one-minute MATLAB-reference", "ref_15min": "fifteen-minute MATLAB-reference",
                 "pkg_1min": "one-minute package-routing", "pkg_15min": "fifteen-minute package-routing"}
+
+
+def config_words(cfg: str) -> str:
+    """The headline name of a configuration; under an upload, "one-minute uploaded" (no routing is claimed)."""
+    from . import dataset_context
+    if dataset_context.is_upload():
+        return {"ref_1min": "one-minute uploaded", "ref_15min": "fifteen-minute uploaded"}.get(cfg, cfg)
+    return CONFIG_WORDS.get(cfg, cfg)
+
+
 # Bounded comparison (M4 review 3 P0-B): a comparison request with an objective and no constraints is answered by
 # ranking ONLY the scenarios in the request. The class stays COMPARISON_ONLY (no constraint was evaluated, so no
 # feasibility claim and no recommendation are made); `best` names the scenario that ranks first among them.
@@ -99,7 +109,7 @@ def decide_outcome(req: AnalysisRequest, results: dict, materiality=None) -> Out
             if req.priority_order:
                 o.closest_under_priority = _closest_under_priority(req, results)
         elif len(feas) == 1:
-            o = Outcome("FEASIBLE_UNIQUE", HEADLINES["FEASIBLE_UNIQUE"].format(s=feas[0], config=CONFIG_WORDS.get(cfg, cfg)), feas,
+            o = Outcome("FEASIBLE_UNIQUE", HEADLINES["FEASIBLE_UNIQUE"].format(s=feas[0], config=config_words(cfg)), feas,
                         best=feas[0])
         elif req.objective is None:
             o = Outcome("FEASIBLE_NO_OBJECTIVE", HEADLINES["FEASIBLE_NO_OBJECTIVE"], feas)

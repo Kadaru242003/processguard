@@ -27,6 +27,16 @@ CONFIG_PHRASE = {"ref_1min": "1-minute MATLAB-reference configuration",
                  "ref_15min": "15-minute MATLAB-reference configuration",
                  "pkg_1min": "1-minute package-routing configuration",
                  "pkg_15min": "15-minute package-routing configuration"}
+
+
+def config_phrase(cfg: str) -> str:
+    """CONFIG_PHRASE; under an upload, "1-minute uploaded configuration" (the upload's routing is not known)."""
+    from . import dataset_context
+    if dataset_context.is_upload():
+        return {"ref_1min": "1-minute uploaded configuration", "ref_15min": "15-minute uploaded configuration"}[cfg]
+    return CONFIG_PHRASE[cfg]
+
+
 STABILITY_WORDS = {"SENSITIVE_TO_TIMESTEP": "sensitive to the timestep",
                    "SENSITIVE_TO_ROUTING": "sensitive to the storm-bypass routing",
                    "SENSITIVE_TO_BOTH": "sensitive to both timestep and routing",
@@ -49,6 +59,13 @@ ROBUSTNESS_NOTES = {"Best robust": "the best scenario on this metric held in the
 UNCONSTRAINED_NOTE = ("the request set no limit on this metric, but this scenario still has some modeled violation "
                       "time on it; describe it in plain words as something to watch, for example: S125 still has "
                       "some modeled total nitrogen (Ntot) violation time, which your request did not limit")
+
+
+def _unconstrained_note() -> str:
+    """The note above; under an upload its example names the upload's last scenario, never a built-in id."""
+    from .scenario_ids import IDS, current
+    ids = current()
+    return UNCONSTRAINED_NOTE if ids is IDS else UNCONSTRAINED_NOTE.replace("S125", ids.ids[-1])
 
 
 def prose_label(metric_id: str) -> str:
@@ -98,7 +115,7 @@ def claim_table(claims: list[Claim]) -> list[dict]:
         elif c.type == "difference":
             r.update(minus=c.detail["minus"])
         elif c.type == "unconstrained_concern":
-            r["note"] = UNCONSTRAINED_NOTE
+            r["note"] = _unconstrained_note()
         rows.append(r)
     return rows
 
@@ -121,7 +138,7 @@ def explain_payload(cat: Catalog, req: AnalysisRequest, out: Outcome, claims: li
                     "objective": req.objective.metric if req.objective else None,
                     "objective_label": prose_label(req.objective.metric) if req.objective else None,
                     "scenario_ids": list(req.scenario_ids or ()), "config_id": req.config_id,
-                    "config_phrase": CONFIG_PHRASE[req.config_id],
+                    "config_phrase": config_phrase(req.config_id),
                     "unsupported": [u.code for u in req.unsupported],
                     "priority_order": list(req.priority_order)},
         "claims": claim_table(claims),
