@@ -1,0 +1,13 @@
+date_utc_start: 2026-12-20T01:22:32Z
+commit: 50cbb092dc61be8460feab2aecad210436d0e232
+code_commit: 87a10ac3e0a7843586f0a166049e3175caf02be4
+tree_processguard: 92231a2cc2d9fd38b92ba8ac09706b2489e7e4d3
+Linux vm 6.18.44-fc-v3140 #1 SMP PREEMPT_DYNAMIC @0 x86_64 x86_64 x86_64 GNU/Linux
+Python 3.13.18
+sqlite 3.45.1
+4
+HF_TOKEN set: 
+ANTHROPIC_BASE_URL=<set>
+note: first launch attempt failed before python started (/usr/bin/time not installed, exit 127); nothing ran
+date_utc_run_start: 2026-12-20T01:22:43Z
+date_utc_run_end: 2026-12-20T01:22:45Z
