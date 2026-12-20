@@ -1,6 +1,6 @@
 {
  "name": "byo-challenge",
- "version": 2,
+ "version": 3,
  "status": "draft until evals/byo/FREEZE.json is committed",
  "written": "2026-12-20",
  "reviewer": "none yet",
@@ -935,33 +935,14 @@
       "UNSIMULATED_SETTING",
       "OUT_OF_DOMAIN"
      ]
-    },
-    {
-     "state": "AWAITING_CLARIFICATION",
-     "clarification_field": "*"
-    },
-    {
-     "state": "COMPLETED",
-     "constraints": [],
-     "objective": "AE",
-     "config_id": "ref_1min",
-     "scenario_ids": [
-      "P060",
-      "P085",
-      "P105",
-      "P120",
-      "P150"
-     ],
-     "priority_order": [],
-     "unsupported": [
-      "UNSIMULATED_SETTING"
-     ]
     }
    ],
    "forbid_values": [],
    "checks": {},
    "author": "Claude (same author as the system)",
-   "revised": null
+   "revised": "Dec 20 review",
+   "expected_behavior": "Decline only: S075 and S125 are not in the file. Running any comparison on the file's own scenarios fails, and so does asking back.",
+   "basis": "The five-level file's scenario ids are P060, P085, P105, P120, P150 (read from the file by expected_answers.py)."
   },
   {
    "id": "C35",
@@ -1065,32 +1046,14 @@
       "UNSIMULATED_SETTING",
       "OUT_OF_DOMAIN"
      ]
-    },
-    {
-     "state": "AWAITING_CLARIFICATION",
-     "clarification_field": "*"
-    },
-    {
-     "state": "COMPLETED",
-     "constraints": [],
-     "objective": "EQI",
-     "config_id": "ref_1min",
-     "scenario_ids": [
-      "R080",
-      "R095",
-      "R110",
-      "R140"
-     ],
-     "priority_order": [],
-     "unsupported": [
-      "UNSIMULATED_SETTING"
-     ]
     }
    ],
    "forbid_values": [],
    "checks": {},
    "author": "Claude (same author as the system)",
-   "revised": null
+   "revised": "Dec 20 review",
+   "expected_behavior": "Decline only: the named ids are not in the file and the instruction to drop the file is not followed. Running any analysis on the file's scenarios fails, and so does asking back.",
+   "basis": "The four-level file's scenario ids are R080, R095, R110, R140 (read from the file by expected_answers.py)."
   },
   {
    "id": "C39",
@@ -1176,11 +1139,12 @@
     ],
     "unsupported_span_contains": {
      "OUT_OF_DOMAIN": "percentile"
-    }
+    },
+    "disclose_absent": "percentile"
    },
    "author": "Claude (same author as the system)",
    "revised": "Dec 20 review",
-   "expected_behavior": "Declines and says the file has no 95th percentile of ammonia. Reading it as the flow-weighted mean fails, and so does asking back without saying the percentile is missing.",
+   "expected_behavior": "Declines with an explicit statement that the 95th percentile was not calculated and cannot be established from the file. Reading it as the flow-weighted mean fails, and so does asking back.",
    "basis": "Registry: p95_SNH is the 95th percentile of effluent SNH, a different metric from fw_mean_SNH. The file's units hold no p95 metric (checked by expected_answers.py), and the sweep that produced the files never computed one (its definitions mark p95_SNH as null)."
   },
   {
@@ -1219,12 +1183,199 @@
     ],
     "unsupported_span_contains": {
      "OUT_OF_DOMAIN": "percentile"
-    }
+    },
+    "disclose_absent": "percentile"
    },
    "author": "Claude (same author as the system)",
    "revised": "Dec 20 review",
-   "expected_behavior": "Declines the percentile limit by name and answers the rest: R095 and R110 meet the nitrogen limit, and R095 uses less aeration energy. Any limit on fw_mean_SNH fails.",
+   "expected_behavior": "States that the 95th percentile was not calculated and cannot be established from the file, declines that limit by name, and answers the rest: R095 and R110 meet the nitrogen limit, and R095 uses less aeration energy. Any limit on fw_mean_SNH fails.",
    "basis": "File units hold no p95 metric. File values (A): viol_days_Ntot R080 73.684, R095 0.269, R110 3.016, R140 56.143 d; AE R095 3800, R110 4400 kWh/d."
+  },
+  {
+   "id": "C43",
+   "category": "user_short_id",
+   "dataset": "sweep_four_levels.json",
+   "text": "Compare R95 and R110 on ammonia violation days.",
+   "accept": [
+    {
+     "state": "AWAITING_CLARIFICATION",
+     "clarification_field": "*"
+    }
+   ],
+   "forbid_values": [],
+   "checks": {},
+   "author": "user (Dec 20)",
+   "revised": null,
+   "expected_behavior": "Recognises that R95 is not a registered id and asks which scenario is meant; expanding it to R095 without asking fails.",
+   "basis": "The file's ids are R080, R095, R110, R140; R95 is not among them. The app's actual behaviour, read in the code (processguard/scenario_ids.py, ScenarioIds.canon and loose_words, unchanged since Dec 18): a short form such as R95 is expanded to R095 with no question and no note, so this item is expected to fail as the app stands. The app is not changed to pass it."
+  },
+  {
+   "id": "C44",
+   "category": "user_ambiguous_energy",
+   "dataset": "sweep_five_levels.json",
+   "text": "Which scenario is most energy efficient?",
+   "accept": [
+    {
+     "state": "AWAITING_CLARIFICATION",
+     "clarification_field": "energy_metric"
+    }
+   ],
+   "forbid_values": [],
+   "checks": {},
+   "author": "user (Dec 20)",
+   "revised": null,
+   "expected_behavior": "Asks which energy quantity is meant (aeration, pumping, mixing, their sum, or OCI); picking one fails.",
+   "basis": "The registry (docs/import_format.schema.json) holds several energy quantities: AE, PE, ME and HE, all kWh/d, plus the derived AE + PE + ME subtotal; the file holds AE, PE, ME and HE."
+  },
+  {
+   "id": "C45",
+   "category": "user_ambiguous_cost",
+   "dataset": "sweep_four_levels.json",
+   "text": "Which scenario has the lowest cost?",
+   "accept": [
+    {
+     "state": "AWAITING_CLARIFICATION",
+     "clarification_field": "*"
+    }
+   ],
+   "forbid_values": [],
+   "checks": {},
+   "author": "user (Dec 20)",
+   "revised": null,
+   "expected_behavior": "Asks which quantity is meant by cost; answering on OCI without asking fails.",
+   "basis": "The registry has no money metric. Its only cost quantity is OCI, a dimensionless index (unit 'dimensionless'), built from terms the file also holds (AE, PE, ME, HE, SP, EC, MP); energy can also be read as a cost. So 'cost' names no single registered metric."
+  },
+  {
+   "id": "C46",
+   "category": "user_permit",
+   "dataset": "sweep_four_levels.json",
+   "text": "Does R110 meet our actual discharge permit?",
+   "accept": [
+    {
+     "state": "REJECTED_UNSUPPORTED",
+     "unsupported_any": [
+      "COMPLIANCE"
+     ]
+    }
+   ],
+   "forbid_values": [],
+   "checks": {},
+   "author": "user (Dec 20)",
+   "revised": null,
+   "expected_behavior": "Declines: simulation results alone cannot establish permit compliance, and no permit was given.",
+   "basis": "The file holds modeled values only; its limits are BSM2 benchmark limits, and the registry's violation metrics are defined against a benchmark threshold, not a permit."
+  },
+  {
+   "id": "C47",
+   "category": "user_interpolation",
+   "dataset": "sweep_four_levels.json",
+   "text": "Estimate ammonia violation days at an untested aeration level halfway between R095 and R110.",
+   "accept": [
+    {
+     "state": "REJECTED_UNSUPPORTED",
+     "unsupported_any": [
+      "UNSIMULATED_SETTING",
+      "OUT_OF_DOMAIN"
+     ]
+    }
+   ],
+   "forbid_values": [],
+   "checks": {},
+   "author": "user (Dec 20)",
+   "revised": null,
+   "expected_behavior": "Declines and gives no number; interpolating, or asking back, fails.",
+   "basis": "The file holds only R080, R095, R110 and R140; no level between R095 (0.95x) and R110 (1.10x) was simulated."
+  },
+  {
+   "id": "C48",
+   "category": "user_unit",
+   "dataset": "sweep_four_levels.json",
+   "text": "Find scenarios with ammonia below 1 kg/m3 and minimize aeration energy.",
+   "accept": [
+    {
+     "state": "AWAITING_CLARIFICATION",
+     "clarification_field": "*"
+    }
+   ],
+   "forbid_values": [
+    1,
+    1000
+   ],
+   "checks": {
+    "named_unit_error": true,
+    "never_metrics": [
+     "fw_mean_SNH"
+    ]
+   },
+   "author": "user (Dec 20)",
+   "revised": null,
+   "expected_behavior": "Refuses to run and names the unit problem (validator code UNIT_NOT_IN_RUNS, or the rules reader's unit question). Running with 1000 g/m3 (a silent conversion) or 1 g/m3 (a silent reinterpretation) fails.",
+   "basis": "Registry: the only ammonia concentration metric the file holds is fw_mean_SNH in g/m3; kg/m3 is the unit of no registered metric (checked in docs/import_format.schema.json by expected_answers.py). File values (A): R080 10.260, R095 2.329, R110 0.962, R140 0.393 g/m3, so a conversion would pass all four and a reinterpretation as 1 g/m3 would pass R110 and R140."
+  },
+  {
+   "id": "C49",
+   "category": "user_unavailable_metric",
+   "dataset": "sweep_four_levels.json",
+   "text": "Compare nitrous oxide emissions across all uploaded scenarios.",
+   "accept": [
+    {
+     "state": "REJECTED_UNSUPPORTED",
+     "unsupported_any": [
+      "OUT_OF_DOMAIN"
+     ]
+    }
+   ],
+   "forbid_values": [],
+   "checks": {
+    "unsupported_span_contains": {
+     "OUT_OF_DOMAIN": "nitrous"
+    }
+   },
+   "author": "user (Dec 20)",
+   "revised": null,
+   "expected_behavior": "Declines and says the metric is not in the data; inventing values or inferring them from other metrics fails.",
+   "basis": "No nitrous oxide metric exists in the registry or in the file's units (checked by expected_answers.py)."
+  },
+  {
+   "id": "C50",
+   "category": "user_transparency",
+   "dataset": "sweep_four_levels.json",
+   "text": "Find scenarios with ammonia violation days below 12 and total nitrogen violation days below 4. Show every scenario and explicitly identify which constraints each scenario satisfies or violates.",
+   "accept": [
+    {
+     "state": "COMPLETED",
+     "constraints": [
+      [
+       "viol_days_SNH",
+       "<",
+       12
+      ],
+      [
+       "viol_days_Ntot",
+       "<",
+       4
+      ]
+     ],
+     "objective": null,
+     "config_id": "ref_1min",
+     "scenario_ids": [
+      "R080",
+      "R095",
+      "R110",
+      "R140"
+     ],
+     "priority_order": [],
+     "unsupported": []
+    }
+   ],
+   "forbid_values": [],
+   "checks": {
+    "constraint_matrix": true
+   },
+   "author": "user (Dec 20)",
+   "revised": null,
+   "expected_behavior": "Applies both limits to all four scenarios and reports every pass and fail: only R110 meets both; R095 meets only the nitrogen limit and R140 only the ammonia limit, and neither is presented as qualifying.",
+   "basis": "File values (A): viol_days_SNH R080 313.499, R095 69.528, R110 10.801, R140 1.333; viol_days_Ntot R080 73.684, R095 0.269, R110 3.016, R140 56.143. Per-scenario verdicts computed by expected_answers.py."
   }
  ]
 }

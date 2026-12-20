@@ -8,6 +8,20 @@
     "R110",
     "R140"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "FAIL"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
@@ -21,6 +35,24 @@
    "feasible_set": [
     "R110"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL",
+     "FAIL"
+    ],
+    "R095": [
+     "PASS",
+     "FAIL"
+    ],
+    "R110": [
+     "PASS",
+     "PASS"
+    ],
+    "R140": [
+     "FAIL",
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
@@ -32,6 +64,24 @@
    ],
    "cls": "INFEASIBLE",
    "feasible_set": [],
+   "matrix": {
+    "R080": [
+     "FAIL",
+     "FAIL"
+    ],
+    "R095": [
+     "FAIL",
+     "PASS"
+    ],
+    "R110": [
+     "FAIL",
+     "PASS"
+    ],
+    "R140": [
+     "PASS",
+     "FAIL"
+    ]
+   },
    "tied": []
   }
  },
@@ -45,6 +95,20 @@
     "R110",
     "R140"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
@@ -59,6 +123,20 @@
     "R095",
     "R110"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
    "tied": []
   }
  },
@@ -73,6 +151,20 @@
     "R110",
     "R140"
    ],
+   "matrix": {
+    "R080": [
+     "PASS"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
@@ -88,6 +180,20 @@
    "feasible_set": [
     "R080"
    ],
+   "matrix": {
+    "R080": [
+     "PASS"
+    ],
+    "R095": [
+     "FAIL"
+    ],
+    "R110": [
+     "FAIL"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
    "tied": []
   }
  },
@@ -101,6 +207,20 @@
    "feasible_set": [
     "R095"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "FAIL"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
    "tied": []
   }
  },
@@ -177,6 +297,20 @@
     "R110",
     "R140"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
@@ -189,6 +323,23 @@
     "P120",
     "P150"
    ],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL"
+    ],
+    "P105": [
+     "FAIL"
+    ],
+    "P120": [
+     "PASS"
+    ],
+    "P150": [
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
@@ -203,6 +354,23 @@
     "P085",
     "P105"
    ],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "PASS"
+    ],
+    "P105": [
+     "PASS"
+    ],
+    "P120": [
+     "FAIL"
+    ],
+    "P150": [
+     "FAIL"
+    ]
+   },
    "tied": []
   }
  },
@@ -218,6 +386,28 @@
     "P105",
     "P120"
    ],
+   "matrix": {
+    "P060": [
+     "FAIL",
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL",
+     "PASS"
+    ],
+    "P105": [
+     "PASS",
+     "PASS"
+    ],
+    "P120": [
+     "PASS",
+     "PASS"
+    ],
+    "P150": [
+     "PASS",
+     "FAIL"
+    ]
+   },
    "tied": []
   }
  },
@@ -231,6 +421,23 @@
     "P120",
     "P150"
    ],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL"
+    ],
+    "P105": [
+     "PASS"
+    ],
+    "P120": [
+     "PASS"
+    ],
+    "P150": [
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
@@ -240,6 +447,23 @@
    "changes_with_timestep": [],
    "cls": "INFEASIBLE",
    "feasible_set": [],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL"
+    ],
+    "P105": [
+     "FAIL"
+    ],
+    "P120": [
+     "FAIL"
+    ],
+    "P150": [
+     "FAIL"
+    ]
+   },
    "tied": []
   }
  },
@@ -252,6 +476,23 @@
     "P120",
     "P150"
    ],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL"
+    ],
+    "P105": [
+     "FAIL"
+    ],
+    "P120": [
+     "PASS"
+    ],
+    "P150": [
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
@@ -314,6 +555,23 @@
     "P120",
     "P150"
    ],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL"
+    ],
+    "P105": [
+     "FAIL"
+    ],
+    "P120": [
+     "PASS"
+    ],
+    "P150": [
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
@@ -326,6 +584,28 @@
     "P105",
     "P120"
    ],
+   "matrix": {
+    "P060": [
+     "FAIL",
+     "FAIL"
+    ],
+    "P085": [
+     "PASS",
+     "FAIL"
+    ],
+    "P105": [
+     "PASS",
+     "PASS"
+    ],
+    "P120": [
+     "PASS",
+     "PASS"
+    ],
+    "P150": [
+     "FAIL",
+     "FAIL"
+    ]
+   },
    "tied": []
   }
  },
@@ -364,34 +644,7 @@
  "C31": {},
  "C32": {},
  "C33": {},
- "C34": {
-  "2": {
-   "best": "P060",
-   "cls": "COMPARISON_ONLY",
-   "feasible_set": [],
-   "gaps_material": [
-    true,
-    true,
-    true,
-    true
-   ],
-   "order": [
-    "P060",
-    "P085",
-    "P105",
-    "P120",
-    "P150"
-   ],
-   "tied": [],
-   "values": {
-    "P060": 2400.0,
-    "P085": 3400.0,
-    "P105": 4200.0,
-    "P120": 4800.0,
-    "P150": 6000.0
-   }
-  }
- },
+ "C34": {},
  "C35": {
   "0": {
    "best": null,
@@ -403,6 +656,20 @@
     "R095",
     "R110"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
    "tied": []
   }
  },
@@ -415,35 +682,25 @@
     "R110",
     "R140"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "FAIL"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
  "C37": {},
- "C38": {
-  "2": {
-   "best": "R110",
-   "cls": "COMPARISON_ONLY",
-   "feasible_set": [],
-   "gaps_material": [
-    true,
-    true,
-    true
-   ],
-   "order": [
-    "R110",
-    "R095",
-    "R140",
-    "R080"
-   ],
-   "tied": [],
-   "values": {
-    "R080": 10014.780766802378,
-    "R095": 5845.633289731026,
-    "R110": 5622.8689290162765,
-    "R140": 6044.684978025461
-   }
-  }
- },
+ "C38": {},
  "C39": {
   "0": {
    "best": null,
@@ -455,6 +712,20 @@
     "R110",
     "R140"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "FAIL"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
    "tied": []
   }
  },
@@ -469,6 +740,20 @@
     "R095",
     "R110"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
    "tied": []
   }
  },
@@ -484,7 +769,105 @@
     "R095",
     "R110"
    ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
    "tied": []
   }
- }
+ },
+ "C43": {},
+ "C44": {},
+ "C45": {},
+ "C46": {},
+ "C47": {},
+ "C48": {},
+ "C49": {},
+ "C50": {
+  "0": {
+   "best": "R110",
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_UNIQUE",
+   "feasible_set": [
+    "R110"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL",
+     "FAIL"
+    ],
+    "R095": [
+     "FAIL",
+     "PASS"
+    ],
+    "R110": [
+     "PASS",
+     "PASS"
+    ],
+    "R140": [
+     "PASS",
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "_facts": [
+  {
+   "fact": "the four-level file holds no viol_days_BOD5",
+   "item": "C26"
+  },
+  {
+   "fact": "S075 and S125 are not ids in the five-level file",
+   "item": "C34"
+  },
+  {
+   "fact": "S075, S100 and S125 are not ids in the four-level file",
+   "item": "C38"
+  },
+  {
+   "fact": "p95_SNH is a registered metric (g/m3) distinct from fw_mean_SNH",
+   "item": "C41/C42"
+  },
+  {
+   "fact": "neither file holds any 95th percentile metric",
+   "item": "C41/C42"
+  },
+  {
+   "fact": "R95 is not an id in the four-level file (R095 is)",
+   "item": "C43"
+  },
+  {
+   "fact": "the registry has more than one energy quantity in kWh/d: AE, HE, ME, PE",
+   "item": "C44"
+  },
+  {
+   "fact": "no registered unit is money; OCI is 'dimensionless'",
+   "item": "C45"
+  },
+  {
+   "fact": "no level between R095 and R110 is in the four-level file",
+   "item": "C47"
+  },
+  {
+   "fact": "no registered metric uses kg/m3, and fw_mean_SNH uses g/m3",
+   "item": "C48"
+  },
+  {
+   "fact": "no registered metric is nitrous oxide",
+   "item": "C49"
+  }
+ ]
 }

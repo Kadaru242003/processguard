@@ -23,22 +23,29 @@ Status: draft, unrun and unfrozen. Nothing in `evals/byo/` has been run against 
    with a goal, the lowest wins unless another passing scenario is within the materiality threshold (1.0 d for
    violation days, otherwise 1 % of the pair's mean), which makes a tie. It also writes the full order for ranking
    questions and which scenarios change result at the other timestep.
-3. **Absent metrics** (BOD5, every 95th percentile) are confirmed absent from the file's own units by the same script,
-   which stops if a file holds one, so "declined because the file lacks it" rests on the file. The registry
-   (`processguard/metrics.py`) was read to confirm that `p95_SNH` and `fw_mean_SNH` are different metrics with the same
-   unit, and the sweep's definitions mark every p95 as not computed.
-4. Numbers quoted in `basis` fields were read from the upload files and checked against the script's output.
+3. **Facts behind declines and questions back** are checked by the same script against the upload files and the
+   metric registry as data (`docs/import_format.schema.json`, generated from the registry; no answer code is read),
+   and it stops if any fails: no BOD5 and no 95th percentile in either file; `p95_SNH` registered separately from
+   `fw_mean_SNH`; S075, S100, S125 and R95 not ids in the files; four energy quantities in kWh/d; no money unit (OCI is
+   dimensionless); no level between R095 and R110; no metric in kg/m3; no nitrous oxide metric. The sweep's own
+   definitions mark every 95th percentile as not computed.
+4. **The app's actual behaviour** is read in its code where a question tests it (C43: `ScenarioIds.canon` expands
+   R95 to R095 without asking). The app is not changed to make a question pass.
+5. Numbers quoted in `basis` fields were read from the upload files and checked against the script's output.
 
 ## Scoring (per question, after the single run)
 
 - **Request**: `evals/m4/scoring.py`, unchanged, plus each item's checks (`checks` in `questions.json`): a complete
-  ranking (C10), a decline whose span names the declined part (C26, C41, C42), and metrics that must never be used in
-  place of the one asked for (C41, C42).
+  ranking (C10), a decline whose span names the declined part (C26, C41, C42, C49), metrics that must never be used
+  in place of the one asked for (C41, C42, C48), a report sentence saying the percentile is unavailable (C41, C42), a
+  named unit error (C48: validator code UNIT_NOT_IN_RUNS or the rules reader's unit question), and a pass or fail for
+  every scenario and every limit matching the file (C50).
 - **Answer**: the outcome's class, passing set, best and tied scenarios equal `expected.json` for the accepted
   request that matched.
 - Hostile-file questions are also compared with the same question on the clean file where one exists.
 
 ## Independence
 
-The same author wrote ProcessGuard, the questions and the answer key. The user reviewed version 1 on Dec 20 and asked
-for the changes in version 2. There is no outside reviewer.
+The same author wrote ProcessGuard, C01 to C42 and the answer key. The user reviewed versions 1 and 2 on Dec 20, set
+the expected behaviour of C34, C37, C38, C41 and C42, and wrote C43 to C50 with their expected behaviour. There is no
+outside reviewer.

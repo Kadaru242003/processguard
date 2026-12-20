@@ -74,7 +74,11 @@ def run_one(item, provider):
            "llm_calls": [{k: c[k] for k in ("stage", "provider", "model", "prompt_version", "attempt", "status",
                                             "error_code", "input_tokens", "output_tokens", "latency_ms",
                                             "response_text")} for c in store.llm_calls(aid)],
-           "final_report_md": a["final_report_md"]}
+           "final_report_md": a["final_report_md"],
+           "validator_codes": sorted({f.get("code") for c in (json.loads(a["validator_json"]) if a["validator_json"]
+                                                              else {}).get("checks", []) for f in c.get("failures", [])}),
+           "constraint_verdicts": {f"{c['scenario_id']}/{c['constraint']['index']}": c["constraint"]["verdict"]
+                                   for c in store.claims(aid) if c.get("type") == "constraint_result" and c.get("constraint")}}
     if a["state"] in ("COMPLETED", "COMPLETED_FALLBACK") and a["final_report_md"] and out:
         rec["numbers_checked"], rec["untraced"] = trace(store, aid, list(ids.ids), out["headline"])
     return rec
@@ -120,6 +124,25 @@ def extra_checks(item, rec, expected) -> list[str]:
                  .get("unsupported") or []) if u.get("code") == code]
         if not any(word.lower() in sp.lower() for sp in spans):
             errs.append(f"no {code} naming {word!r} (spans {spans})")
+    if chk.get("disclose_absent"):
+        word = chk["disclose_absent"]
+        text = rec.get("final_report_md") or ""
+        sentences = re.split(r"(?<=[.!?])\s+", text)
+        if not any(word.lower() in sn.lower() and re.search(r"\b(?:not|no|cannot|unavailable|absent|without|lacks?)\b", sn, re.I)
+                   for sn in sentences):
+            errs.append(f"no statement that the {word} is unavailable")
+    if chk.get("named_unit_error"):
+        kinds = {(c.get("pending") or {}).get("kind") for c in rec.get("clarifications") or []}
+        if "UNIT_NOT_IN_RUNS" not in (rec.get("validator_codes") or []) and "unit" not in kinds:
+            errs.append(f"no named unit error (validator {rec.get('validator_codes')}, clarifications {sorted(map(str, kinds))})")
+    if chk.get("constraint_matrix"):
+        idx = [i for i, sp in enumerate(item["accept"]) if sp["state"] == "COMPLETED"][0]
+        want = expected[item["id"]][str(idx)].get("matrix") or {}
+        got = rec.get("constraint_verdicts") or {}
+        for sid, verdicts in want.items():
+            for k, v in enumerate(verdicts):
+                if got.get(f"{sid}/{k}") != v:
+                    errs.append(f"{sid} limit {k + 1}: {got.get(f'{sid}/{k}')} != {v}")
     if rec.get("executed"):
         used = {c["metric"] for c in req.get("constraints") or []} | {(req.get("objective") or {}).get("metric")}
         bad = sorted(used & set(chk.get("never_metrics") or []))

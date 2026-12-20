@@ -382,6 +382,20 @@ class ChallengeRunner(unittest.TestCase):
                "request": {"constraints": [{"metric": "fw_mean_SNH"}], "objective": None, "unsupported": []}}
         self.assertEqual(len(run_challenge.extra_checks(item, bad, exp)), 3)
 
+    def test_disclosure_unit_and_matrix_checks(self):
+        sys.path.insert(0, str(ROOT / "evals" / "byo"))
+        import run_challenge
+        item = {"id": "T3", "accept": [{"state": "COMPLETED"}],
+                "checks": {"disclose_absent": "percentile", "named_unit_error": True, "constraint_matrix": True}}
+        exp = {"T3": {"0": {"matrix": {"R095": ["FAIL", "PASS"], "R110": ["PASS", "PASS"]}}}}
+        good = {"executed": False, "final_report_md": "The file holds no 95th percentile of ammonia.",
+                "clarifications": [{"pending": {"kind": "unit"}}], "validator_codes": [],
+                "constraint_verdicts": {"R095/0": "FAIL", "R095/1": "PASS", "R110/0": "PASS", "R110/1": "PASS"}}
+        self.assertEqual(run_challenge.extra_checks(item, good, exp), [])
+        bad = {"executed": False, "final_report_md": "The 95th percentile is 2.1 g/m3.", "clarifications": [],
+               "validator_codes": [], "constraint_verdicts": {"R095/0": "FAIL", "R110/0": "PASS", "R110/1": "PASS"}}
+        self.assertEqual(len(run_challenge.extra_checks(item, bad, exp)), 3)
+
     def test_runner_refuses_without_a_freeze(self):
         r = subprocess.run([sys.executable, str(ROOT / "evals" / "byo" / "run_challenge.py"), "--provider", "mock"],
                            capture_output=True, text=True, cwd=ROOT)
