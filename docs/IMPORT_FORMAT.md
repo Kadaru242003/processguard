@@ -8,7 +8,7 @@ Two ways to use it:
 
 - **Public demo:** the "Your results" page (`/upload`). Each file is stored for 24 hours, readable only by the visitor
   who uploaded it, and every question about it counts against a separate model budget (below).
-- **Command line, offline:** `python3 -m processguard.byo FILE "QUESTION" [--bundle OUT.json] [--json]`. Nothing is
+- **Command line, offline:** `python3 tools/byo.py FILE "QUESTION" [--bundle OUT.json] [--json]`. Nothing is
   stored. The model stage uses the offline mock unless `PG_LLM_MODE=hf` is set.
 
 The machine-readable schema is [`import_format.schema.json`](import_format.schema.json) (JSON Schema 2020-12). It is
@@ -153,7 +153,7 @@ this repository's import code, confirms its SHA-256 is the hash every claim cite
 recomputes the outcome and every claim bit for bit:
 
 ```
-python3 -m processguard.byo evals/byo/uploads/sweep_four_levels.json "Which scenario has the lowest EQI?" --bundle b.json
+python3 tools/byo.py evals/byo/uploads/sweep_four_levels.json "Which scenario has the lowest EQI?" --bundle b.json
 python3 tools/verify_bundle.py b.json
 ```
 

@@ -169,7 +169,7 @@ How the card stays honest:
 
 The live demo's "Your results" page takes a results file you simulated yourself and runs it through the same pipeline:
 the same question grammar and model contract, decisions in code, claims with JSON pointers into your file, and the same
-verifier on the explanation. Offline, `python3 -m processguard.byo FILE "QUESTION"` does the same with nothing stored.
+verifier on the explanation. Offline, `python3 tools/byo.py FILE "QUESTION"` does the same with nothing stored.
 The format, every refusal code and what is and is not claimed are in [docs/IMPORT_FORMAT.md](docs/IMPORT_FORMAT.md).
 
 How an upload stays safe and honest:

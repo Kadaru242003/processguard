@@ -50,6 +50,17 @@ def _check(rule: str, failures: list[dict]) -> dict:
 
 
 def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
+    rep = _validate(cat, interp, text)
+    if dataset_context.is_upload():
+        # Dec 19 (uploads): a clarification offers only metrics the uploaded file holds (no BOD5 option for a file
+        # without BOD5). Built-in clarifications are unchanged.
+        for c in rep.clarifications:
+            if isinstance(c, dict) and isinstance(c.get("options"), list):
+                c["options"] = [o for o in c["options"] if o not in METRICS or dataset_context.has_metric(o)]
+    return rep
+
+
+def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     checks, clar = [], list(interp.get("clarifications") or []) if isinstance(interp, dict) else []
 
     # R1 schema and enums

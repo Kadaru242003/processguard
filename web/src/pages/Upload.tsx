@@ -109,7 +109,7 @@ export function UploadPage({ nav, health }: { nav: Nav; health: Health | null })
             <Panel className="grid gap-2 p-5" data-testid="upload-disabled">
               <h2 className="flex items-center gap-2 text-lg font-semibold"><Info size={20} /> Uploads are switched on in the public demo</h2>
               <p className="text-ink-2">On a local copy, ask about a file from the command line instead:</p>
-              <pre className="overflow-x-auto rounded-[var(--radius-control)] bg-sunken p-3 text-[13px]">python3 -m processguard.byo evals/byo/uploads/sweep_four_levels.json "Which scenario has the lowest EQI?"</pre>
+              <pre className="overflow-x-auto rounded-[var(--radius-control)] bg-sunken p-3 text-[13px]">python3 tools/byo.py evals/byo/uploads/sweep_four_levels.json "Which scenario has the lowest EQI?"</pre>
             </Panel>
           ) : (
             <Panel className="grid gap-4 p-5">

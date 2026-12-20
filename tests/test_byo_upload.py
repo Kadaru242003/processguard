@@ -582,7 +582,8 @@ class OfflineCheck(unittest.TestCase):
         self.assertFalse(rows["Recompute"])
 
     def test_cli_answers_and_refuses(self):
-        from processguard import byo
+        sys.path.insert(0, str(ROOT / "tools"))
+        import byo
         with tempfile.TemporaryDirectory() as d:
             bad = Path(d) / "bad.json"
             bad.write_text("{nope")

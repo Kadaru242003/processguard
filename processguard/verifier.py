@@ -60,6 +60,8 @@ METRIC_WORDS = [
 ]
 
 # V8
+BSM2_LIMITS_RX = re.compile(r"\bBSM2\b[^.?!;]{0,40}\b(?:limits?|thresholds?)\b|\b(?:limits?|thresholds?)\b[^.?!;]{0,40}\bBSM2\b",
+                            re.I)
 WHITELIST = re.compile(r"\bBSM2\b|\bBOD5\b|" + SCENARIO_IDS.exact_words + r"|\bM[1-7]\b|(?<![\d.])1-minute|(?<![\d.])15-minute")
 _whitelist = per_ids(lambda ids: re.compile(r"\bBSM2\b|\bBOD5\b|" + ids.exact_words + r"|\bM[1-7]\b|(?<![\d.])1-minute|(?<![\d.])15-minute"))
 NUMWORD = (r"zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
@@ -529,7 +531,16 @@ class Verifier:
 
     # V9 forbidden vocabulary
     def v9(self, expl, units, full_text):
-        return [_fail("FORBIDDEN_TERM", f"{m.group(0)!r}") for m in FORBIDDEN_RX.finditer(PH.sub(" ", full_text))]
+        text = PH.sub(" ", full_text)
+        f = [_fail("FORBIDDEN_TERM", f"{m.group(0)!r}") for m in FORBIDDEN_RX.finditer(text)]
+        # Dec 19 (uploads): a file that declares its own effluent limits must never be described as using the BSM2
+        # limits. Empty for the built-in catalogue and for uploads that declare exactly the BSM2 limits.
+        from . import dataset_context
+        info = dataset_context.current()
+        if info is not None and info.limits_basis != "bsm2":
+            f += [_fail("FORBIDDEN_TERM", f"{m.group(0)!r}: the uploaded file declares its own limits, not BSM2's")
+                  for m in BSM2_LIMITS_RX.finditer(text)]
+        return f
 
     # V10 configuration consistency
     def v10(self, expl, units, full_text):
