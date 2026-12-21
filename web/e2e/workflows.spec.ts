@@ -167,18 +167,13 @@ test('M5 P0: model identity is shown as it is, comparisons are not feasibility c
   await expect(trace).toContainText('Outcome: comparison of the tested scenarios')
   await expect(trace).toContainText('compared S100, S125; no limits were checked; ranked first on your objective: S100')
   await expect(trace).not.toContainText('feasible set')
-  // P0-3: exact ties read Tie, immaterial differences are not winners, material winners unchanged
-  for (const m of ['ME', 'viol_days_COD']) {
-    await expect(page.getByTestId(`lowest-${m}`)).toHaveAttribute('data-verdict', 'tie')
-    await expect(page.getByTestId(`lowest-${m}`)).toHaveText('Tie')
-  }
-  for (const m of ['PE', 'viol_days_TSS', 'viol_days_BOD5']) {
-    await expect(page.getByTestId(`lowest-${m}`)).toHaveAttribute('data-verdict', 'immaterial')
-    await expect(page.getByTestId(`lowest-${m}`)).toHaveText('No material difference')
-  }
+  // P0-3: material winners are shown as winners. Phase 2A (Dec 21): only the requested ranking (OCI) is shown, so the
+  // Tie and "No material difference" verdicts are checked on questions that rank those quantities, in
+  // e2e/ranking.spec.ts (mixing energy: Tie; pumping energy: No material difference).
+  await expect(page.locator('[data-testid^="lowest-"]:not([data-testid="lowest-header"])')).toHaveCount(1)
   await expect(page.getByTestId('lowest-OCI')).toHaveAttribute('data-verdict', 'best')
   await expect(page.getByTestId('lowest-OCI')).toHaveText('S100')
-  await expect(page.getByTestId('lowest-viol_days_SNH')).toHaveText('S125')
+  await expect(page.getByTestId('metrics-table-note')).toContainText('Only operating cost index')
   await page.screenshot({ path: join(SHOTS, 'm5_D07_after_p0_fixes.png'), fullPage: true })
 })
 

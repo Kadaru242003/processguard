@@ -383,19 +383,40 @@ export function lowestVerdict(rk: Claim, metricValues: Claim[]): { kind: 'best' 
     : { kind: 'immaterial', text: 'No material difference', title: `${tied.join(', ')} differ by less than the materiality threshold; ${rk.rendered} is lowest only numerically` }
 }
 
+/** Phase 2A (Dec 21): the ranking this table may show. The engine ranks every metric it retrieves, but the table, like the
+ * deterministic report, shows a ranking only for the quantity the request asked to rank (its objective). With no objective
+ * there is none: no Lowest column and no highlighted value. */
+export function requestedRanking(report: Report, claims: Claim[]): Claim | undefined {
+  const objective = report.request?.objective?.metric
+  return objective ? claims.find((c) => c.type === 'ranking' && c.metric_id === objective) : undefined
+}
+
+/** The sentence under the table's title: what is ranked here and what is not, in the same terms as the report. */
+export function metricsTableNote(report: Report): string {
+  const req = report.request!
+  const objective = req.objective?.metric
+  const base = 'Every value is a claim with provenance; click one to inspect its source. Lower is better for every metric shown.'
+  if (!objective) return `${base} Nothing is ranked here: the question did not ask to rank the scenarios.`
+  const scope = req.constraints.length > 0
+    ? ' across all the scenarios shown, before any limit is applied; the answer above decides among those that meet the limits'
+    : ' among the scenarios shown'
+  return `${base} Only ${metricLabel(objective).toLowerCase()}, the quantity you asked to rank, is ranked${scope}. The other rows list values only.`
+}
+
 export function MetricsTable({ report, claims, openClaim }: { report: Report; claims: Claim[]; openClaim: OpenClaim }) {
   const req = report.request!
   const mv = claims.filter((c) => c.type === 'metric_value')
   const metrics = [...new Set(mv.map((c) => c.metric_id!))]
-  const ranking = claims.filter((c) => c.type === 'ranking')
   const objective = req.objective?.metric
+  const requested = requestedRanking(report, claims)
+  const showLowest = Boolean(objective)
   const feasible = new Set(report.outcome?.feasible_set || [])
   const hasLimits = req.constraints.length > 0
   return (
-    <Panel className="overflow-hidden" data-testid="metrics-table">
+    <Panel className="overflow-hidden" data-testid="metrics-table" data-ranked={objective || 'none'}>
       <header className="grid gap-1 px-5 pb-3 pt-5">
         <h3 className="text-lg font-semibold">All metrics for the tested scenarios</h3>
-        <p className="text-sm text-muted">Every value is a claim with provenance. Lowest is best for every metric shown. Click a value to inspect its source.</p>
+        <p className="text-sm text-muted" data-testid="metrics-table-note">{metricsTableNote(report)}</p>
       </header>
 <p className="px-5 pb-2 text-xs text-muted sm:hidden">Swipe the table sideways to see every column.</p>
       <div className="overflow-x-auto">
@@ -409,12 +430,12 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
                   {hasLimits && !feasible.has(s) && <span className="ml-1.5 text-[11px] text-fail">fails a limit</span>}
                 </th>
               ))}
-              <th className="px-4 py-2 pl-6 font-medium">Lowest</th>
+              {showLowest && <th className="px-4 py-2 pl-6 font-medium" data-testid="lowest-header">Lowest</th>}
             </tr>
           </thead>
           <tbody>
             {metrics.map((m) => {
-              const rk = ranking.find((r) => r.metric_id === m)
+              const rk = m === objective ? requested : undefined
               return (
                 <tr key={m} className={cx('border-b border-line last:border-b-0', m === objective && 'bg-accent-soft/60')}>
                   <th scope="row" className="min-w-[9rem] px-5 py-2 text-left font-medium">
@@ -426,14 +447,14 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
                     return (
                       <td key={s} className="px-4 py-2 text-right">
                         {c ? (
-                          <button onClick={() => openClaim(c.claim_id)} className={cx('num whitespace-nowrap text-[13px] hover:text-accent hover:underline', rk?.rendered === s && lowestVerdict(rk, mv).kind === 'best' && 'font-semibold')}>
+                          <button onClick={() => openClaim(c.claim_id)} data-lowest={rk?.rendered === s && lowestVerdict(rk, mv).kind === 'best' ? 'true' : undefined} className={cx('num whitespace-nowrap text-[13px] hover:text-accent hover:underline', rk?.rendered === s && lowestVerdict(rk, mv).kind === 'best' && 'font-semibold')}>
                             {c.rendered}
                           </button>
                         ) : '-'}
                       </td>
                     )
                   })}
-                  <td className="px-4 py-2 pl-6">
+                  {showLowest && <td className="px-4 py-2 pl-6">
                     {rk && (() => {
                       const v = lowestVerdict(rk, mv)
                       return (
@@ -448,7 +469,7 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
                         </button>
                       )
                     })()}
-                  </td>
+                  </td>}
                 </tr>
               )
             })}

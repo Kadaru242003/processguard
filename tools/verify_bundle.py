@@ -14,10 +14,16 @@ The checks use only this repository and the Python standard library. Nothing is 
   3. Source values    every stored metric value in the claims equals the value at its JSON path in the source file.
   4. Recompute        running the structured request through this repo's code gives the identical outcome and
                       bit-identical claims. The model never chose the answer, so nothing here needs a model.
-  5. Report           the deterministic report is the one this code renders from those claims.
+  5. Report           the deterministic report is the one this code renders from those claims, in the report format
+                      the bundle's report was made in. Reports made up to commit 9db056b (Dec 21) list every
+                      ranking the engine computed ("all-rankings"); later reports carry the marker
+                      <!-- report-format: requested-rankings --> and show only the ranking the question asked for.
+                      Both are rendered by this code and must match byte for byte; the check names the format it used.
   6. Explanation      a shown explanation passes this repo's verifier (V1 to V12) against the recomputed claims, and
                       the final report is exactly the deterministic report plus that explanation. A withheld one is
-                      reported as withheld.
+                      reported as withheld. The verifier is this repo's, so an explanation accepted by older code can
+                      fail a check added since; the result then names the check (for example RANKING_NOT_REQUESTED,
+                      added Dec 21: a ranking the question did not ask for).
 
 A bundle from an analysis of uploaded results (bring your own runs) carries the normalized dataset. Check 2 then
 re-validates that dataset with this repo's import code and confirms that its SHA-256 is the hash every claim cites, and
@@ -42,7 +48,7 @@ from processguard import dataset_context, upload  # noqa: E402
 from processguard.analysis import run_analysis  # noqa: E402
 from processguard.catalog import VENDORED_RESULTS, Catalog, canonical_json, sha256_file  # noqa: E402
 from processguard.explain import render_explanation  # noqa: E402
-from processguard.report import render_report  # noqa: E402
+from processguard.report import LEGACY_FORMAT, render_report, report_format_of  # noqa: E402
 from processguard.server.orchestrator import req_from_dict  # noqa: E402
 from processguard.verifier import verify  # noqa: E402
 
@@ -163,9 +169,13 @@ def _rest(bundle: dict, cat: Catalog, rows: list, add, uploaded: dict | None) ->
         add("Recompute", False, "; ".join(diff))
         return rows
 
-    det = render_report(cat, res)
+    fmt = report_format_of(bundle["deterministic_report_md"])
+    det = render_report(cat, res, fmt)
+    legacy = (" (report format all-rankings, made by code up to 9db056b, Dec 21: it lists every ranking the engine "
+              "computed; current reports show only the requested one)") if fmt == LEGACY_FORMAT else ""
     add("Report", det == bundle["deterministic_report_md"],
-        "deterministic report matches" if det == bundle["deterministic_report_md"] else "deterministic report differs")
+        ("deterministic report matches" if det == bundle["deterministic_report_md"] else "deterministic report differs")
+        + legacy)
 
     state, expl, final = bundle["state"], bundle.get("explanation"), bundle["final_report_md"] or ""
     if state == "COMPLETED" and expl:
@@ -176,6 +186,9 @@ def _rest(bundle: dict, cat: Catalog, rows: list, add, uploaded: dict | None) ->
         detail = (f"passes V1 to V12 ({rep.placeholders_checked} placeholders, {rep.assertions_checked} assertions); "
                   "final report matches") if ok else \
             (f"verifier: {rep.status} {', '.join(rep.codes)}" if rep.status != "pass" else "final report differs")
+        if rep.status != "pass" and set(rep.codes) == {"RANKING_NOT_REQUESTED"}:
+            detail += ("; this check was added on Dec 21: the explanation names a ranking the question did not ask "
+                       "for, which the verifier of the code that made the bundle did not reject")
         add("Explanation", ok, detail)
     elif state == "COMPLETED_FALLBACK":
         ok = final.startswith(det) and "explanation was withheld" in final

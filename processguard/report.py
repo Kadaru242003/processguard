@@ -44,6 +44,22 @@ UPLOAD_NOTICE = ("Uploaded simulation results, not checked by ProcessGuard: ever
                  "Simulation only, not plant data; not for operating a real plant.")
 
 
+# Report formats, so an offline check (tools/verify_bundle.py) can re-render a stored report the way the code that made it
+# did. "all-rankings": every ranking the engine computed was listed (code up to 9db056b, Dec 21). "requested-rankings":
+# only the requested ranking is shown, ties read as ties, and the Pareto section says it is not a ranking (Phase 2A,
+# Dec 21). A report in the newer format carries FORMAT_MARKER, an HTML comment that markdown does not display; a stored
+# report without it is in the older format. Values, outcomes and claims are identical in both formats.
+LEGACY_FORMAT = "all-rankings"
+REPORT_FORMAT = "requested-rankings"
+REPORT_FORMATS = (LEGACY_FORMAT, REPORT_FORMAT)
+FORMAT_MARKER = f"<!-- report-format: {REPORT_FORMAT} -->"
+
+
+def report_format_of(md: str) -> str:
+    """The format a stored deterministic report was rendered in."""
+    return REPORT_FORMAT if FORMAT_MARKER in (md or "") else LEGACY_FORMAT
+
+
 def requested_rankings(req) -> frozenset[str]:
     """The metrics the request asked to rank: its objective, or none (Phase 2A follow-up, Dec 21).
 
@@ -53,14 +69,20 @@ def requested_rankings(req) -> frozenset[str]:
     return frozenset({req.objective.metric}) if req.objective is not None else frozenset()
 
 
-def shown_claims(a: AnalysisResult) -> list:
+def shown_claims(a: AnalysisResult, report_format: str = REPORT_FORMAT) -> list:
     """The claims the report shows, in claim order: every claim except a ranking on a metric the request did not ask to
-    rank. Used for the provenance appendix."""
+    rank (the older format: every claim). Used for the provenance appendix."""
+    if report_format == LEGACY_FORMAT:
+        return list(a.claims)
     keep = requested_rankings(a.request)
     return [c for c in a.claims if c.type != "ranking" or c.metric_id in keep]
 
 
-def render_report(cat: Catalog, a: AnalysisResult) -> str:
+def render_report(cat: Catalog, a: AnalysisResult, report_format: str = REPORT_FORMAT) -> str:
+    """The deterministic report. `report_format` LEGACY_FORMAT re-renders a report made by code up to 9db056b, for
+    checking an evidence bundle made then (tools/verify_bundle.py); new reports are always REPORT_FORMAT."""
+    if report_format not in REPORT_FORMATS:
+        raise ValueError(f"unknown report format {report_format!r}")
     req, out = a.request, a.outcome
     L: list[str] = []
     if req.only_unsupported:  # Milestone 2: a decline begins with why nothing was computed
@@ -93,6 +115,8 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
             f"{s} = {cat.scenario(s)['label']}" + (f" (KLa {cat.scenario(s)['kla']})" if "kla" in cat.scenario(s) else "")
             for s in req.scenario_ids))
     L.append("")
+    if report_format != LEGACY_FORMAT:
+        L.append(FORMAT_MARKER)
     L.append(DYNAMIC_START)
     L.append("## Outcome")
     L.append("")
@@ -216,7 +240,14 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
         # limits without a goal. Ties, materiality and the robustness label are shown as before.
         wanted = requested_rankings(req)
         ranks = [c for c in a.claims_of("ranking") if c.metric_id in wanted]
-        if ranks:
+        if report_format == LEGACY_FORMAT:   # as rendered up to 9db056b: every ranking, under a heading even when there is none
+            L += ["", "## Rankings among tested scenarios", ""]
+            for c in a.claims_of("ranking"):
+                tied = c.detail["tied_with_best"]
+                tie = "" if c.detail["best_is_material"] else f" (tied within materiality: {', '.join(tied)})"
+                L.append(f"- {METRICS[c.metric_id].label}: lowest {c.rendered}{tie} [{c.claim_id}]; "
+                         f"robustness: {c.sensitivity['robustness']}")
+        elif ranks:
             L += ["", "## Ranking among tested scenarios (requested metric)", ""]
             for c in ranks:
                 tied = c.detail["tied_with_best"]
@@ -232,9 +263,11 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
         pc = a.claims_of("pareto")
         if pc:
             p = pc[0]
-            L += ["", "## Pareto set (EQI, OCI)", "", f"- Non-dominated: {p.rendered} [{p.claim_id}]",
-                  "- Context, computed for every analysis of two or more scenarios: a scenario is non-dominated when no "
-                  "other tested scenario is at least as low on both EQI and OCI and lower on one. This is not a ranking."]
+            L += ["", "## Pareto set (EQI, OCI)", "", f"- Non-dominated: {p.rendered} [{p.claim_id}]"]
+            if report_format != LEGACY_FORMAT:
+                L.append("- Context, computed for every analysis of two or more scenarios: a scenario is non-dominated "
+                         "when no other tested scenario is at least as low on both EQI and OCI and lower on one. This is "
+                         "not a ranking.")
             for d in a.claims_of("difference"):
                 if d.detail.get("purpose") == "bounded_comparison":
                     continue  # listed under "Bounded comparison"
@@ -258,7 +291,7 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
     if a.claims:
         L += ["", "## Provenance appendix", "",
               "| Claim | Type | Rendered | JSON paths | Runs | Run hash recorded |", "|---|---|---|---|---|---|"]
-        for c in shown_claims(a):
+        for c in shown_claims(a, report_format):
             L.append(f"| {c.claim_id} | {c.type} | {c.rendered} | {', '.join(c.json_paths)} | "
                      f"{', '.join(c.run_ids)} | {', '.join(sorted(set(c.hash_recorded)))} |")
     L.append("")

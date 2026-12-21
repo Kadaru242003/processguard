@@ -48,7 +48,7 @@ rules-only reader and DeepSeek reach the same verdict:
 ## Evidence
 
 - Every claim records value, unit, source file, JSON path and the SHA-256 of the source.
-- `tools/verify_bundle.py` recomputes an answer offline from its evidence bundle, with no model and no network.
+- `tools/verify_bundle.py` recomputes an answer offline from its evidence bundle, with no model and no network. It rebuilds the report in the format the bundle's report was made in ("all-rankings" for answers made up to `9db056b`, which listed every computed ranking; later answers show only the requested one) and names that format in its output.
 - 859 automated tests pass on a fresh clone of the final code (Linux, Python 3.11, as in CI) and 6 skip, for the
   reasons given in the README; none fail.
 
