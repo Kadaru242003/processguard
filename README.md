@@ -157,7 +157,7 @@ question
 [5 Explain]    model (or a template)  ->  prose that may refer to claims only, never write a number of its own
    |
    v
-[6 Verify]     code, checks V1-V11  ->  every number in the prose must match a claim; outcome words must
+[6 Verify]     code, checks V1-V12  ->  every number in the prose must match a claim; outcome words must
    |                                       match the computed outcome; on failure the explainer gets up to two
    v                                       repair attempts, then a deterministic fallback is shown instead
 answer, with every number clickable back to its source

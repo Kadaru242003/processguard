@@ -107,11 +107,11 @@ export const UNSUPPORTED_LABEL: Record<string, string> = {
 
 export const STAGES: { id: string; title: string; blurb: string }[] = [
   { id: 'interpret', title: 'Interpret', blurb: 'Your words become a structured request. Every number keeps its source span.' },
-  { id: 'validate', title: 'Validate', blurb: 'Ten code rules. No invented thresholds; vague terms trigger a question.' },
+  { id: 'validate', title: 'Validate', blurb: 'Thirteen code rules. No invented thresholds; vague terms trigger a question.' },
   { id: 'tools', title: 'Compute', blurb: 'Deterministic tools read precomputed BSM2 results. Nothing is simulated or interpolated.' },
   { id: 'outcome', title: 'Decide', blurb: 'Feasibility, ranking and sensitivity are decided in code, then frozen as claims.' },
   { id: 'explain', title: 'Explain', blurb: 'The explainer may only reference claims. It cannot write its own numbers.' },
-  { id: 'verify', title: 'Verify', blurb: 'Eleven independent checks. Any failure means repair or a deterministic fallback.' },
+  { id: 'verify', title: 'Verify', blurb: 'Twelve independent checks. Any failure means repair or a deterministic fallback.' },
 ]
 
 // M5: who actually produced each stage of an analysis, from the server's per-analysis model_usage. Never assumed.

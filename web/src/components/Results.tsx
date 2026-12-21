@@ -18,6 +18,7 @@ const VERIFIER_RULES: Record<string, string> = {
   V9: 'No forbidden vocabulary',
   V10: 'All claims share the analysis configuration',
   V11: 'No claims about untested settings, real plants, safety or money',
+  V12: 'Every statistic is named as computed: a 95th percentile is never called a mean, nor a mean a percentile',
 }
 
 /* ---------------------------------------------------------------- outcome banner */
@@ -468,7 +469,7 @@ export function Explanation({ sections, claims, openClaim, verification, writer 
         <h3 className="text-lg font-semibold">Verified explanation</h3>
         {verification?.status === 'pass' && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-pass-line bg-pass-soft px-3 py-1 text-[13px] font-semibold text-pass">
-            <SealCheck size={16} weight="fill" /> Passed V1 to V11 on attempt {verification.attempt}
+            <SealCheck size={16} weight="fill" /> Passed V1 to V12 on attempt {verification.attempt}
           </span>
         )}
       </header>

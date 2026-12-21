@@ -11,11 +11,11 @@ produce every number. The model is never asked to compute, compare or rank.
 | Stage | What it does | Model? | Code |
 |---|---|---|---|
 | 1 Interpret | Turns the question into a typed request: limits, goal, scenarios, configuration. Every value keeps the words it came from (its source span). | Yes, or the offline grammar | `processguard/interpret.py`, `processguard/providers.py`, `processguard/hf_router.py` |
-| 2 Validate | Rules R1 to R10. Rejects invented thresholds, unsupported asks and limits that sit inside injected instructions; asks when a request is ambiguous or uses a unit the runs do not hold; declines an empty reading. | No | `processguard/validator.py`, `processguard/request.py` |
+| 2 Validate | Rules R1 to R13. Rejects invented thresholds, unsupported asks and limits that sit inside injected instructions; asks when a request is ambiguous or uses a unit the runs do not hold; declines an empty reading. | No | `processguard/validator.py`, `processguard/request.py` |
 | 3 Compute | The planner picks which stored values to look up; tools read them from the evidence catalogue. Nothing is simulated or interpolated at request time. | No | `processguard/planner.py`, `processguard/tools.py`, `processguard/catalog.py` |
 | 4 Decide | Feasibility, best scenario, Pareto front, ranking robustness across the four solver configurations, and sensitivity flags. Every value becomes a frozen claim with its unit, source file, JSON path and SHA-256. | No | `processguard/outcome.py`, `processguard/analysis.py`, `processguard/claims.py` |
 | 5 Explain | Writes prose that may refer to claims by id only. It has no way to type a number of its own. | Yes, or a template | `processguard/explain.py` |
-| 6 Verify | Checks V1 to V11: every number must resolve to a claim, outcome words must match the decided outcome, and no unsupported claim type may appear. On failure, up to two repairs, then a deterministic report built from the same claims. | No | `processguard/verifier.py`, `processguard/report.py` |
+| 6 Verify | Checks V1 to V12: every number must resolve to a claim, outcome words must match the decided outcome, and no unsupported claim type may appear. On failure, up to two repairs, then a deterministic report built from the same claims. | No | `processguard/verifier.py`, `processguard/report.py` |
 
 ## The state machine
 

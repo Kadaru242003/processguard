@@ -49,7 +49,7 @@ export function describe(e: PgEvent): Desc {
       return { icon: MagnifyingGlass, tone: 'accent', title: 'Request interpreted', detail: `${(i.constraints || []).length} limit(s), objective ${i.objective ? metricLabel(i.objective.metric) : 'none'}, ${(i.clarifications || []).length} question(s), ${(i.unsupported || []).length} unsupported` }
     }
     case 'request.validated':
-      return { icon: Gavel, tone: p.status === 'valid' ? 'pass' : 'sens', title: p.status === 'valid' ? 'Request passed all validation rules' : `Request failed validation (${p.status})`, detail: p.failures ? `${p.failures.length} rule(s) failed, sent back for one repair` : 'rules R1 to R10' }
+      return { icon: Gavel, tone: p.status === 'valid' ? 'pass' : 'sens', title: p.status === 'valid' ? 'Request passed all validation rules' : `Request failed validation (${p.status})`, detail: p.failures ? `${p.failures.length} rule(s) failed, sent back for one repair` : 'rules R1 to R13' }
     case 'clarification.required':
       return { icon: HandPalm, tone: 'sens', title: 'Waiting for your answer', detail: `${(p.clarifications || []).length} question(s); no default is assumed` }
     case 'clarification.answered':
@@ -75,7 +75,7 @@ export function describe(e: PgEvent): Desc {
     case 'explain.started':
       return { icon: Brain, tone: 'plain', title: `Explanation attempt ${p.attempt}` }
     case 'verify.passed':
-      return { icon: ShieldCheck, tone: 'pass', title: `All 11 verifier checks passed (attempt ${p.attempt})`, detail: `V1 to V11; ${p.placeholders_checked} placeholders, ${p.assertions_checked} assertions checked` }
+      return { icon: ShieldCheck, tone: 'pass', title: `All 12 verifier checks passed (attempt ${p.attempt})`, detail: `V1 to V12; ${p.placeholders_checked} placeholders, ${p.assertions_checked} assertions checked` }
     case 'verify.failed':
       return { icon: ShieldWarning, tone: 'fail', title: `Verifier rejected explanation attempt ${p.attempt}`, detail: `failed checks: ${list(p.codes)}` }
     case 'repair.started':

@@ -15,7 +15,7 @@ The checks use only this repository and the Python standard library. Nothing is 
   4. Recompute        running the structured request through this repo's code gives the identical outcome and
                       bit-identical claims. The model never chose the answer, so nothing here needs a model.
   5. Report           the deterministic report is the one this code renders from those claims.
-  6. Explanation      a shown explanation passes this repo's verifier (V1 to V11) against the recomputed claims, and
+  6. Explanation      a shown explanation passes this repo's verifier (V1 to V12) against the recomputed claims, and
                       the final report is exactly the deterministic report plus that explanation. A withheld one is
                       reported as withheld.
 
@@ -173,7 +173,7 @@ def _rest(bundle: dict, cat: Catalog, rows: list, add, uploaded: dict | None) ->
         rendered = det + "\n" + render_explanation(expl, {c.claim_id: c for c in res.claims}, res.outcome.headline,
                                                    cat.raw["catalog_version"])
         ok = rep.status == "pass" and rendered == final
-        detail = (f"passes V1 to V11 ({rep.placeholders_checked} placeholders, {rep.assertions_checked} assertions); "
+        detail = (f"passes V1 to V12 ({rep.placeholders_checked} placeholders, {rep.assertions_checked} assertions); "
                   "final report matches") if ok else \
             (f"verifier: {rep.status} {', '.join(rep.codes)}" if rep.status != "pass" else "final report differs")
         add("Explanation", ok, detail)
