@@ -63,6 +63,15 @@ def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                                                                        "RANK_COMPONENT_AMBIGUOUS",
                                                                        "NAMED_METRIC_NOT_IN_DATA")]))
     rep.checks.sort(key=lambda c: c["rule"])
+    # Dec 21 (id fix): a question that writes an id inexactly ("Q0115") is answered with the id question, whichever
+    # reader produced the interpretation. A model that read "Q0115" as Q115 fails grounding (R9) and the report would
+    # be invalid with a generic message; the id question is asked instead. The failed checks stay in the report, and
+    # nothing is built or run (request None) until the user confirms an id in the structured builder.
+    id_q = [c for c in rep.clarifications if isinstance(c, dict) and (c.get("pending") or {}).get("kind") == "scenario_id"]
+    if id_q:
+        rep.clarifications = id_q + [c for c in rep.clarifications if c not in id_q]
+        if rep.status == "invalid":
+            rep.status, rep.request = "needs_clarification", None
     if dataset_context.is_upload():
         # Dec 19 (uploads): a clarification offers only metrics the uploaded file holds (no BOD5 option for a file
         # without BOD5). Built-in clarifications are unchanged.

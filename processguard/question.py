@@ -180,17 +180,19 @@ def id_issues(text: str, skip=()) -> list[IdIssue]:
 
 
 def id_clarification(issues: list[IdIssue]) -> dict:
+    """One question for every inexact id: "Q0115 is not an ID in this dataset. Did you mean Q115?" The id it may mean
+    is only offered; nothing runs until the user confirms an id in the structured builder."""
     ids = current_ids()
     parts = []
     for i in issues:
         if i.suggestion:
-            parts.append(f'"{i.token}" (did you mean {i.suggestion}?)')
+            parts.append(f"{i.token} is not an ID in this dataset. Did you mean {i.suggestion}?")
         else:
-            parts.append(f'"{i.token}"')
+            parts.append(f"{i.token} is not an ID in this dataset, and no ID in it is a safe match.")
     return {"field": "form", "options": [], "source_span": issues[0].token,
-            "question": f"The question writes {', '.join(parts)}, which is not written exactly as a scenario id in "
-                        f"this data, so nothing was computed and no id was substituted. The data holds "
-                        f"{ids.listed_and}. Please confirm the scenario in the structured builder.",
+            "question": " ".join(parts) + " Nothing was computed and no ID was substituted. The IDs in this data are "
+                        f"{ids.listed_and}. Please confirm the ID you meant, or give the correct one, in the "
+                        "structured builder.",
             "pending": {"kind": "scenario_id", "tokens": [i.token for i in issues],
                         "suggestions": [i.suggestion for i in issues]}}
 

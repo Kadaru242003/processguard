@@ -63,8 +63,8 @@ the full order, lowest first. One more thing it states every time: OCI is an ind
 not rewrite ids: it asks whether S100 was meant, and computes nothing until you confirm. A wrong scenario is worse
 than no answer."
 
-**On screen:** the clarification "The question writes "s100" (did you mean S100?) ... nothing was computed and no id
-was substituted." Optionally confirm S100 in the structured builder and show the answer.
+**On screen:** the clarification "s100 is not an ID in this dataset. Did you mean S100? Nothing was computed and no
+ID was substituted." Optionally confirm S100 in the structured builder and show the answer.
 
 ## 2:25 to 2:50. It knows its limits
 

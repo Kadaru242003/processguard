@@ -245,6 +245,14 @@ class Orchestrator:
                 new[k] = form[k]
                 if k != "priority_order":   # the user's explicit choice in the structured builder (M4 review)
                     new["selection_origin"] = {**(new.get("selection_origin") or {}), k: "form"}
+        prov = new.get("provenance")
+        if form.get("scenario_ids") and isinstance(prov, dict) and prov.get("failures"):
+            # Dec 21 (id fix): the ids the user chose replace the model's scenario reading, so a grounding failure of
+            # that reading (a model that read "Q0115" as Q115) no longer applies. It is kept in the record, not dropped.
+            gone = [f for f in prov["failures"] if f.get("item") == "scenarios"]
+            if gone:
+                new["provenance"] = {**prov, "failures": [f for f in prov["failures"] if f not in gone],
+                                     "superseded_by_form": gone}
         return new
 
     # ------------------------------------------------------------------------------- stages

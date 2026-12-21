@@ -379,7 +379,10 @@ def decline_sentence(unsupported, text: str) -> str:
     reasons = decline_reasons(unsupported, text)
     if not reasons:
         reasons = ["nothing in the question could be checked against the data"]
-    return "Nothing was computed because " + "; ".join(reasons) + "."
+    tail = ""
+    if reasons[0].startswith(("there is no scenario", "there are no scenarios")):
+        tail = " Please ask again with the correct scenario ID."  # Dec 21: no safe candidate, so the user is asked for it
+    return "Nothing was computed because " + "; ".join(reasons) + "." + tail
 
 
 def side_lines(unsupported) -> list[str]:

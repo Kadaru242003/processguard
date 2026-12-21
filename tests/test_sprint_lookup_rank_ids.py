@@ -81,9 +81,9 @@ class ExactIds(unittest.TestCase):
             rep = model(name, text, comparison_requested=True)
             self.assertEqual(rep.status, "needs_clarification", text)
             q = next(c for c in rep.clarifications if (c.get("pending") or {}).get("kind") == "scenario_id")
-            self.assertIn(f'"{tok}"', q["question"], text)
-            self.assertIn(f"did you mean {sug}?", q["question"], text)
-            self.assertIn("no id was substituted", q["question"], text)
+            # Dec 21 id fix: the user's wording ("Q0115 is not an ID in this dataset. Did you mean Q115?")
+            self.assertIn(f"{tok} is not an ID in this dataset. Did you mean {sug}?", q["question"], text)
+            self.assertIn("no ID was substituted", q["question"], text)
 
     def test_model_reader_mapping_the_id_is_still_asked(self):
         """A model that reads "k100" as K100 is not trusted to do so: the shared step asks, nothing runs."""
@@ -298,3 +298,147 @@ class Safeguards(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ================================================================================ 4. the id fix (Dec 21, second pass)
+class ScriptedModel(MockProvider):
+    """A model reader that always proposes the same reading, adapted by the real grounding contract (as the
+    Hugging Face provider does). Explanations fall back to the offline mock."""
+    name, model = "scripted", "scripted-reader"
+
+    def __init__(self, proposal):
+        self.proposal = proposal
+        self.interpret_calls = 0
+
+    def generate_structured(self, stage, system, messages, json_schema=None, timeout_s=30, temperature=0):
+        if stage == "interpret":
+            self.interpret_calls += 1
+            raw_text = json.dumps(self.proposal)
+            return {"raw_text": raw_text, "input_tokens": 1, "output_tokens": 1}
+        return super().generate_structured(stage, system, messages, json_schema, timeout_s, temperature)
+
+    def adapt(self, stage, obj, payload):
+        return adapt_interpretation(obj, payload["text"], "scripted") if stage == "interpret" else obj
+
+
+def with_model(name, text, proposal):
+    """The model reader end to end through the upload orchestrator, with execution watched."""
+    from unittest import mock
+    from processguard.server import orchestrator as orch_mod
+    norm, sha = upload.load(raw(name))
+    cat, info, ids = upload.build_catalog(norm, "ds_t", sha)
+    store = Store(":memory:")
+    store.x("ALTER TABLE analyses ADD COLUMN dataset_id TEXT")
+    prov = ScriptedModel(proposal)
+    orch = UploadOrchestrator(store, cat, prov, None, info, ids, norm)
+    real, ran = orch_mod.run_analysis, []
+
+    def watched(cat_, req, *a, **k):
+        ran.append(list(req.scenario_ids or []))
+        return real(cat_, req, *a, **k)
+    with mock.patch.object(orch_mod, "run_analysis", watched):
+        aid = orch.create(text, None, False)
+        orch.run(aid)
+    a = store.get(aid)
+    clar = json.loads(a["interpreted_json"] or "{}").get("clarifications") or []
+    return a, clar, ran, store.claims(aid), prov
+
+
+def id_question(clar):
+    return next((c for c in clar if (c.get("pending") or {}).get("kind") == "scenario_id"), None)
+
+
+class IdFix(unittest.TestCase):
+    """Each case: the question writes an id inexactly, and the model reader proposes the id it guessed (the way
+    DeepSeek read "Q0115" as Q115 on the practice set). Both readers must ask the same question, run nothing and
+    substitute nothing."""
+    CASES = [  # kind, file, question, token, suggested id
+        ("extra zero", F2, "What is the EQI of Q0115?", "Q0115", "Q115"),
+        ("extra zeros", F3, "Show the operating cost index of K00100.", "K00100", "K100"),
+        ("missing zero", F2, "What is the aeration energy of Q50?", "Q50", "Q050"),
+        ("missing zero", F1, "List TSS violation days for L3.", "L3", "L03"),
+        ("lowercase", F2, "EQI of q145, please.", "q145", "Q145"),
+        ("lowercase", F3, "What is the methane production of k125?", "k125", "K125"),
+        ("letter O for zero", F2, "What is the OCI of QO90?", "QO90", "Q090"),
+        ("hyphen", F2, "Give me the EQI of Q-135.", "Q-135", "Q135"),
+    ]
+
+    def proposal(self, tok, sug):
+        return model_out(scenarios={"ids": [sug], "source_span": tok}, comparison_requested=True)
+
+    def test_model_reader_asks_with_the_exact_token_and_candidate(self):
+        for kind, name, text, tok, sug in self.CASES:
+            a, clar, ran, claims, prov = with_model(name, text, self.proposal(tok, sug))
+            self.assertEqual(a["state"], "AWAITING_CLARIFICATION", (kind, text))
+            q = id_question(clar)
+            self.assertIsNotNone(q, (kind, text, clar))
+            self.assertIs(clar[0], clar[clar.index(q)], "the id question comes first")
+            self.assertTrue(q["question"].startswith(f"{tok} is not an ID in this dataset. Did you mean {sug}?"),
+                            (kind, q["question"]))
+            self.assertNotIn("could not be validated", json.dumps(clar), (kind, text))
+
+    def test_invalid_ids_never_reach_the_execution_layer(self):
+        for kind, name, text, tok, sug in self.CASES:
+            a, clar, ran, claims, prov = with_model(name, text, self.proposal(tok, sug))
+            self.assertEqual(ran, [], (kind, text))                  # run_analysis never called
+            self.assertIsNone(a["request_json"], (kind, text))       # no request built
+            self.assertEqual(claims, [], (kind, text))               # nothing computed
+            self.assertEqual(prov.interpret_calls, 1, (kind, text))  # the guess is not sent back for a second try
+
+    def test_rules_reader_asks_the_same_question(self):
+        for kind, name, text, tok, sug in self.CASES:
+            state, req, out, rep, claims = rules(name, text)
+            self.assertEqual(state, "AWAITING_CLARIFICATION", (kind, text))
+            self.assertIsNone(req, (kind, text))
+            self.assertEqual(claims, [], (kind, text))
+            m = model(name, text, **self.proposal(tok, sug))
+            q_model = id_question(m.clarifications)["question"]
+            self.assertTrue(q_model.startswith(f"{tok} is not an ID in this dataset. Did you mean {sug}?"))
+
+    def test_confirming_the_id_runs_only_that_id(self):
+        a, clar, ran, claims, prov = with_model(F2, "What is the EQI of Q0115?", self.proposal("Q0115", "Q115"))
+        self.assertEqual(ran, [])
+        norm, sha = upload.load(raw(F2))
+        cat, info, ids = upload.build_catalog(norm, "ds_t", sha)
+        store = Store(":memory:")
+        store.x("ALTER TABLE analyses ADD COLUMN dataset_id TEXT")
+        orch = UploadOrchestrator(store, cat, ScriptedModel(self.proposal("Q0115", "Q115")), None, info, ids, norm)
+        aid = orch.create("What is the EQI of Q0115?", None, False)
+        orch.run(aid)
+        self.assertEqual(store.get(aid)["state"], "AWAITING_CLARIFICATION")
+        self.assertIn(orch.clarify(aid, {"form": {"scenario_ids": ["Q115"]}}), ("COMPLETED", "COMPLETED_FALLBACK"))
+        self.assertEqual(json.loads(store.get(aid)["request_json"])["scenario_ids"], ["Q115"])
+
+    def test_no_safe_candidate_says_the_id_does_not_exist_and_asks_for_the_right_one(self):
+        cases = [("wrong letter", F2, "What is the EQI of R115?", "R115", "Q115"),
+                 ("other dataset", F2, "What is the EQI of K100?", "K100", "Q115"),
+                 ("other dataset", F3, "What is the EQI of L02?", "L02", "K100"),
+                 ("not in this file", F2, "What is the EQI of Q999?", "Q999", "Q145")]
+        for kind, name, text, tok, guess in cases:
+            state, req, out, rep, claims = rules(name, text)
+            a, clar, ran, mclaims, prov = with_model(name, text, model_out(
+                scenarios={"ids": [guess], "source_span": tok}, comparison_requested=True))
+            for st, cl, r, who in ((state, claims, rep, "rules"), (a["state"], mclaims, a["final_report_md"] or "",
+                                                                  "model")):
+                self.assertEqual(st, "REJECTED_UNSUPPORTED", (kind, who, text))
+                self.assertFalse([c for c in cl if c.get("type") == "metric_value"], (kind, who, text))
+                self.assertIn(f'there is no scenario "{tok}" in this data', r, (kind, who))
+                self.assertIn("Please ask again with the correct scenario ID.", r, (kind, who))
+            # the model's guess never reached execution: the only request run is the decline, which names no scenario
+            # and computes nothing (its report lists no metric value)
+            self.assertNotIn([guess], ran, (kind, text))
+            mreq = json.loads(a["request_json"])
+            self.assertIsNone(mreq["objective"], (kind, text))
+            self.assertEqual(mreq["constraints"], [], (kind, text))
+            self.assertIn(tok, json.dumps(mreq["unsupported"]), (kind, text))
+
+    def test_exact_ids_are_unaffected_on_both_readers(self):
+        text = "What is the EQI of Q115 and Q145?"
+        a, clar, ran, claims, prov = with_model(F2, text, model_out(
+            scenarios={"ids": ["Q115", "Q145"], "source_span": "Q115 and Q145"}, comparison_requested=True))
+        self.assertIn(a["state"], ("COMPLETED", "COMPLETED_FALLBACK"))
+        self.assertEqual(ran[0], ["Q115", "Q145"])
+        state, req, out, rep, claims = rules(F2, text)
+        self.assertTrue(computed(state))
+        self.assertEqual(req["scenario_ids"], ["Q115", "Q145"])
+

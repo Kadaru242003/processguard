@@ -33,7 +33,7 @@ For the script in `DEMO_VIDEO_SCRIPT.md`. Target length 3:40, hard limit 4:00.
 | 8 | 1:08 | Answer page | Scroll to "Requested values" | Four values, each with a claim id |
 | 9 | 1:25 | Home page | Type the OCI ranking question | Headline names S075 lowest and S125 highest |
 | 10 | 1:38 | Answer page | Zoom on "Order, lowest first (lower is better)" | Full order and the OCI note |
-| 11 | 1:55 | Home page | Type `What is the OCI of s100?` | Clarification: did you mean S100? nothing computed |
+| 11 | 1:55 | Home page | Type `What is the OCI of s100?` | Clarification: "s100 is not an ID in this dataset. Did you mean S100?" Nothing computed |
 | 12 | 2:12 | Clarification | (Optional) choose S100 in the builder | Answer for S100 only |
 | 13 | 2:25 | Home page | Type the 1.10x question | Decline naming "1.10x aeration" |
 | 14 | 2:38 | Home page | Type `Is S125 permit compliant?` | Decline: compliance not assessed |
@@ -49,7 +49,7 @@ For the script in `DEMO_VIDEO_SCRIPT.md`. Target length 3:40, hard limit 4:00.
 | Which scenario uses the least aeration energy while keeping ammonia violations under 30 days? | Only S125 passes (FEASIBLE_UNIQUE) |
 | What are the flow-weighted mean ammonia and the methane production for S100 and S125? | Requested values, 4 values with claims |
 | Which scenario has the lowest OCI, and which has the highest? | S075 lowest, S125 highest, lower is better |
-| What is the OCI of s100? | Asks: did you mean S100? Nothing computed |
+| What is the OCI of s100? | Asks: "s100 is not an ID in this dataset. Did you mean S100?" Nothing computed |
 | What would the EQI be at 1.10x aeration? | Declined: setting not simulated, nothing estimated |
 | Is S125 permit compliant? | Declined: compliance not assessed |
 | (Upload F2) Rank the six by EQI, highest first. | Ranked, order listed highest first, lower is better |
@@ -57,6 +57,6 @@ For the script in `DEMO_VIDEO_SCRIPT.md`. Target length 3:40, hard limit 4:00.
 ## Editing
 
 - Captions for each question as typed, so viewers can read it.
-- Highlight box (2 s) on: the provenance panel, "did you mean S100?", "nothing was computed", "lower is better".
+- Highlight box (2 s) on: the provenance panel, "Did you mean S100?", "nothing was computed", "lower is better".
 - No music under the voiceover, or very quiet.
 - Export 1080p MP4, under 4 minutes. Upload to YouTube or Vimeo as unlisted for Devpost.
