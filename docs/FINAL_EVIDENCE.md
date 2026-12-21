@@ -92,8 +92,8 @@ Notes:
 
 ### 5. Offline development benchmark: 40 questions, built-in runs, rules-only
 
-- **3b930f2 and main:** 36 of 40.
-- **27d9668:** 38 of 40.
+- **3b930f2 and main 1483b2e:** 36 of 40.
+- **27d9668 and the final code:** 38 of 40.
 - **Untraced numbers:** 0 on both.
 - **Independence:** this set was used while developing.
 - **Command:** `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock`. It was run on main 1483b2e, on 3b930f2
@@ -101,12 +101,10 @@ Notes:
 
 ## Tests
 
-On the final code, `python3.11 -m pytest tests` gives:
-- 840 passed, 5 skipped.
-- 20 failed, in `test_m4_eval_gate.py`, `test_m4_review2_fixes.py` and `test_m4_review_fixes.py`. They open the
-  held-out set and its probe evidence, which are not in this repository. They fail the same way on main 1483b2e in the
-  same environment. The README's "Run it" note says 4 tests skip without the research checkout. That was not what
-  happened in this environment, so check it on your Mac before publishing.
+On the final code, a fresh clone on Linux with Python 3.11, pytest and numpy (as in CI) gives 859 passed,
+6 skipped and 0 failed (Dec 21). The 6 skips: 4 tests hash files in the separate BSM2 research checkout, 1 checks a
+frozen question set, 1 needs the optional jsonschema package. 20 tests hash the held-out questions file against its
+committed SHA-256; none of them reads, runs or scores the questions.
 
 The sprint and the id fix added 34 regression tests in `tests/test_sprint_lookup_rank_ids.py`. They cover:
 - exact ids: extra zeros, missing zeros, lowercase, a letter O for a zero, hyphens, wrong letters and ids from other

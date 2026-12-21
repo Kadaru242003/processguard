@@ -395,8 +395,11 @@ Python 3.11 (standard library only) and Node 22.
 
 ```
 python3.11 -m pytest tests                         # Python tests (or: python3.11 -m unittest discover -s tests)
-# A fresh clone runs everything except 4 tests that hash files in the separate research checkout; they skip
-# with that reason. The results file itself ships as a byte-identical copy in evidence/source.
+# Measured Dec 21, 2026 on a fresh clone on Linux with Python 3.11, pytest and numpy (as in CI): 859 passed,
+# 6 skipped, 0 failed. The 6 skips: 4 tests hash files in the separate BSM2 research checkout, 1 checks a frozen
+# question set, 1 needs the optional jsonschema package. 20 tests hash evals/m4/dataset_heldout.json against
+# evals/m4/DATASETS.sha256, so they fail if that file is removed. The results file ships as a byte-identical copy
+# in evidence/source.
 cd web && npm ci && npm run build && cd ..        # frontend -> web/dist
 PG_DATA_DIR=./data python3.11 -m processguard.server.api --port 8000
 ```

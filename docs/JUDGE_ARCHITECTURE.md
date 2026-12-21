@@ -49,8 +49,8 @@ rules-only reader and DeepSeek reach the same verdict:
 
 - Every claim records value, unit, source file, JSON path and the SHA-256 of the source.
 - `tools/verify_bundle.py` recomputes an answer offline from its evidence bundle, with no model and no network.
-- 840 automated tests pass on the final code. 20 more, in three evaluation-gate files, read files kept outside this
-  repository (the held-out set and its probe evidence) and fail without them; they fail the same way on main 1483b2e.
+- 859 automated tests pass on a fresh clone of the final code (Linux, Python 3.11, as in CI) and 6 skip, for the
+  reasons given in the README; none fail.
 
 ## How it was tested, honestly
 
