@@ -206,12 +206,20 @@ class DirectionGrounding(unittest.TestCase):
         rep, disp = self.go("Which has the highest aeration energy?", "highest aeration energy", "minimize")
         self.assertEqual(disp, ["clarification:direction"])
 
-    def test_no_direction_asks(self):
-        for text, span in (("Rank the scenarios by aeration energy.", "by aeration energy"),
-                           ("Keep TN violations lower, and rank by aeration energy.", "rank by aeration energy"),
+    def test_no_direction_is_ranked_lower_is_better(self):
+        """Sprint Dec 21 (user's spec): "Rank the scenarios by aeration energy" is answered. The model's own goal still
+        needs a stated direction (the adapter asks), and the shared step then ranks on the metric the question names,
+        lower is better, with the direction stated in the report."""
+        rep, disp = self.go("Rank the scenarios by aeration energy.", "by aeration energy", "minimize")
+        self.assertEqual(disp, ["clarification:direction"])
+        self.assertEqual((rep.status, rep.request.objective.metric, rep.request.objective.direction),
+                         ("valid", "AE", "minimize"))
+        # two goals named (a second one on total nitrogen violations): asked which comes first, never one dropped
+        for text, span in (("Keep TN violations lower, and rank by aeration energy.", "rank by aeration energy"),
                            ("Lowest TN violations; rank by aeration energy.", "rank by aeration energy")):
             rep, disp = self.go(text, span, "minimize")
-            self.assertEqual((rep.status, disp), ("needs_clarification", ["clarification:direction"]), text)
+            self.assertEqual(rep.status, "needs_clarification", text)
+            self.assertEqual(sorted(rep.clarifications[-1]["options"]), ["AE", "viol_days_Ntot"], text)
 
     def test_both_directions_ask(self):
         rep, disp = self.go("Minimize or maximize aeration energy.", "Minimize or maximize aeration energy", "minimize")
@@ -244,14 +252,17 @@ class ScenarioCompleteness(unittest.TestCase):
         self.assertEqual(rep.status, "needs_clarification")
 
     def test_all_three_named_or_none_named(self):
-        _, rep = self.go([], "", text="For S75, S100 and S125, minimize aeration energy.")
+        _, rep = self.go([], "", text="For S075, S100 and S125, minimize aeration energy.")   # exact ids (Dec 21)
         self.assertEqual(rep.status, "valid")       # the default already runs all three
         _, rep = self.go([], "", text="Across all scenarios, minimize aeration energy.")
         self.assertEqual(rep.status, "valid")
 
-    def test_short_form_name_is_normalized(self):
+    def test_short_form_name_is_asked_about(self):
+        """Sprint Dec 21 (user's hard rule): an id is never rewritten. "S75" is not written exactly as S075, so the
+        question is asked back and nothing is computed."""
         _, rep = self.go(["S075"], "S75", text="For S75 only, minimize aeration energy.")
-        self.assertEqual((rep.status, rep.request.scenario_ids), ("valid", ("S075",)))
+        self.assertEqual(rep.status, "needs_clarification")
+        self.assertIn("ID_NOT_EXACT", [f["code"] for f in rep.failures()])
 
 
 # ------------------------------------------------------------------------------- P0-5 budget accounting

@@ -1,7 +1,7 @@
-import { CaretLeft, Copy, DownloadSimple, FileText, PencilSimple, Play, SealCheck, ShieldWarning } from '@phosphor-icons/react'
+import { CaretLeft, Copy, DownloadSimple, FileArrowUp, FileText, PencilSimple, Play, SealCheck, ShieldWarning } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Nav } from '../App'
-import { ApiError, TERMINAL, api, streamEvents, type CatalogInfo, type PgEvent, type Report, type State, type Summary } from '../api'
+import { ApiError, TERMINAL, api, streamEvents, type CatalogInfo, type DatasetInfo, type PgEvent, type Report, type State, type Summary } from '../api'
 import type { FormRequest } from '../components/Builder'
 import { ClarifyCard } from '../components/Clarify'
 import { ParsedRequest } from '../components/Parsed'
@@ -9,7 +9,7 @@ import { ConstraintMatrix, Explanation, MetricsTable, OutcomeBanner, ProvenanceD
 import { SectionNav } from '../components/SectionNav'
 import { SweepScreenCard } from '../components/SweepScreen'
 import { StageRail, TracePanel, stageStatuses } from '../components/Trace'
-import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, modelSourceLabel } from '../labels'
+import { CONFIG_ORIGIN_LABEL, configInfo, modelSourceLabel } from '../labels'
 import { TOUR, runTourStep, tourStepFor } from '../tour'
 import { Button, Panel, cx, shortHash } from '../ui'
 
@@ -26,6 +26,20 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
   const [early, setEarly] = useState<Report | null>(null)
   const lastSeq = useRef(0)
   const stop = useRef<(() => void) | null>(null)
+  const [dataset, setDataset] = useState<DatasetInfo | null>(null)
+  const datasetId = summary?.dataset?.id
+  useEffect(() => {
+    if (!datasetId) return
+    api.dataset(datasetId).then(setDataset).catch(() => setDataset(null))
+  }, [datasetId])
+  /** For an analysis of uploaded results, the builder and clarifications offer the upload's scenarios, not the built-in ones. */
+  const scopeCatalog = useMemo<CatalogInfo | null>(() => {
+    if (!summary?.dataset) return catalog
+    if (!catalog || !dataset) return catalog
+    return { ...catalog, scenarios: dataset.scenarios.map((s) => ({ ...s, kla: [] })),
+      configs: catalog.configs.filter((c) => c.id === 'ref_1min' || c.id === 'ref_15min'),
+      metrics: catalog.metrics.filter((m) => dataset.metrics.includes(m.id)) }
+  }, [catalog, dataset, summary?.dataset])
 
   const refresh = useCallback(async () => {
     try {
@@ -130,19 +144,34 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <button onClick={() => nav('/')} className="inline-flex items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink">
-          <CaretLeft size={14} weight="bold" /> New analysis
+        <button onClick={() => nav(summary.dataset ? '/upload' : '/')} className="inline-flex items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink">
+          <CaretLeft size={14} weight="bold" /> {summary.dataset ? 'Your results' : 'New analysis'}
         </button>
         <div className="flex flex-wrap items-center gap-3 text-[13px] text-muted">
           <span className="num" data-testid="analysis-id">{summary.id}</span>
-          <span>Catalog <span className="num">{shortHash(summary.catalog_sha256)}</span></span>
+          <span title={summary.catalog_sha256}>{summary.dataset ? 'Your file' : 'Catalog'} <span className="num">{shortHash(summary.catalog_sha256)}</span></span>
           {summary.bundle_sha256 && <span>Evidence bundle <span className="num">{shortHash(summary.bundle_sha256)}</span></span>}
-          <span className="rounded-full border border-line bg-sunken px-2.5 py-0.5 font-medium text-ink-2" title="Every value on this page comes from stored BSM2 simulation runs. None is a measurement from a real plant." data-testid="simulation-label">Simulated (BSM2), not plant data</span>
+          {summary.dataset ? (
+            <span className="rounded-full border border-sens-line bg-sens-soft px-2.5 py-0.5 font-medium text-sens" title="Every value on this page comes from the simulation results you uploaded, used as given and not checked by ProcessGuard. None is a measurement from a real plant." data-testid="simulation-label">Your uploaded simulation, not plant data</span>
+          ) : (
+            <span className="rounded-full border border-line bg-sunken px-2.5 py-0.5 font-medium text-ink-2" title="Every value on this page comes from stored BSM2 simulation runs. None is a measurement from a real plant." data-testid="simulation-label">Simulated (BSM2), not plant data</span>
+          )}
           <span className={cx('num rounded-full border px-2.5 py-0.5 font-semibold', TERMINAL.includes(st) ? 'border-line text-ink-2' : 'border-accent/30 bg-accent-soft text-accent-ink')} data-testid="state">{st}</span>
         </div>
       </div>
 
       <TourBanner id={id} done={TERMINAL.includes(st) || st === 'AWAITING_CLARIFICATION'} nav={nav} />
+
+      {summary.dataset && (
+        <div className="flex gap-3 rounded-[var(--radius-panel)] border border-sens-line bg-sens-soft px-4 py-3 text-[15px] text-ink" data-testid="upload-notice">
+          <FileArrowUp size={20} className="mt-0.5 shrink-0 text-sens" />
+          <p>
+            This answer screens <b>your uploaded simulation results</b>{dataset ? ` (${dataset.scenarios.map((s) => s.id).join(', ')})` : ''}. Every value is used as your file gives it and was not checked by ProcessGuard.
+            {dataset && (dataset.limits_basis === 'bsm2' ? ' Violation results use the BSM2 benchmark limits, as your file declares.' : ' Violation results use the limits your file declares, which are not the BSM2 limits.')}
+            {' '}Simulation only, not for operating a real plant.
+          </p>
+        </div>
+      )}
 
       <Panel className="grid gap-4 p-5">
         <div className="grid gap-1">
@@ -171,7 +200,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
               text={summary.text}
               clarifications={summary.clarifications}
               interpreted={summary.interpreted}
-              catalog={catalog}
+              catalog={scopeCatalog}
               busy={busy}
               error={error}
               onSubmit={(answers) => act(() => api.clarify(id, answers))}
@@ -184,21 +213,23 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
                 <h2 className="text-xl font-semibold">Review before run</h2>
                 <p className="text-[15px] text-ink-2">This is exactly what will be computed. Highlighted words show where each value came from. Nothing has run yet.</p>
               </header>
-              <ParsedRequest text={summary.text} interp={summary.interpreted} request={summary.request} />
+              <ParsedRequest text={summary.text} interp={summary.interpreted} request={summary.request} uploaded={Boolean(summary.dataset)} />
               <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
                 <Button onClick={() => act(() => api.confirm(id))} disabled={busy} data-testid="confirm-run">
                   <Play size={16} weight="fill" /> Run this analysis
                 </Button>
-                <Button variant="secondary" onClick={editInBuilder} disabled={busy} data-testid="edit-request">
-                  <PencilSimple size={16} /> Edit in builder
-                </Button>
+                {!summary.dataset && (
+                  <Button variant="secondary" onClick={editInBuilder} disabled={busy} data-testid="edit-request">
+                    <PencilSimple size={16} /> Edit in builder
+                  </Button>
+                )}
                 {error && <span role="alert" className="text-sm font-medium text-fail">{error}</span>}
               </div>
             </Panel>
           )}
 
           {st === 'REJECTED_UNSUPPORTED' && report && <RejectedView report={report} />}
-          {st === 'REJECTED_UNSUPPORTED' && report && <SweepScreenCard id={id} />}
+          {st === 'REJECTED_UNSUPPORTED' && report && !summary.dataset && <SweepScreenCard id={id} />}
 
           {st === 'FAILED' && (
             <Panel className="grid gap-2 border-2 border-fail-line p-6" data-testid="failed">
@@ -240,7 +271,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
                   <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap rounded-[var(--radius-control)] bg-sunken p-4 text-[13px] leading-relaxed">{report.final_report_md}</pre>
                 </Panel>
               )}
-              <SweepScreenCard id={id} />
+              {!summary.dataset && <SweepScreenCard id={id} />}
               <MetricsTable report={report} claims={claims} openClaim={openClaim} />
               <Panel className="grid gap-3 p-5">
                 <button onClick={() => setShowMd(!showMd)} className="inline-flex w-fit items-center gap-2 text-sm font-medium text-accent hover:underline">
@@ -259,7 +290,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
           {report?.request && (
             <Panel className="grid gap-2 p-5 text-[13px] text-ink-2">
               <span className="font-semibold text-ink">Run facts</span>
-              <span>Configuration: {CONFIG_INFO[report.request.config_id].title}</span>
+              <span>Configuration: {configInfo(report.request.config_id, Boolean(report.dataset)).title}</span>
               <span data-testid="runfacts-config-origin">Configuration source: {CONFIG_ORIGIN_LABEL[report.request.config_origin || 'unrecorded']}</span>
               <span>Claims frozen: <b className="num">{claims.length}</b></span>
               {(['interpret', 'explain'] as const).map((st) => {
@@ -281,7 +312,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
           )}
         </aside>
       </div>
-      <ProvenanceDrawer claim={claims.find((c) => c.claim_id === openId) || null} onClose={() => setOpenId(null)} configId={report?.request?.config_id} configOrigin={report?.request?.config_origin} />
+      <ProvenanceDrawer claim={claims.find((c) => c.claim_id === openId) || null} onClose={() => setOpenId(null)} configId={report?.request?.config_id} configOrigin={report?.request?.config_origin} uploaded={Boolean(summary?.dataset)} />
     </div>
   )
 }

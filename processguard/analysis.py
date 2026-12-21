@@ -29,8 +29,10 @@ class AnalysisResult:
 
 
 def _stability_of_sets(fs: dict[str, list[str]]) -> str:
-    t = fs["A"] != fs["B"] or fs["C"] != fs["D"]
-    r = fs["A"] != fs["C"] or fs["B"] != fs["D"]
+    def differ(x, y):  # Dec 19: only pairs whose configs both exist (an upload has A and B)
+        return x in fs and y in fs and fs[x] != fs[y]
+    t = differ("A", "B") or differ("C", "D")
+    r = differ("A", "C") or differ("B", "D")
     return {(False, False): "STABLE_ACROSS_TESTED_CONFIGS", (True, False): "SENSITIVE_TO_TIMESTEP",
             (False, True): "SENSITIVE_TO_ROUTING", (True, True): "SENSITIVE_TO_BOTH"}[(t, r)]
 

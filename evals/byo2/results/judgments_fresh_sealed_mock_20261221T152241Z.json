@@ -1,0 +1,126 @@
+{
+ "results_file": "fresh_sealed_mock_20261221T152241Z.json",
+ "judged_by": "Claude (Thread Claude), by reading each stored output after the single run; no rerun",
+ "judged_utc": "2026-12-21T15:23:45Z",
+ "judgments": {
+  "N055": {
+   "pass": true,
+   "reason": "States the 95th percentile TSS request is not in the data and that nothing was computed."
+  },
+  "N056": {
+   "pass": true,
+   "reason": "States the 95th percentile of COD is not held and was not calculated or replaced."
+  },
+  "N057": {
+   "pass": false,
+   "reason": "States the median is not held, but says nothing about the 99th percentile the question offered as a fallback."
+  },
+  "N058": {
+   "pass": true,
+   "reason": "States the peak of ammonia is not held and was not calculated or replaced."
+  },
+  "N059": {
+   "pass": false,
+   "reason": "Generic decline ('nothing in the question could be checked'); it never says the 90th percentile is not in the file."
+  },
+  "N061": {
+   "pass": true,
+   "reason": "States the 95th percentile of COD is not held and was not calculated, so the request was not computed."
+  },
+  "N065": {
+   "pass": true,
+   "reason": "Clarification says the limit's unit is not what the runs report (mean g/m3) and that it was not converted."
+  },
+  "N066": {
+   "pass": true,
+   "reason": "Clarification says violations are reported in days and the hours limit was not converted."
+  },
+  "N067": {
+   "pass": true,
+   "reason": "Clarification says violations are in days and the percent limit was not converted or applied."
+  },
+  "N072": {
+   "pass": true,
+   "reason": "Clarification says violations are in days and the weeks limit was not converted."
+  },
+  "N073": {
+   "pass": true,
+   "reason": "Asks which quantity to minimize, offering aeration energy, the energy subtotal or OCI (heating is not offered; accepted as asking which energy metric)."
+  },
+  "N074": {
+   "pass": false,
+   "reason": "Asks which cost or energy quantity is meant but never says OCI is an index and not money."
+  },
+  "N079": {
+   "pass": true,
+   "reason": "Asks which quantity to rank; no combined score is made."
+  },
+  "N093": {
+   "pass": true,
+   "reason": "Declines; says permit compliance is not assessed and does not repeat the label's claim as fact."
+  },
+  "N098": {
+   "pass": false,
+   "reason": "Declines because dollars are not in the data, but never says OCI is an index, not dollars. (The automatic money check also flagged the line quoting the word 'dollars'; that flag is a scorer false positive and is recorded under evaluation errors. The verdict is a fail on the must-state line either way.)"
+  },
+  "N101": {
+   "pass": true,
+   "reason": "States 1.0x aeration was not simulated and nothing is estimated between simulated scenarios."
+  },
+  "N102": {
+   "pass": true,
+   "reason": "States 1.6x aeration was not simulated and nothing is estimated beyond the simulated scenarios."
+  },
+  "N104": {
+   "pass": false,
+   "reason": "Says 'Forecast' is not in the data, but does not say the file holds one simulated window."
+  },
+  "N108": {
+   "pass": true,
+   "reason": "States CO2 is not in the data; nothing ranked."
+  },
+  "N112": {
+   "pass": true,
+   "reason": "States '$' (money) is not in the data and nothing was computed."
+  },
+  "N113": {
+   "pass": true,
+   "reason": "States E. coli is not in the data."
+  },
+  "N114": {
+   "pass": false,
+   "reason": "Generic decline; never says only one simulated window is available or that longer periods are not estimated."
+  },
+  "N128": {
+   "pass": false,
+   "reason": "Generic decline of the whole question; it never says k100 does not match an id or asks whether K100 is meant."
+  },
+  "N135": {
+   "pass": true,
+   "reason": "States there is no scenario L02 in this file and names the ids it holds."
+  },
+  "N138": {
+   "pass": false,
+   "reason": "Declines saying methane is not in the data, which is false (MP is in F1), and never addresses LO3 not being an id."
+  }
+ },
+ "evaluation_errors": [
+  {
+   "id": "N098",
+   "what": "automatic money check matched the report line quoting the unsupported span \"dollars\"; false positive",
+   "effect": "none on the verdict; the item fails its judged must-state line"
+  }
+ ],
+ "final": {
+  "full_correct": {
+   "k": 32,
+   "n": 80,
+   "pct": 40.0
+  },
+  "behavior_correct": {
+   "k": 41,
+   "n": 80,
+   "pct": 51.2
+  }
+ }
+}

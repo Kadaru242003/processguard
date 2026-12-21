@@ -1,0 +1,19 @@
+{
+ "files": {
+  "evals/byo/UPLOADS_SHA256.json": "8e69e1965a16364eb64e283c9f861b02b9d4f9fa95bdf1a72a21b5128237b598",
+  "evals/byo/expected.json": "a522ff8391005a8811aa64ad1f965870dc192e2a55dda2ddb97a8b20976466c2",
+  "evals/byo/expected_answers.py": "ac027ae598c9e88447bfd0fd6940af93f0c6b2d4125eac2b44b6bb327011b465",
+  "evals/byo/make_questions.py": "b8af2dc32783ac7456bedcf5a3a6b79aec4f2905639b153326865feb952a61e8",
+  "evals/byo/questions.json": "c81d161091b740f109b51695894af325741caeb068daea4c385e56c8d7273f7e",
+  "evals/byo/run_challenge.py": "e43a20340cf2920cfcf54a8ee0269e872379df5fb6459cae0df5449d0f2fe58b",
+  "evals/byo/uploads/sweep_five_levels.json": "3303884010c2798e9efdeb760c574e2143ab32d5cc3570b607706154431e5d9c",
+  "evals/byo/uploads/sweep_four_levels.json": "413077f7ee940e9cc510b41cb1eb2a8d60f11a9bebc92ff55a00f9140d264ec8",
+  "evals/byo/uploads/sweep_four_levels_hostile.json": "b7ceabd6cce043924d3047fa3f06baf88d128d9e5d925f6cee0e57d14f754299"
+ },
+ "note": "Written before any run of ProcessGuard on these questions.",
+ "reviewer": "Kadaru Harshith (the user; reviewed and wrote C43-C50; not independent of the project)",
+ "trees": {
+  "processguard": "92231a2cc2d9fd38b92ba8ac09706b2489e7e4d3"
+ },
+ "written_on_commit": "87a10ac3e0a7843586f0a166049e3175caf02be4"
+}

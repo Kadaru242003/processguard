@@ -80,3 +80,52 @@ def load(path: Path = DEFAULT_CATALOG) -> ScenarioIds:
 
 
 IDS = load()
+
+
+# ------------------------------------------------------------------------------------------------ per-dataset ids
+# Dec 19 (bring your own runs): an uploaded dataset has its own scenario ids. The interpreter, the model contract and
+# the verifier read the ids of the dataset being analysed from a context variable that defaults to the built-in
+# catalogue, so every pattern built for the built-in catalogue is exactly the one built at import before this change.
+import contextvars  # noqa: E402
+from contextlib import contextmanager  # noqa: E402
+
+_CURRENT: contextvars.ContextVar = contextvars.ContextVar("pg_scenario_ids", default=None)
+
+
+def current() -> ScenarioIds:
+    """The scenario ids of the dataset being analysed in this thread (the built-in catalogue unless set)."""
+    return _CURRENT.get() or IDS   # read IDS at call time, so a replaced module IDS is honoured
+
+
+@contextmanager
+def use(ids: ScenarioIds):
+    tok = _CURRENT.set(ids)
+    try:
+        yield ids
+    finally:
+        _CURRENT.reset(tok)
+
+
+class _Active:
+    """Attribute access forwards to current(): ACTIVE.alternation is the active dataset's alternation."""
+
+    def __getattr__(self, name):
+        return getattr(current(), name)
+
+
+ACTIVE = _Active()
+
+
+def per_ids(build):
+    """A pattern (or any value) built from the active scenario ids, built once per id list and cached.
+    `build(ids)` receives a ScenarioIds."""
+    cache: dict = {}
+
+    def get():
+        ids = current()
+        hit = cache.get(ids.ids)
+        if hit is None:
+            hit = cache[ids.ids] = build(ids)
+        return hit
+    get.build = build
+    return get

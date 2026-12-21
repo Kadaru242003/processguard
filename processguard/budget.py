@@ -107,7 +107,8 @@ class Price:
 
 class Ledger:
     def __init__(self, path: str | Path = DEFAULT_LEDGER, cap_usd: float = HARD_CAP_USD,
-                 buffer_usd: float = SAFETY_BUFFER_USD, deployment_cap_usd: float | None = None):
+                 buffer_usd: float = SAFETY_BUFFER_USD, deployment_cap_usd: float | None = None,
+                 upload_cap_usd: float | None = None, upload_visitor_daily_usd: float | None = None):
         self.path = str(path)
         if self.path != ":memory:" and not Path(self.path).parent.is_dir():
             raise FileNotFoundError(f"ledger directory does not exist: {Path(self.path).parent}")
@@ -119,6 +120,13 @@ class Ledger:
         self.deployment_cap = None if deployment_cap_usd is None else \
             round(min(_money(deployment_cap_usd, "deployment_cap_usd"), self.limit), 6)
         self.effective_limit = self.limit if self.deployment_cap is None else min(self.limit, self.deployment_cap)
+        # Dec 19 (bring your own runs): calls for uploaded datasets (run_tag "upload:<visitor>") also reserve against
+        # their own caps, in the same transaction: a total for all uploads and a 24-hour amount per visitor. They can
+        # only lower what uploads may spend; the deployment cap above still bounds everything.
+        self.upload_cap = None if upload_cap_usd is None else round(min(_money(upload_cap_usd, "upload_cap_usd"),
+                                                                        self.effective_limit), 6)
+        self.upload_visitor_daily = None if upload_visitor_daily_usd is None else \
+            round(_money(upload_visitor_daily_usd, "upload_visitor_daily_usd"), 6)
         self._lock = threading.Lock()                           # in-process; the SQLite lock covers processes
         self._mem = sqlite3.connect(":memory:", check_same_thread=False) if self.path == ":memory:" else None
         with self._conn() as c:
@@ -136,6 +144,21 @@ class Ledger:
                         "WHEN status='reserved' THEN reserved_usd ELSE 0 END), 0) FROM usage").fetchone()
         return float(row[0])
 
+    def _upload_problem(self, c, run_tag: str, worst: float) -> str | None:
+        amount = ("SUM(CASE WHEN status='settled' THEN cost_usd WHEN status='reserved' THEN reserved_usd ELSE 0 END)")
+        if self.upload_cap is not None:
+            used = float(c.execute(f"SELECT COALESCE({amount}, 0) FROM usage WHERE run_tag LIKE 'upload:%'").fetchone()[0])
+            if used + worst > self.upload_cap + 1e-12:
+                return (f"reservation {worst:.6f} USD would exceed the uploaded-data cap {self.upload_cap:.2f} USD "
+                        f"(committed {used:.6f} USD)")
+        if self.upload_visitor_daily is not None:
+            used = float(c.execute(f"SELECT COALESCE({amount}, 0) FROM usage WHERE run_tag=? AND created_at>=?",
+                                   (run_tag, time.time() - 86400)).fetchone()[0])
+            if used + worst > self.upload_visitor_daily + 1e-12:
+                return (f"reservation {worst:.6f} USD would exceed this visitor's daily uploaded-data amount "
+                        f"{self.upload_visitor_daily:.2f} USD (committed {used:.6f} USD)")
+        return None
+
     def reserve(self, run_tag: str, stage: str, model: str, provider: str, worst_case_usd: float) -> int:
         worst_case_usd = _money(worst_case_usd, "worst_case_usd")
         with self._lock:
@@ -148,6 +171,11 @@ class Ledger:
                     which = "deployment cap" if self.effective_limit < self.limit else "spendable limit"
                     raise BudgetExceeded(f"reservation {worst_case_usd:.6f} USD would exceed the {which} "
                                          f"{self.effective_limit:.2f} USD (committed {committed:.6f} USD)")
+                if run_tag.startswith("upload:"):
+                    problem = self._upload_problem(c, run_tag, worst_case_usd)
+                    if problem:
+                        c.execute("ROLLBACK")
+                        raise BudgetExceeded(problem)
                 cur = c.execute("INSERT INTO usage (created_at, run_tag, stage, model, provider, status, reserved_usd)"
                                 " VALUES (?,?,?,?,?,'reserved',?)",
                                 (time.time(), run_tag, stage, model, provider, worst_case_usd))

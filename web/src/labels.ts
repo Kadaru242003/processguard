@@ -40,6 +40,14 @@ export const CONFIG_INFO: Record<string, { key: string; title: string; short: st
   pkg_1min: { key: 'C', title: 'Package bypass routing, 1-minute step', short: 'Package 1-min' },
   pkg_15min: { key: 'D', title: 'Package bypass routing, 15-minute step', short: 'Package 15-min' },
 }
+const UPLOAD_CONFIG_INFO: Record<string, { key: string; title: string; short: string }> = {
+  ref_1min: { key: 'A', title: 'Your uploaded results, 1-minute step', short: 'Yours 1-min' },
+  ref_15min: { key: 'B', title: 'Your uploaded results, 15-minute step', short: 'Yours 15-min' },
+}
+/** A configuration's names; for uploaded results no routing is claimed, only the timestep the file declares. */
+export function configInfo(id: string, uploaded?: boolean) {
+  return (uploaded && UPLOAD_CONFIG_INFO[id]) || CONFIG_INFO[id]
+}
 // M4 review: an application default is never presented as the user's choice
 export const CONFIG_ORIGIN_LABEL: Record<string, string> = {
   default: 'Application default. Your request did not specify a configuration.',

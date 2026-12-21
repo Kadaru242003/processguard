@@ -317,7 +317,8 @@ E_DEMO = [
      "assertions": [A_("passes", "S125", "cr:S125:0"), A_("sensitive", "S125", "sen:S125:0")],
      "expect_rendered": ["2.97 d", "342.16 d", "31.02 d"]},
     {"id": "D-C1", "context": "C", "standalone": True, "segments": CORES["C"][0], "assertions": [],
-     "expect_rendered": ["This request cannot be answered from the tested scenarios."]},
+     # Milestone 2 (Dec 20): a decline's headline now says why ("Nothing was computed because ...")
+     "expect_rendered": ["Nothing was computed because"]},
     {"id": "D-C2", "context": "C", "standalone": True, "segments": [
         S("summary", "{{OUTCOME}}"), S("next_steps", "KLa 100 was not simulated, so no values are reported for it.")],
      "assertions": [], "expect_rendered": ["KLa 100 was not simulated"]},

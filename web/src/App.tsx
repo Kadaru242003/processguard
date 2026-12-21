@@ -1,10 +1,11 @@
-import { ClockCounterClockwise, Compass, Database, Moon, SealCheck, Sun } from '@phosphor-icons/react'
+import { ClockCounterClockwise, Compass, Database, FileArrowUp, Moon, SealCheck, Sun } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, type CatalogInfo, type Health } from './api'
 import { AnalysisPage } from './pages/Analysis'
 import { HistoryPage } from './pages/History'
 import { HomePage } from './pages/Home'
 import { TourPage } from './pages/Tour'
+import { UploadPage } from './pages/Upload'
 import { headerModelLabel } from './labels'
 import { cx, shortHash } from './ui'
 
@@ -93,6 +94,8 @@ export default function App() {
           <HistoryPage nav={nav} health={health} />
         ) : path === '/tour' ? (
           <TourPage nav={nav} />
+        ) : path === '/upload' ? (
+          <UploadPage nav={nav} health={health} />
         ) : (
           <HomePage nav={nav} catalog={catalog} />
         )}
@@ -148,6 +151,14 @@ function TopBar({ health, nav, path, theme, toggleTheme }: { health: Health | nu
             className={cx('inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 py-1.5 font-medium hover:bg-sunken sm:px-3', path === '/tour' && 'bg-sunken text-accent-ink')}
           >
             <Compass size={16} /> Judge tour
+          </button>
+          <button
+            onClick={() => nav('/upload')}
+            data-testid="nav-upload"
+            className={cx('inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 py-1.5 font-medium hover:bg-sunken sm:px-3', path === '/upload' && 'bg-sunken text-accent-ink')}
+            aria-label="Your own results"
+          >
+            <FileArrowUp size={16} /> <span className="hidden md:inline">Your results</span>
           </button>
           <button
             onClick={() => nav('/history')}

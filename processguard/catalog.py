@@ -189,7 +189,10 @@ class Catalog:
             for v in vals:
                 total += v
             return CellValue(total, tuple(f"{prefix}/{p}" for p in parts), METRICS[metric_id].formula)
-        return CellValue(self._d["values"][f"{sid}/{cid}"][metric_id], (f"{prefix}/{metric_id}",))
+        cell = self._d["values"][f"{sid}/{cid}"]
+        if metric_id not in cell:  # Dec 19: an uploaded dataset may hold a subset of the metrics
+            raise UnsupportedMetricError(metric_id)
+        return CellValue(cell[metric_id], (f"{prefix}/{metric_id}",))
 
     def decision_for_metric(self, metric_id: str) -> tuple[str, dict] | None:
         for did, d in self._d["robustness"]["decisions"].items():

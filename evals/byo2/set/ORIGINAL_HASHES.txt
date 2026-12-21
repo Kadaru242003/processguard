@@ -1,0 +1,5 @@
+Dec 20 2026 originals (zyrelyx/byo2/MANIFEST.sha256), verified byte-for-byte on Dec 21 before the wording edits:
+1351cd916686164354b5d279bc65c977de8f7ab65d1a8a5d32ae9795bd2d7e2c  dev.json
+53981638c307e0e89edc3c5aecf8b80925f6433c4510491586e9f031282e92c2  sealed.json
+The only change since: seven wording-only edits approved by the user on Dec 21 2026 (15:09 UTC), listed in
+WORDING_CHANGES.json. Expected answers, behaviors, scoring and every other field are unchanged.

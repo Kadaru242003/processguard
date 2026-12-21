@@ -405,12 +405,16 @@ class BoundedComparisonCases(unittest.TestCase):
         self.assertEqual((out["best"], out["comparison"]["status"]), (None, "INVALID_SCOPE"))
         self.assertIn("at least two scenarios", out["headline"])
 
-    def test_higher_wanted_is_asked_not_ranked(self):
-        """All rankable metrics are lower-is-better and only minimize objectives are accepted, so 'which has higher
-        OCI' is asked about; no winner is produced from a direction the request did not state."""
+    def test_higher_wanted_is_answered_with_the_direction_stated(self):
+        """Sprint Dec 21 (user's spec): all rankable metrics are lower-is-better. 'Which has higher OCI' is now answered
+        on that basis: the headline names the higher one and states that lower is better, so the ranking direction is
+        never left implicit."""
         store, aid = run_mock("Which has higher OCI, S100 or S125?")
-        self.assertEqual(store.get(aid)["state"], "AWAITING_CLARIFICATION")
-        self.assertIsNone(store.get(aid)["outcome_json"])
+        self.assertEqual(store.get(aid)["state"], "COMPLETED")
+        out = json.loads(store.get(aid)["outcome_json"])
+        self.assertIn("higher", out["headline"])
+        self.assertIn("Lower is better", out["headline"])
+        self.assertEqual(json.loads(store.get(aid)["request_json"])["objective"]["direction"], "minimize")
 
     def test_no_objective_no_winner(self):
         store, aid = run_mock("Is S100 better than S125?")

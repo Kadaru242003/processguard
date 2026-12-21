@@ -26,7 +26,8 @@ import re
 import urllib.request
 
 from .budget import BudgetExceeded, Ledger
-from .llm_contract import (EXPLAIN_SCHEMA, INTERPRET_SCHEMA, ContractError, adapt_interpretation,
+from .llm_contract import (EXPLAIN_SCHEMA, INTERPRET_SCHEMA, ContractError, adapt_interpretation,  # noqa: F401
+                           explain_schema, interpret_schema,
                            explanation_from_model)
 from .model_config import (MAX_INPUT_CHARS, MAX_OUTPUT_TOKENS, REQUEST_TEXT_MAX_CHARS, ModelSpec,
                            returned_model_matches, returned_provider_matches)
@@ -139,6 +140,7 @@ class HFRouterProvider:
 
     def request_body(self, stage: str, system: str, user: str) -> dict:
         name, schema = SCHEMAS[stage]
+        schema = {"interpret": interpret_schema, "explain": explain_schema}[stage]()  # per dataset (Dec 19)
         return {"model": self.spec.pinned_id, "stream": False, "temperature": 0, "seed": 0,
                 "max_tokens": MAX_OUTPUT_TOKENS[stage], "reasoning_effort": "none",
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],

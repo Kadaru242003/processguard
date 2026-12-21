@@ -1,7 +1,7 @@
 import { CheckCircle, Prohibit, SealCheck, ShieldWarning, Trophy, Warning, WarningOctagon, X, XCircle } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import type { BoundedComparison, Claim, Report, StageModelUsage, TokenSection } from '../api'
-import { CONFIG_INFO, CONFIG_ORIGIN_LABEL, FLAG_LABEL, METRIC_SHORT, OP_LABEL, OUTCOME_INFO, SCENARIO_INFO, STABILITY_LABEL, UNSUPPORTED_LABEL, metricLabel } from '../labels'
+import { CONFIG_INFO, configInfo, CONFIG_ORIGIN_LABEL, FLAG_LABEL, METRIC_SHORT, OP_LABEL, OUTCOME_INFO, SCENARIO_INFO, STABILITY_LABEL, UNSUPPORTED_LABEL, metricLabel } from '../labels'
 import { Mono, Panel, SensTag, Tag, Verdict, cx, shortHash } from '../ui'
 
 export type OpenClaim = (id: string) => void
@@ -58,7 +58,7 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
           {!o.comparison && (o.best || o.closest_under_priority) && (
             <p className="flex items-start gap-2 text-[15px] text-ink">
               <Trophy size={18} weight="fill" className="mt-0.5 shrink-0 text-accent" />
-              <span>{o.best ? <>Best on your objective: <b className="num">{o.best}</b> ({SCENARIO_INFO[o.best]})</> : <>Closest under your priority: <b className="num">{o.closest_under_priority}</b></>}</span>
+              <span>{o.best ? <>Best on your objective: <b className="num">{o.best}</b>{SCENARIO_INFO[o.best] ? ` (${SCENARIO_INFO[o.best]})` : ''}</> : <>Closest under your priority: <b className="num">{o.closest_under_priority}</b></>}</span>
             </p>
           )}
         </div>
@@ -204,7 +204,7 @@ export function ConstraintMatrix({ report, claims, openClaim }: { report: Report
           <p className="text-sm text-muted">PASS and FAIL are decided on unrounded values. Extra decimals appear when a value is close to its limit.</p>
         </div>
         <span className="text-sm text-muted sm:text-right">
-          {CONFIG_INFO[req.config_id].title}
+          {configInfo(req.config_id, Boolean(report.dataset)).title}
           {req.config_origin === 'default' && <span className="block text-xs" data-testid="matrix-config-origin">{CONFIG_ORIGIN_LABEL.default}</span>}
         </span>
       </header>
@@ -282,18 +282,23 @@ export function SensitivityPanel({ report, claims, openClaim }: { report: Report
   const byCfg = (feas?.detail.feasible_set_by_config || null) as Record<string, string[]> | null
   if (!cr.length) return null
   const anySensitive = cr.some((c) => c.sensitivity.result_stability?.startsWith('SENSITIVE'))
-  const keys = ['A', 'B', 'C', 'D']
+  const uploaded = Boolean(report.dataset)
+  const keys = uploaded ? ['A', 'B'] : ['A', 'B', 'C', 'D']
   return (
     <Panel className={cx('overflow-hidden', anySensitive && 'border-2 border-sens-line')} data-testid="sensitivity-panel">
       <header className={cx('grid gap-1 px-5 pb-3 pt-5', anySensitive && 'bg-sens-soft')}>
         <h3 className="flex items-center gap-2 text-lg font-semibold">
           {anySensitive ? <Warning size={20} weight="fill" className="text-sens" /> : <CheckCircle size={20} weight="fill" className="text-pass" />}
-          Does the answer hold across all four tested configurations?
+          {uploaded ? 'Does the answer hold at both uploaded timesteps?' : 'Does the answer hold across all four tested configurations?'}
         </h3>
         <p className="text-sm text-ink-2">
-          {anySensitive
-            ? 'No. At least one PASS or FAIL changes with the simulation timestep or the storm-bypass routing.'
-            : 'Yes. Every PASS and FAIL is the same in all four configurations.'}
+          {uploaded
+            ? anySensitive
+              ? 'No. At least one PASS or FAIL changes between your 1-minute and 15-minute results.'
+              : 'Yes. Every PASS and FAIL is the same in your 1-minute and 15-minute results.'
+            : anySensitive
+              ? 'No. At least one PASS or FAIL changes with the simulation timestep or the storm-bypass routing.'
+              : 'Yes. Every PASS and FAIL is the same in all four configurations.'}
         </p>
       </header>
 <p className="px-5 pb-2 text-xs text-muted sm:hidden">Swipe the table sideways to see every column.</p>
@@ -304,7 +309,7 @@ export function SensitivityPanel({ report, claims, openClaim }: { report: Report
               <th className="px-5 py-2 font-medium">Scenario and limit</th>
               {keys.map((k) => (
                 <th key={k} className={cx('px-2.5 py-2 font-medium', CONFIG_INFO[req.config_id].key === k && 'bg-accent-soft text-accent-ink')}>
-                  <b className="num">{k}</b> {Object.values(CONFIG_INFO).find((c) => c.key === k)?.short}
+                  <b className="num">{k}</b> {uploaded ? configInfo(k === 'A' ? 'ref_1min' : 'ref_15min', true).short : Object.values(CONFIG_INFO).find((c) => c.key === k)?.short}
                   {CONFIG_INFO[req.config_id].key === k && <span className="ml-1 text-[11px]">(this run)</span>}
                 </th>
               ))}
@@ -353,7 +358,9 @@ export function SensitivityPanel({ report, claims, openClaim }: { report: Report
         </table>
       </div>
       <p className="px-5 py-3 text-xs text-muted">
-        A and B use the MATLAB reference storm-bypass routing; C and D use the package routing. A and C step every minute; B and D every 15 minutes. Values are the stored results of each configuration, never interpolated.
+        {uploaded
+          ? 'A is your 1-minute result and B your 15-minute result, as your file gives them. ProcessGuard did not check how they were simulated, and nothing is interpolated.'
+          : 'A and B use the MATLAB reference storm-bypass routing; C and D use the package routing. A and C step every minute; B and D every 15 minutes. Values are the stored results of each configuration, never interpolated.'}
       </p>
     </Panel>
   )
@@ -573,7 +580,7 @@ export function RejectedView({ report }: { report: Report }) {
 }
 
 /* ---------------------------------------------------------------- provenance drawer */
-export function ProvenanceDrawer({ claim, onClose, configId, configOrigin }: { claim: Claim | null; onClose: () => void; configId?: string; configOrigin?: string }) {
+export function ProvenanceDrawer({ claim, onClose, configId, configOrigin, uploaded }: { claim: Claim | null; onClose: () => void; configId?: string; configOrigin?: string; uploaded?: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', k)
@@ -619,7 +626,7 @@ export function ProvenanceDrawer({ claim, onClose, configId, configOrigin }: { c
             {row('Unrounded value', <Mono className="break-all" >{JSON.stringify(claim.value)}</Mono>)}
             {claim.scenario_id && row('Scenario', <span><Mono>{claim.scenario_id}</Mono> {SCENARIO_INFO[claim.scenario_id]}</span>)}
             {claim.metric_id && row('Metric', <span>{metricLabel(claim.metric_id)} <Mono className="text-muted">{claim.metric_id}</Mono></span>)}
-            {row('Configuration', <span>{CONFIG_INFO[claim.config_id]?.title || claim.config_id}{claim.config_id === configId && configOrigin ? <span className="block text-xs text-muted" data-testid="drawer-config-origin">{CONFIG_ORIGIN_LABEL[configOrigin] || CONFIG_ORIGIN_LABEL.unrecorded}</span> : null}</span>)}
+            {row('Configuration', <span>{configInfo(claim.config_id, uploaded)?.title || claim.config_id}{claim.config_id === configId && configOrigin ? <span className="block text-xs text-muted" data-testid="drawer-config-origin">{CONFIG_ORIGIN_LABEL[configOrigin] || CONFIG_ORIGIN_LABEL.unrecorded}</span> : null}</span>)}
             {row('Routing, timestep', <span>{claim.routing}, {claim.timestep_min} min</span>)}
             {w && row('Evaluation window', <span>day {w.start_d} to day {w.end_d} ({w.span_d} days)</span>)}
             {row('Source file', <Mono className="break-all">{claim.source_file}</Mono>)}

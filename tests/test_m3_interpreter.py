@@ -50,7 +50,9 @@ class TestNoGuessing(unittest.TestCase):
 
     def test_objective_clarification_answer(self):
         store, o = _m2.mem_orch()
-        aid = _m2.run_text(o, "Find the scenario with the fewest total nitrogen violation days.")
+        # Sprint Dec 21: "the fewest total nitrogen violation days" names its metric and is now ranked directly; the
+        # clarification flow is exercised with a question that names no pollutant
+        aid = _m2.run_text(o, "Find the scenario with the fewest violations.")
         self.assertEqual(store.get(aid)["state"], "AWAITING_CLARIFICATION")
         self.assertEqual(o.clarify(aid, {"0": "viol_days_Ntot"}), "COMPLETED")
         self.assertEqual(json.loads(store.get(aid)["request_json"])["objective"]["metric"], "viol_days_Ntot")

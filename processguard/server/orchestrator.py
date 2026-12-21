@@ -16,6 +16,7 @@ import time
 import uuid
 from dataclasses import asdict
 
+from .. import dataset_context
 from ..analysis import AnalysisResult, run_analysis
 from ..catalog import Catalog, canonical_json
 from ..explain import explain_payload, render_explanation
@@ -89,7 +90,7 @@ def req_to_dict(r: AnalysisRequest) -> dict:
             "scenario_ids": list(r.scenario_ids) if r.scenario_ids else None, "config_id": r.config_id,
             "priority_order": list(r.priority_order), "unsupported": [asdict(u) for u in r.unsupported],
             "text": r.text, "extra_metrics": list(r.extra_metrics), "comparison_requested": r.comparison_requested,
-            "config_origin": r.config_origin}
+            "config_origin": r.config_origin, **({"display_order": r.display_order} if r.display_order else {})}
 
 
 def req_from_dict(d: dict) -> AnalysisRequest:
@@ -99,7 +100,7 @@ def req_from_dict(d: dict) -> AnalysisRequest:
         scenario_ids=tuple(d["scenario_ids"]) if d["scenario_ids"] else None, config_id=d["config_id"],
         priority_order=tuple(d["priority_order"]), unsupported=tuple(Unsupported(**u) for u in d["unsupported"]),
         text=d["text"], extra_metrics=tuple(d["extra_metrics"]), comparison_requested=d["comparison_requested"],
-        config_origin=d.get("config_origin", "unrecorded"))
+        config_origin=d.get("config_origin", "unrecorded"), display_order=d.get("display_order", ""))
 
 
 def sha(obj) -> str:
@@ -244,13 +245,25 @@ class Orchestrator:
                 new[k] = form[k]
                 if k != "priority_order":   # the user's explicit choice in the structured builder (M4 review)
                     new["selection_origin"] = {**(new.get("selection_origin") or {}), k: "form"}
+        prov = new.get("provenance")
+        if form.get("scenario_ids") and isinstance(prov, dict) and prov.get("failures"):
+            # Dec 21 (id fix): the ids the user chose replace the model's scenario reading, so a grounding failure of
+            # that reading (a model that read "Q0115" as Q115) no longer applies. It is kept in the record, not dropped.
+            gone = [f for f in prov["failures"] if f.get("item") == "scenarios"]
+            if gone:
+                new["provenance"] = {**prov, "failures": [f for f in prov["failures"] if f not in gone],
+                                     "superseded_by_form": gone}
         return new
 
     # ------------------------------------------------------------------------------- stages
     def _catalog_meta(self) -> dict:
-        return {"scenarios": [{"id": s["id"], "label": s["label"]} for s in self.cat.scenarios.values()],
+        # Uploaded labels are the visitor's text: under an upload the prompt gets a fixed label built from the id only
+        up = dataset_context.is_upload()
+        return {"scenarios": [{"id": s["id"], "label": f"uploaded run {s['id']}" if up else s["label"]}
+                              for s in self.cat.scenarios.values()],
                 "configs": list(self.cat.configs),
-                "metrics": [{"id": m.id, "label": m.label, "unit": m.unit} for m in METRICS.values()]}
+                "metrics": [{"id": m.id, "label": m.label, "unit": m.unit} for m in METRICS.values()
+                            if dataset_context.has_metric(m.id)]}
 
     def _interpret(self, aid: str):
         a = self.store.get(aid)
@@ -304,7 +317,10 @@ class Orchestrator:
             self._transition(aid, "AWAITING_CLARIFICATION")
         else:
             rd = req_to_dict(rep.request)
-            self.store.update_analysis(aid, interpreted_json=json.dumps(interp), validator_json=json.dumps(rep.to_dict()),
+            # Sprint Dec 21: the stored reading is the one after the shared step (exact ids, lookups, rankings), so a
+            # generic question it answered is not shown beside the answer
+            stored = rep.interp if isinstance(rep.interp, dict) else interp
+            self.store.update_analysis(aid, interpreted_json=json.dumps(stored), validator_json=json.dumps(rep.to_dict()),
                                        request_json=json.dumps(rd), request_hash=sha(rd))
             self._event(aid, "request.validated", "validator", {"status": "valid", "request": rd})
             a = self.store.get(aid)
@@ -523,3 +539,43 @@ class Orchestrator:
                     self._event(aid, "model.circuit_open", "llm", self.breaker.state())
                 raise
         raise LLMError("LLM_UNAVAILABLE", "exhausted retries")
+
+
+class UploadOrchestrator(Orchestrator):
+    """The same pipeline over one visitor's uploaded dataset (processguard/upload.py). Every entry point runs inside
+    dataset_context.use(...), so each stage sees the upload's scenario ids, metrics and limits and nothing else; the
+    built-in orchestrator is untouched. The bundle carries the normalized dataset and its hash, so a reader can re-check
+    every number offline (tools/verify_bundle.py)."""
+
+    def __init__(self, store: Store, catalog: Catalog, provider, breaker, info, ids, norm: dict, **kw):
+        super().__init__(store, catalog, provider, breaker, **kw)
+        self.info, self.ids, self.norm = info, ids, norm
+
+    def _scoped(self, fn, *args, **kw):
+        with dataset_context.use(self.info, self.ids):
+            return fn(*args, **kw)
+
+    def create(self, *a, **kw):
+        kw["no_cache"] = True   # an upload's model answers are never shared through the response cache
+        aid = self._scoped(super().create, *a, **kw)
+        self.store.update_analysis(aid, dataset_id=self.info.dataset_id)
+        return aid
+
+    def run(self, aid):
+        return self._scoped(super().run, aid)
+
+    def confirm(self, aid, patch=None):
+        return self._scoped(super().confirm, aid, patch)
+
+    def clarify(self, aid, answers):
+        return self._scoped(super().clarify, aid, answers)
+
+    def _analysis(self, aid, emit=None):
+        return self._scoped(super()._analysis, aid, emit)
+
+    def bundle(self, aid):
+        b = super().bundle(aid)
+        b["dataset"] = {"id": self.info.dataset_id, "sha256": self.info.sha256, "format": self.norm.get("format"),
+                        "limits_basis": self.info.limits_basis, "body": self.norm,
+                        "nature": "uploaded simulation results, not checked by ProcessGuard; not plant data"}
+        return b

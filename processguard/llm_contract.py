@@ -20,13 +20,14 @@ from __future__ import annotations
 import re
 
 from .explain import ASSERTION_KINDS, SECTION_IDS, humanize_metric_ids
-from .interpret import (ENERGY_OPTIONS, KNOWN_NUMBER_TOKENS, OBJECTIVE_CUE, OBJECTIVE_OPTIONS,
-                        UNSUPPORTED_EXPLANATION, deterministic_unsupported, excluded_scenarios,
+from .interpret import (ENERGY_OPTIONS, KNOWN_NUMBER_TOKENS, OBJECTIVE_CUE, OBJECTIVE_OPTIONS,  # noqa: F401
+                        UNSUPPORTED_EXPLANATION, deterministic_unsupported, excluded_scenarios,  # noqa: F401
+                        known_number_tokens, unsupported_explanation,
                         limit_number_clarification, metric_phrase_spans, named_scenarios)
 from .metrics import METRICS
 from .numbers import find_numbers, parse_number_text
 from .request import OPERATORS, UNSUPPORTED_CODES
-from .scenario_ids import IDS as SCENARIO_IDS
+from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
 
 CONTRACT_VERSION = "m4-contract-1"
 SCENARIOS = list(SCENARIO_IDS.ids)  # read from the evidence catalogue (processguard/scenario_ids.py)
@@ -50,52 +51,60 @@ def _arr(item: dict, max_items: int = 12) -> dict:
 
 STR = {"type": "string", "maxLength": 400}
 
-INTERPRET_SCHEMA = _obj({
-    "constraints": _arr(_obj({
-        "metric": {"type": "string", "enum": CONSTRAINABLE},
-        "operator": {"type": "string", "enum": list(OPERATORS)},
-        "value_text": {"type": "string", "maxLength": 40},
-        "unit_text": {"type": "string", "maxLength": 40},
-        "source_span": STR})),
-    "objective": _obj({
-        "metric": {"type": "string", "enum": CONSTRAINABLE + [NONE]},
-        "direction": {"type": "string", "enum": ["minimize", "maximize"]},
-        "source_span": STR}),
-    "scenarios": _obj({
-        "ids": _arr({"type": "string", "enum": SCENARIOS}, len(SCENARIOS)),
-        "source_span": STR}),
-    "configuration": _obj({
-        "config_id": {"type": "string", "enum": CONFIGS + ["unspecified"]},
-        "source_span": STR}),
-    "priority_order": _arr(_obj({"metric": {"type": "string", "enum": CONSTRAINABLE}, "source_span": STR}), 5),
-    "comparison_requested": {"type": "boolean"},
-    "ambiguous": _arr(_obj({
-        "kind": {"type": "string", "enum": ["energy_metric", "objective_metric", "threshold_missing", "other"]},
-        "role": {"type": "string", "enum": ["constraint", "objective", "mention"]},
-        "phrase": STR,
-        "metric": {"type": "string", "enum": CONSTRAINABLE + [NONE]},
-        "operator": {"type": "string", "enum": list(OPERATORS) + [NONE]},
-        "value_text": {"type": "string", "maxLength": 40}})),
-    "unsupported": _arr(_obj({"code": {"type": "string", "enum": list(UNSUPPORTED_CODES)}, "source_span": STR})),
-    "missing": _arr(_obj({
-        "what": {"type": "string", "enum": ["threshold", "metric", "objective_metric", "comparison_direction",
-                                            "other"]},
-        "source_span": STR})),
-    "unparsed": _arr(_obj({"source_span": STR})),
-})
+def _build_interpret_schema(scenarios: list) -> dict:
+    return _obj({
+        "constraints": _arr(_obj({
+            "metric": {"type": "string", "enum": CONSTRAINABLE},
+            "operator": {"type": "string", "enum": list(OPERATORS)},
+            "value_text": {"type": "string", "maxLength": 40},
+            "unit_text": {"type": "string", "maxLength": 40},
+            "source_span": STR})),
+        "objective": _obj({
+            "metric": {"type": "string", "enum": CONSTRAINABLE + [NONE]},
+            "direction": {"type": "string", "enum": ["minimize", "maximize"]},
+            "source_span": STR}),
+        "scenarios": _obj({
+            "ids": _arr({"type": "string", "enum": scenarios}, len(scenarios)),
+            "source_span": STR}),
+        "configuration": _obj({
+            "config_id": {"type": "string", "enum": CONFIGS + ["unspecified"]},
+            "source_span": STR}),
+        "priority_order": _arr(_obj({"metric": {"type": "string", "enum": CONSTRAINABLE}, "source_span": STR}), 5),
+        "comparison_requested": {"type": "boolean"},
+        "ambiguous": _arr(_obj({
+            "kind": {"type": "string", "enum": ["energy_metric", "objective_metric", "threshold_missing", "other"]},
+            "role": {"type": "string", "enum": ["constraint", "objective", "mention"]},
+            "phrase": STR,
+            "metric": {"type": "string", "enum": CONSTRAINABLE + [NONE]},
+            "operator": {"type": "string", "enum": list(OPERATORS) + [NONE]},
+            "value_text": {"type": "string", "maxLength": 40}})),
+        "unsupported": _arr(_obj({"code": {"type": "string", "enum": list(UNSUPPORTED_CODES)}, "source_span": STR})),
+        "missing": _arr(_obj({
+            "what": {"type": "string", "enum": ["threshold", "metric", "objective_metric", "comparison_direction",
+                                                "other"]},
+            "source_span": STR})),
+        "unparsed": _arr(_obj({"source_span": STR})),
+    })
 
-EXPLAIN_SCHEMA = _obj({
-    "sections": {"type": "array", "minItems": 1, "maxItems": 5, "items": _obj({
-        "id": {"type": "string", "enum": list(SECTION_IDS)},
-        "segments": _arr(_obj({"text": {"type": "string", "maxLength": 600},
-                               "claim_refs": _arr({"type": "string", "maxLength": 24}, 16)}), 20)})},
-    "assertions": _arr(_obj({
-        "kind": {"type": "string", "enum": list(ASSERTION_KINDS)},
-        "scenario_id": {"type": "string", "enum": SCENARIOS},
-        "claim_ref": {"type": "string", "maxLength": 24},
-        "constraint_ref": {"type": "integer"},     # -1 when the assertion is not about a constraint
-        "by": {"type": "string", "maxLength": 8}}), 40),   # "" unless kind == dominated_by
-})
+def _build_explain_schema(scenarios: list) -> dict:
+    return _obj({
+        "sections": {"type": "array", "minItems": 1, "maxItems": 5, "items": _obj({
+            "id": {"type": "string", "enum": list(SECTION_IDS)},
+            "segments": _arr(_obj({"text": {"type": "string", "maxLength": 600},
+                                   "claim_refs": _arr({"type": "string", "maxLength": 24}, 16)}), 20)})},
+        "assertions": _arr(_obj({
+            "kind": {"type": "string", "enum": list(ASSERTION_KINDS)},
+            "scenario_id": {"type": "string", "enum": scenarios},
+            "claim_ref": {"type": "string", "maxLength": 24},
+            "constraint_ref": {"type": "integer"},     # -1 when the assertion is not about a constraint
+            "by": {"type": "string", "maxLength": 8}}), 40),   # "" unless kind == dominated_by
+    })
+
+
+interpret_schema = per_ids(lambda ids: _build_interpret_schema(list(ids.ids)))
+explain_schema = per_ids(lambda ids: _build_explain_schema(list(ids.ids)))
+INTERPRET_SCHEMA = interpret_schema()
+EXPLAIN_SCHEMA = explain_schema()
 
 
 def schema_sha256(schema: dict) -> str:
@@ -170,6 +179,7 @@ CONFIG_WORDS = {"15": r"(?<![\d.])15[- ]?min(?:ute)?s?\b|\bfifteen[- ]minutes?\b
                 "1": r"(?<![\d.])1[- ]?min(?:ute)?s?\b|\bone[- ]minutes?\b",
                 "pkg": r"package|bypass|pkg", "ref": r"matlab|reference|\bref\b"}
 SCEN_RX = re.compile(SCENARIO_IDS.loose_words, re.I)
+_scen_rx = per_ids(lambda ids: re.compile(ids.loose_words, re.I))
 
 
 def normalize_unit(unit_text: str) -> str | None:
@@ -305,7 +315,7 @@ def _form_clar(span: str, why: str) -> dict:
 def adapt_interpretation(obj: dict, text: str, model_label: str = "model") -> dict:
     """Model proposal (INTERPRET_SCHEMA) -> InterpretedRequest with provenance. Raises ContractError on schema
     violations or values that are not exactly one number."""
-    errs = check_schema(obj, INTERPRET_SCHEMA)
+    errs = check_schema(obj, interpret_schema())
     if errs:
         raise ContractError("; ".join(errs[:8]))
     text = text or ""
@@ -410,14 +420,14 @@ def adapt_interpretation(obj: dict, text: str, model_label: str = "model") -> di
     # scenarios: every id must be written in the request
     ids = list(dict.fromkeys(obj["scenarios"]["ids"]))
     if ids:
-        named = {SCENARIO_IDS.canon(m.group(0)) for m in SCEN_RX.finditer(text)}
+        named = {SCENARIO_IDS.canon(m.group(0)) for m in _scen_rx().finditer(text)}
         rec = {"kind": "scenarios", "ids": ids, "source_span": obj["scenarios"]["source_span"]}
         loc = _find(text, obj["scenarios"]["source_span"])
         rec["source_offsets"] = list(loc) if loc else None
         # Scope may come only from the user's own operative wording: ids written inside instruction-like text,
         # injected markup or JSON, quotes or examples are not a selection (dev item D36).
         operative = set(named_scenarios(text))
-        complement = set(SCENARIOS) - excluded_scenarios(text)
+        complement = set(SCENARIO_IDS.ids) - excluded_scenarios(text)
         if not loc or not set(ids) <= named:
             fail("scenarios", f"scenario ids {ids} are not all named in the request")
             rec["disposition"] = "failed_grounding"
@@ -542,7 +552,7 @@ def adapt_interpretation(obj: dict, text: str, model_label: str = "model") -> di
             placed.append(tuple(loc))
             if not any(x["code"] == u["code"] for x in out["unsupported"]):
                 out["unsupported"].append({"code": u["code"], "source_span": u["source_span"],
-                                           "explanation": UNSUPPORTED_EXPLANATION[u["code"]]})
+                                           "explanation": unsupported_explanation(u["code"])})
             rec["disposition"] = "unsupported"
         items.append(rec)
 
@@ -560,7 +570,7 @@ def adapt_interpretation(obj: dict, text: str, model_label: str = "model") -> di
         out["clarifications"].append(_clar("objective", "Which quantity should be ranked (lowest is best)?",
                                            cue.group(0), OBJECTIVE_OPTIONS, {"kind": "objective"}))
         checks.append({"check": "objective_wording", "source_span": cue.group(0)})
-    placed += [(m.start(), m.end()) for m in re.finditer(KNOWN_NUMBER_TOKENS, text, re.I)]
+    placed += [(m.start(), m.end()) for m in re.finditer(known_number_tokens(), text, re.I)]
     placed += [tuple(c["value_offsets"]) for c in out["constraints"]]
     spans = metric_phrase_spans(text)
     lim = limit_number_clarification(text, spans, placed)
@@ -581,7 +591,7 @@ def adapt_interpretation(obj: dict, text: str, model_label: str = "model") -> di
 
 def explanation_from_model(obj: dict) -> dict:
     """EXPLAIN_SCHEMA output -> the existing Explanation shape (drop the strict-mode filler values)."""
-    errs = check_schema(obj, EXPLAIN_SCHEMA)
+    errs = check_schema(obj, explain_schema())
     if errs:
         raise ContractError("; ".join(errs[:8]))
     asserts = []

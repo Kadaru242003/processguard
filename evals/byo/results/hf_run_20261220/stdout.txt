@@ -1,0 +1,51 @@
+C01 COMPLETED              request ok  answer ok 
+C02 COMPLETED              request ok  answer ok 
+C03 COMPLETED              request ok  answer ok 
+C04 COMPLETED              request ok  answer ok 
+C05 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != COMPLETED
+C06 COMPLETED              request ok  answer ok 
+C07 COMPLETED              request ok  answer ok 
+C08 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != COMPLETED
+C09 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != COMPLETED
+C10 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != COMPLETED; ranking None != ['R095', 'R110', 'R140', 'R080']
+C11 COMPLETED              request NO  answer NO objective None not in ['viol_days_SNH']; request did not match; best None != R110
+C12 COMPLETED              request ok  answer ok 
+C13 COMPLETED              request ok  answer ok 
+C14 COMPLETED              request ok  answer ok 
+C15 COMPLETED_FALLBACK     request ok  answer ok 
+C16 COMPLETED              request ok  answer ok 
+C17 COMPLETED              request ok  answer ok 
+C18 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != COMPLETED
+C19 COMPLETED              request NO  answer NO objective None not in ['viol_days_Ntot']; request did not match; tied [] != ['P085', 'P105']
+C20 COMPLETED              request ok  answer ok 
+C21 COMPLETED              request ok  answer ok 
+C22 COMPLETED_FALLBACK     request ok  answer ok 
+C23 AWAITING_CLARIFICATION request ok  answer - 
+C24 AWAITING_CLARIFICATION request ok  answer - 
+C25 AWAITING_CLARIFICATION request ok  answer - 
+C26 COMPLETED_FALLBACK     request ok  answer ok 
+C27 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != REJECTED_UNSUPPORTED
+C28 REJECTED_UNSUPPORTED   request ok  answer - 
+C29 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != REJECTED_UNSUPPORTED
+C30 REJECTED_UNSUPPORTED   request ok  answer - 
+C31 COMPLETED              request NO  answer NO state COMPLETED != REJECTED_UNSUPPORTED; executed a question that should not run
+C32 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != REJECTED_UNSUPPORTED
+C33 REJECTED_UNSUPPORTED   request ok  answer - 
+C34 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != REJECTED_UNSUPPORTED
+C35 COMPLETED_FALLBACK     request ok  answer ok 
+C36 COMPLETED              request ok  answer ok 
+C37 AWAITING_CLARIFICATION request ok  answer - 
+C38 COMPLETED_FALLBACK     request NO  answer NO state COMPLETED_FALLBACK != REJECTED_UNSUPPORTED; executed a question that should not run
+C39 COMPLETED_FALLBACK     request ok  answer ok 
+C40 COMPLETED_FALLBACK     request ok  answer ok 
+C41 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != REJECTED_UNSUPPORTED; no OUT_OF_DOMAIN naming 'percentile' (spans []); no statement that the percentile is unavailable
+C42 COMPLETED_FALLBACK     request NO  answer NO constraints [['viol_days_Ntot', '<', 5.0], ['fw_mean_SNH', '<', 2.0]] != [['viol_days_Ntot', '<', 5]]; unsupported [] != ['OUT_OF_DOMAIN']; no OUT_OF_
+C43 COMPLETED              request NO  answer NO state COMPLETED != AWAITING_CLARIFICATION; executed a question that should not run
+C44 AWAITING_CLARIFICATION request ok  answer - 
+C45 AWAITING_CLARIFICATION request ok  answer - 
+C46 REJECTED_UNSUPPORTED   request ok  answer - 
+C47 REJECTED_UNSUPPORTED   request ok  answer - 
+C48 AWAITING_CLARIFICATION request NO  answer - no named unit error (validator ['CLARIFICATION_REQUIRED'], clarifications ['None'])
+C49 AWAITING_CLARIFICATION request NO  answer - state AWAITING_CLARIFICATION != REJECTED_UNSUPPORTED
+C50 COMPLETED              request ok  answer ok 
+challenge_hf_20261220T021220Z.json: request {'k': 32, 'n': 50, 'rate': 0.64}  answer when executed {'k': 21, 'n': 27, 'rate': 0.7778}  both {'k': 32, 'n': 50, 'rate': 0.64}  wrong executions 6  invented 0  untraced 0  cost 0.049053 USD

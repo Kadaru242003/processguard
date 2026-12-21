@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import re
 
+from . import dataset_context
 from .analysis import AnalysisResult
 from .catalog import Catalog
 from .metrics import METRICS
+from .statistics import disclosure, find_mentions
+from .completeness import SIDE_CODES, side_lines
 
 DYNAMIC_START = "<!-- dynamic:start -->"
 DYNAMIC_END = "<!-- dynamic:end -->"
@@ -37,14 +40,26 @@ CONFIG_ORIGIN_TEXT = {  # M4 review P1-A: never present the application default 
 }
 
 
+UPLOAD_NOTICE = ("Uploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. "
+                 "Simulation only, not plant data; not for operating a real plant.")
+
+
 def render_report(cat: Catalog, a: AnalysisResult) -> str:
     req, out = a.request, a.outcome
     L: list[str] = []
+    if req.only_unsupported:  # Milestone 2: a decline begins with why nothing was computed
+        L.append(out.headline)
+        L.append("")
     L.append("# ProcessGuard decision report (deterministic)")
     L.append("")
     L.append("Research prototype. Simulation only. Screening of previously simulated operating scenarios; "
              "the simulator was not run for this request.")
     L.append("")
+    if dataset_context.is_upload():  # Dec 19: a visitor's own results, used as given
+        L.append(UPLOAD_NOTICE)
+        L.append("")
+        L.append(dataset_context.limits_text())
+        L.append("")
     L.append(f"- Catalog manifest SHA-256: `{cat.manifest_sha256}`")
     L.append(f"- Source: `{cat.results_file['path']}` (SHA-256 `{cat.results_file['sha256']}`)")
     if not req.only_unsupported:
@@ -53,9 +68,14 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
         L.append(f"- Configuration: `{cfg['id']}` (routing {cfg['routing']}, timestep {cfg['timestep_min']} min, "
                  f"role: {cfg['role']}). {cfg['convergence_note']}")
         L.append(f"- Configuration source: {CONFIG_ORIGIN_TEXT.get(req.config_origin, CONFIG_ORIGIN_TEXT['unrecorded'])}")
+        if any(m.startswith("fw_mean_") for m in [c.metric for c in req.constraints] +
+               ([req.objective.metric] if req.objective else [])):
+            L.append("- Concentration statistic: limits and rankings on an effluent concentration use its flow-weighted "
+                     "mean over the evaluation window, because the question named no other statistic.")
         L.append(f"- Evaluation window: [{w['start_d']}, {w['end_d']:.5f}) d, span {w['span_d']:.4f} d")
         L.append("- Scenarios: " + "; ".join(
-            f"{s} = {cat.scenario(s)['label']} (KLa {cat.scenario(s)['kla']})" for s in req.scenario_ids))
+            f"{s} = {cat.scenario(s)['label']}" + (f" (KLa {cat.scenario(s)['kla']})" if "kla" in cat.scenario(s) else "")
+            for s in req.scenario_ids))
     L.append("")
     L.append(DYNAMIC_START)
     L.append("## Outcome")
@@ -75,6 +95,13 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
             v = (c.get("rendered_values") or {}).get(s, "missing")
             cid = (refs.get("values") or {}).get(s)
             L.append(f"- {s}: {v}" + (f" [{cid}]" if cid else ""))
+        if c.get("order") and c["status"] in ("WINNER", "TIE"):
+            hi_first = getattr(req, "display_order", "") == "highest_first"
+            order = list(reversed(c["order"])) if hi_first else c["order"]
+            ref = f" [{refs['ranking']}]" if refs.get("ranking") else ""
+            L.append(f"- Order, {'highest' if hi_first else 'lowest'} first (lower is better): {', '.join(order)}{ref}")
+            if getattr(req, "display_order", "") in ("highest", "both", "highest_first"):
+                L.append(f"- Highest: {c['highest']}; lowest: {c['order'][0]}")
         if c["status"] == "WINNER":
             L.append(f"- Result: **{c['winner']}** ranks first; difference to {c['runner_up']}: "
                      f"{c.get('rendered_difference')} [{refs.get('difference')}]"
@@ -86,12 +113,41 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
         else:
             L.append("- Result: no ranking; a comparison needs at least two scenarios")
 
-    if req.unsupported:
+    shown = ([c["metric"]] if c is not None else []) + list(req.extra_metrics)
+    if "OCI" in shown and not req.only_unsupported:
+        L += ["", "OCI is a dimensionless index, not money: OCI values and differences are never currency or savings."]
+    if req.extra_metrics and a.claims and not req.only_unsupported:
+        # Sprint Dec 21: every metric the question named, with its value for each scenario and the claim behind it
+        mv = a.claims_of("metric_value")
+        L += ["", "## Requested values", ""]
+        for m in req.extra_metrics:
+            for s in req.scenario_ids:
+                x = next((v for v in mv if v.scenario_id == s and v.metric_id == m), None)
+                if x is not None:
+                    L.append(f"- {s}, {METRICS[m].label} (`{m}`): {_cell(x)}")
+
+    if req.unsupported and not req.only_unsupported and all(u.code in SIDE_CODES for u in req.unsupported):
+        # Milestone 2: the one permitted partial answer, a complete answer beside side questions
+        L.append("")
+        L.append("## What this answer does not cover")
+        L.append("")
+        L += side_lines(req.unsupported)
+    elif req.unsupported:
         L.append("")
         L.append("## Not answerable from the tested scenarios")
         L.append("")
         for u in req.unsupported:
             L.append(f"- `{u.code}`: \"{_quote(u.source_span)}\"")
+        # Milestone 1 (Dec 20): a statistic that is not answered is named, with what was and was not done
+        stats = [m for m in find_mentions(req.text or "") if m.stat != "mean"
+                 and any(u.source_span and (m.phrase in u.source_span or u.source_span in m.phrase) for u in req.unsupported)]
+        if stats:
+            L.append("")
+            for m in stats:
+                L.append("- " + disclosure(m, bool(m.metric()) and dataset_context.has_metric(m.metric())))
+            if req.only_unsupported and any(m.is_limit for m in stats):
+                L.append("- Nothing was screened: one of the limits in the question cannot be applied, and screening "
+                         "without it would answer a looser question than the one asked.")
         L.append("")
         L.append("Only the precomputed configurations " + ", ".join(cat.scenarios) +
                  " can be compared. No value is produced for untested settings, and no interpolation is performed.")
@@ -123,7 +179,7 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
             for c in sens:
                 per = c.detail["per_config"]
                 parts = []
-                for k in ("A", "B", "C", "D"):
+                for k in [k for k in ("A", "B", "C", "D") if k in per]:  # Dec 19: an upload has A and B only
                     cfgk = cat.config_by_key(k)
                     parts.append(f"{cfgk['id']} {c.detail['rendered_per_config'][k]} "
                                  f"{'pass' if per[k]['pass'] else 'fail'}")

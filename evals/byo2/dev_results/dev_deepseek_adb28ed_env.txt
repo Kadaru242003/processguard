@@ -1,0 +1,7 @@
+date_utc_run_start: 2026-12-21T16:29:30Z
+checked_out: adb28ed4afbfa36a3d9c50f529e43f2a6583a781
+bundle_sha256: cbc63540ead99ca5c1ea7bbe131853ba32e7af7ec19fb7d77063ac8f3875b82c
+machine: Darwin 27.2.0 arm64
+python: Python 3.11.14 at /opt/homebrew/bin/python3.11
+command: PG_CI_WITHOUT_RESEARCH=1 /opt/homebrew/bin/python3.11 -u evals/byo2/dev_check.py --provider hf --live --out /Users/kadaru/Downloads/byo2_dev_deepseek_out/dev_deepseek.json
+exit_code: 0

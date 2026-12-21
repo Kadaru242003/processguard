@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass, field
 from itertools import count
 
+from . import dataset_context
 from .catalog import Catalog
 from .metrics import METRICS, metric
 from .request import Constraint
@@ -65,9 +66,10 @@ def list_supported_scenarios(cat: Catalog) -> ToolResult:
         return {
             "scenarios": [dict(s) for s in cat.scenarios.values()],
             "configs": [dict(c) for c in cat.configs.values()],
-            "metrics": [{"id": m.id, "label": m.label, "unit": m.unit, "definition": m.definition,
+            "metrics": [{"id": m.id, "label": m.label, "unit": m.unit,
+                         "definition": dataset_context.metric_definition(m.id) or m.definition,
                          "not_to_be_read_as": m.not_to_be_read_as, "derived": m.derived}
-                        for m in METRICS.values()],
+                        for m in METRICS.values() if dataset_context.has_metric(m.id)],
             "statement": "Precomputed configurations only; no simulation, interpolation or optimization.",
         }, ()
     return _run(cat, "list_supported_scenarios", {}, f)
@@ -205,8 +207,14 @@ def get_ranking_robustness(cat: Catalog, metric: str) -> ToolResult:
 
 
 def classify_stability(pass_by_key: dict[str, bool]) -> str:
-    t = pass_by_key["A"] != pass_by_key["B"] or pass_by_key["C"] != pass_by_key["D"]
-    r = pass_by_key["A"] != pass_by_key["C"] or pass_by_key["B"] != pass_by_key["D"]
+    # Dec 19: an uploaded dataset has configs A (1-minute) and B (15-minute) only; a pair is compared only when both
+    # of its configs exist, so the built-in four-config result is unchanged
+    k = pass_by_key
+
+    def differ(x, y):
+        return x in k and y in k and k[x] != k[y]
+    t = differ("A", "B") or differ("C", "D")
+    r = differ("A", "C") or differ("B", "D")
     return {(False, False): "STABLE_ACROSS_TESTED_CONFIGS", (True, False): "SENSITIVE_TO_TIMESTEP",
             (False, True): "SENSITIVE_TO_ROUTING", (True, True): "SENSITIVE_TO_BOTH"}[(t, r)]
 

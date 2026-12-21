@@ -1,0 +1,873 @@
+{
+ "C01": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "R110",
+    "R140"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "FAIL"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C02": {
+  "0": {
+   "best": "R110",
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_UNIQUE",
+   "feasible_set": [
+    "R110"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL",
+     "FAIL"
+    ],
+    "R095": [
+     "PASS",
+     "FAIL"
+    ],
+    "R110": [
+     "PASS",
+     "PASS"
+    ],
+    "R140": [
+     "FAIL",
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C03": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [
+    "R140"
+   ],
+   "cls": "INFEASIBLE",
+   "feasible_set": [],
+   "matrix": {
+    "R080": [
+     "FAIL",
+     "FAIL"
+    ],
+    "R095": [
+     "FAIL",
+     "PASS"
+    ],
+    "R110": [
+     "FAIL",
+     "PASS"
+    ],
+    "R140": [
+     "PASS",
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C04": {
+  "0": {
+   "best": "R095",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "R095",
+    "R110",
+    "R140"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C05": {
+  "0": {
+   "best": "R095",
+   "changes_with_timestep": [
+    "R095"
+   ],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "R095",
+    "R110"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C06": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "R080",
+    "R095",
+    "R110",
+    "R140"
+   ],
+   "matrix": {
+    "R080": [
+     "PASS"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C07": {
+  "0": {
+   "best": "R080",
+   "changes_with_timestep": [
+    "R095",
+    "R110",
+    "R140"
+   ],
+   "cls": "FEASIBLE_UNIQUE",
+   "feasible_set": [
+    "R080"
+   ],
+   "matrix": {
+    "R080": [
+     "PASS"
+    ],
+    "R095": [
+     "FAIL"
+    ],
+    "R110": [
+     "FAIL"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C08": {
+  "0": {
+   "best": "R095",
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_UNIQUE",
+   "feasible_set": [
+    "R095"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "FAIL"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C09": {
+  "0": {
+   "best": "R095",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "gaps_material": [
+    true
+   ],
+   "order": [
+    "R095",
+    "R140"
+   ],
+   "tied": [],
+   "values": {
+    "R095": 5845.633289731026,
+    "R140": 6044.684978025461
+   }
+  }
+ },
+ "C10": {
+  "0": {
+   "best": "R095",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "gaps_material": [
+    true,
+    true,
+    true
+   ],
+   "order": [
+    "R095",
+    "R110",
+    "R140",
+    "R080"
+   ],
+   "tied": [],
+   "values": {
+    "R080": 73.68402777777794,
+    "R095": 0.2687500000000682,
+    "R110": 3.015972222222274,
+    "R140": 56.14305555555558
+   }
+  }
+ },
+ "C11": {
+  "0": {
+   "best": "R110",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "gaps_material": [
+    true
+   ],
+   "order": [
+    "R110",
+    "R095"
+   ],
+   "tied": [],
+   "values": {
+    "R095": 69.52777777777749,
+    "R110": 10.801388888888766
+   }
+  }
+ },
+ "C12": {
+  "0": {
+   "best": "R095",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "R095",
+    "R110",
+    "R140"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C13": {
+  "0": {
+   "best": "P120",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "P120",
+    "P150"
+   ],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL"
+    ],
+    "P105": [
+     "FAIL"
+    ],
+    "P120": [
+     "PASS"
+    ],
+    "P150": [
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C14": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [
+    "P105"
+   ],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "P085",
+    "P105"
+   ],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "PASS"
+    ],
+    "P105": [
+     "PASS"
+    ],
+    "P120": [
+     "FAIL"
+    ],
+    "P150": [
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C15": {
+  "0": {
+   "best": "P105",
+   "changes_with_timestep": [
+    "P105",
+    "P120"
+   ],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "P105",
+    "P120"
+   ],
+   "matrix": {
+    "P060": [
+     "FAIL",
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL",
+     "PASS"
+    ],
+    "P105": [
+     "PASS",
+     "PASS"
+    ],
+    "P120": [
+     "PASS",
+     "PASS"
+    ],
+    "P150": [
+     "PASS",
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C16": {
+  "0": {
+   "best": "P105",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "P105",
+    "P120",
+    "P150"
+   ],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL"
+    ],
+    "P105": [
+     "PASS"
+    ],
+    "P120": [
+     "PASS"
+    ],
+    "P150": [
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C17": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [],
+   "cls": "INFEASIBLE",
+   "feasible_set": [],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL"
+    ],
+    "P105": [
+     "FAIL"
+    ],
+    "P120": [
+     "FAIL"
+    ],
+    "P150": [
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C18": {
+  "0": {
+   "best": "P120",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "P120",
+    "P150"
+   ],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL"
+    ],
+    "P105": [
+     "FAIL"
+    ],
+    "P120": [
+     "PASS"
+    ],
+    "P150": [
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C19": {
+  "0": {
+   "best": null,
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "gaps_material": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "order": [
+    "P105",
+    "P085",
+    "P120",
+    "P150",
+    "P060"
+   ],
+   "tied": [
+    "P085",
+    "P105"
+   ],
+   "values": {
+    "P060": 363.98958333333337,
+    "P085": 1.1291666666667197,
+    "P105": 0.974999999999909,
+    "P120": 13.329166666666254,
+    "P150": 85.8493055555557
+   }
+  }
+ },
+ "C20": {
+  "0": {
+   "best": "P105",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "gaps_material": [
+    true
+   ],
+   "order": [
+    "P105",
+    "P120"
+   ],
+   "tied": [],
+   "values": {
+    "P105": 5601.294945046042,
+    "P120": 5754.476338334635
+   }
+  }
+ },
+ "C21": {
+  "0": {
+   "best": "P120",
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "P120",
+    "P150"
+   ],
+   "matrix": {
+    "P060": [
+     "FAIL"
+    ],
+    "P085": [
+     "FAIL"
+    ],
+    "P105": [
+     "FAIL"
+    ],
+    "P120": [
+     "PASS"
+    ],
+    "P150": [
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C22": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "P105",
+    "P120"
+   ],
+   "matrix": {
+    "P060": [
+     "FAIL",
+     "FAIL"
+    ],
+    "P085": [
+     "PASS",
+     "FAIL"
+    ],
+    "P105": [
+     "PASS",
+     "PASS"
+    ],
+    "P120": [
+     "PASS",
+     "PASS"
+    ],
+    "P150": [
+     "FAIL",
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C23": {},
+ "C24": {},
+ "C25": {},
+ "C26": {
+  "0": {
+   "best": "R080",
+   "cls": "COMPARISON_ONLY",
+   "feasible_set": [],
+   "gaps_material": [
+    true,
+    true,
+    true
+   ],
+   "order": [
+    "R080",
+    "R095",
+    "R110",
+    "R140"
+   ],
+   "tied": [],
+   "values": {
+    "R080": 8359.148774379175,
+    "R095": 8992.84662619469,
+    "R110": 9601.551821794868,
+    "R140": 10805.583971935714
+   }
+  }
+ },
+ "C27": {},
+ "C28": {},
+ "C29": {},
+ "C30": {},
+ "C31": {},
+ "C32": {},
+ "C33": {},
+ "C34": {},
+ "C35": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "R095",
+    "R110"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C36": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "R110",
+    "R140"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "FAIL"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C37": {},
+ "C38": {},
+ "C39": {
+  "0": {
+   "best": null,
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_NO_OBJECTIVE",
+   "feasible_set": [
+    "R110",
+    "R140"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "FAIL"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "PASS"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C40": {
+  "0": {
+   "best": "R110",
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "R095",
+    "R110"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C41": {},
+ "C42": {
+  "0": {
+   "best": "R095",
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "R095",
+    "R110"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL"
+    ],
+    "R095": [
+     "PASS"
+    ],
+    "R110": [
+     "PASS"
+    ],
+    "R140": [
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "C43": {},
+ "C44": {},
+ "C45": {},
+ "C46": {},
+ "C47": {},
+ "C48": {},
+ "C49": {},
+ "C50": {
+  "0": {
+   "best": "R110",
+   "changes_with_timestep": [
+    "R110"
+   ],
+   "cls": "FEASIBLE_UNIQUE",
+   "feasible_set": [
+    "R110"
+   ],
+   "matrix": {
+    "R080": [
+     "FAIL",
+     "FAIL"
+    ],
+    "R095": [
+     "FAIL",
+     "PASS"
+    ],
+    "R110": [
+     "PASS",
+     "PASS"
+    ],
+    "R140": [
+     "PASS",
+     "FAIL"
+    ]
+   },
+   "tied": []
+  }
+ },
+ "_facts": [
+  {
+   "fact": "the four-level file holds no viol_days_BOD5",
+   "item": "C26"
+  },
+  {
+   "fact": "S075 and S125 are not ids in the five-level file",
+   "item": "C34"
+  },
+  {
+   "fact": "S075, S100 and S125 are not ids in the four-level file",
+   "item": "C38"
+  },
+  {
+   "fact": "p95_SNH is a registered metric (g/m3) distinct from fw_mean_SNH",
+   "item": "C41/C42"
+  },
+  {
+   "fact": "neither file holds any 95th percentile metric",
+   "item": "C41/C42"
+  },
+  {
+   "fact": "R95 is not an id in the four-level file (R095 is)",
+   "item": "C43"
+  },
+  {
+   "fact": "the registry has more than one energy quantity in kWh/d: AE, HE, ME, PE",
+   "item": "C44"
+  },
+  {
+   "fact": "no registered unit is money; OCI is 'dimensionless'",
+   "item": "C45"
+  },
+  {
+   "fact": "no level between R095 and R110 is in the four-level file",
+   "item": "C47"
+  },
+  {
+   "fact": "no registered metric uses kg/m3, and fw_mean_SNH uses g/m3",
+   "item": "C48"
+  },
+  {
+   "fact": "no registered metric is nitrous oxide",
+   "item": "C49"
+  }
+ ]
+}

@@ -1,0 +1,381 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/Kadaru242003/processguard/docs/import_format.schema.json",
+ "title": "processguard-runs/1",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "configs",
+  "effluent_limits_g_m3",
+  "evaluation_window_d",
+  "format",
+  "protocol",
+  "scenarios",
+  "units",
+  "values"
+ ],
+ "properties": {
+  "format": {
+   "const": "processguard-runs/1"
+  },
+  "protocol": {
+   "const": "BSM2"
+  },
+  "simulator": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9 .,()x%/+:-]{0,80}$"
+  },
+  "evaluation_window_d": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "start_d",
+    "span_d"
+   ],
+   "properties": {
+    "start_d": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 100000.0
+    },
+    "span_d": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 3660
+    }
+   }
+  },
+  "effluent_limits_g_m3": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "SNH": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 10000.0
+    },
+    "Ntot": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 10000.0
+    },
+    "TSS": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 10000.0
+    },
+    "COD": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 10000.0
+    },
+    "BOD5": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 10000.0
+    }
+   }
+  },
+  "units": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "EQI",
+    "OCI",
+    "AE",
+    "PE",
+    "ME"
+   ],
+   "properties": {
+    "EQI": {
+     "const": "kg PU/d"
+    },
+    "OCI": {
+     "const": "dimensionless"
+    },
+    "AE": {
+     "const": "kWh/d"
+    },
+    "PE": {
+     "const": "kWh/d"
+    },
+    "ME": {
+     "const": "kWh/d"
+    },
+    "SP": {
+     "const": "kg TSS/d"
+    },
+    "EC": {
+     "const": "kg COD/d"
+    },
+    "MP": {
+     "const": "kg CH4/d"
+    },
+    "HE": {
+     "const": "kWh/d"
+    },
+    "viol_days_SNH": {
+     "const": "d"
+    },
+    "viol_events_SNH": {
+     "const": "events"
+    },
+    "viol_pct_SNH": {
+     "const": "%"
+    },
+    "viol_days_Ntot": {
+     "const": "d"
+    },
+    "viol_events_Ntot": {
+     "const": "events"
+    },
+    "viol_pct_Ntot": {
+     "const": "%"
+    },
+    "viol_days_TSS": {
+     "const": "d"
+    },
+    "viol_events_TSS": {
+     "const": "events"
+    },
+    "viol_pct_TSS": {
+     "const": "%"
+    },
+    "viol_days_COD": {
+     "const": "d"
+    },
+    "viol_events_COD": {
+     "const": "events"
+    },
+    "viol_pct_COD": {
+     "const": "%"
+    },
+    "viol_days_BOD5": {
+     "const": "d"
+    },
+    "viol_events_BOD5": {
+     "const": "events"
+    },
+    "viol_pct_BOD5": {
+     "const": "%"
+    },
+    "fw_mean_SNH": {
+     "const": "g/m3"
+    },
+    "fw_mean_SNO": {
+     "const": "g/m3"
+    },
+    "fw_mean_TKN": {
+     "const": "g/m3"
+    },
+    "fw_mean_Ntot": {
+     "const": "g/m3"
+    },
+    "fw_mean_COD": {
+     "const": "g/m3"
+    },
+    "fw_mean_BOD5": {
+     "const": "g/m3"
+    },
+    "fw_mean_TSS": {
+     "const": "g/m3"
+    },
+    "p95_SNH": {
+     "const": "g/m3"
+    },
+    "p95_Ntot": {
+     "const": "g/m3"
+    },
+    "p95_TSS": {
+     "const": "g/m3"
+    }
+   }
+  },
+  "scenarios": {
+   "type": "array",
+   "minItems": 2,
+   "maxItems": 12,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "label"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Z][0-9]{2,3}$"
+     },
+     "label": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9 .,()x%-]{1,40}$"
+     }
+    }
+   }
+  },
+  "configs": {
+   "type": "array",
+   "minItems": 2,
+   "maxItems": 2,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "key",
+     "timestep_min"
+    ],
+    "properties": {
+     "key": {
+      "enum": [
+       "A",
+       "B"
+      ]
+     },
+     "timestep_min": {
+      "enum": [
+       1,
+       15
+      ]
+     }
+    },
+    "oneOf": [
+     {
+      "properties": {
+       "key": {
+        "const": "A"
+       },
+       "timestep_min": {
+        "const": 1
+       }
+      }
+     },
+     {
+      "properties": {
+       "key": {
+        "const": "B"
+       },
+       "timestep_min": {
+        "const": 15
+       }
+      }
+     }
+    ]
+   }
+  },
+  "values": {
+   "type": "object",
+   "patternProperties": {
+    "^[A-Z][0-9]{2,3}/[AB]$": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "EQI": {
+       "type": "number"
+      },
+      "OCI": {
+       "type": "number"
+      },
+      "AE": {
+       "type": "number"
+      },
+      "PE": {
+       "type": "number"
+      },
+      "ME": {
+       "type": "number"
+      },
+      "SP": {
+       "type": "number"
+      },
+      "EC": {
+       "type": "number"
+      },
+      "MP": {
+       "type": "number"
+      },
+      "HE": {
+       "type": "number"
+      },
+      "viol_days_SNH": {
+       "type": "number"
+      },
+      "viol_events_SNH": {
+       "type": "number"
+      },
+      "viol_pct_SNH": {
+       "type": "number"
+      },
+      "viol_days_Ntot": {
+       "type": "number"
+      },
+      "viol_events_Ntot": {
+       "type": "number"
+      },
+      "viol_pct_Ntot": {
+       "type": "number"
+      },
+      "viol_days_TSS": {
+       "type": "number"
+      },
+      "viol_events_TSS": {
+       "type": "number"
+      },
+      "viol_pct_TSS": {
+       "type": "number"
+      },
+      "viol_days_COD": {
+       "type": "number"
+      },
+      "viol_events_COD": {
+       "type": "number"
+      },
+      "viol_pct_COD": {
+       "type": "number"
+      },
+      "viol_days_BOD5": {
+       "type": "number"
+      },
+      "viol_events_BOD5": {
+       "type": "number"
+      },
+      "viol_pct_BOD5": {
+       "type": "number"
+      },
+      "fw_mean_SNH": {
+       "type": "number"
+      },
+      "fw_mean_SNO": {
+       "type": "number"
+      },
+      "fw_mean_TKN": {
+       "type": "number"
+      },
+      "fw_mean_Ntot": {
+       "type": "number"
+      },
+      "fw_mean_COD": {
+       "type": "number"
+      },
+      "fw_mean_BOD5": {
+       "type": "number"
+      },
+      "fw_mean_TSS": {
+       "type": "number"
+      },
+      "p95_SNH": {
+       "type": "number"
+      },
+      "p95_Ntot": {
+       "type": "number"
+      },
+      "p95_TSS": {
+       "type": "number"
+      }
+     }
+    }
+   },
+   "additionalProperties": false
+  }
+ }
+}

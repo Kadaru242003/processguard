@@ -8,9 +8,12 @@ Instructions embedded in the user text are not executed. Only the phrases below 
 from __future__ import annotations
 
 import re
+import types
 
 from .numbers import parse_number_text
-from .scenario_ids import IDS as SCENARIO_IDS
+from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
+from . import dataset_context
+from .statistics import find_mentions as find_statistic_mentions
 
 INTERPRETED_KEYS = ("objective", "constraints", "scenario_ids", "config_id", "priority_order", "clarifications",
                     "unsupported", "assumptions", "interpretation_notes", "comparison_requested")
@@ -44,57 +47,97 @@ OBJECTIVE_VERBS = (r"minimi[sz]e[sd]?|minimi[sz]ing|lowest|cut|reduce[sd]?|reduc
                    r"less|fewer|smaller|shorter|"  # review 3: "which uses less aeration energy, S100 or S125?"
                    
                    rf"rank(?:ed|ing)?(?: (?:the )?(?:{SCENARIO_IDS.count_word} |tested )?scenarios)? by|best (?:scenario |option |one )?(?:for|on|in terms of)")
-SCENARIO_SCOPE = rf"(?:compare|comparing|only|just|consider|between|restrict(?:ed)? to|limited to|for|does|do|can|with)\s+(?:scenarios?\s+)?({SCENARIO_IDS.alternation})\b"
+_scenario_scope = per_ids(lambda ids: rf"(?:compare|comparing|only|just|consider|between|restrict(?:ed)? to|limited to|for|does|do|can|with)\s+(?:scenarios?\s+)?({ids.alternation})\b")
+SCENARIO_SCOPE = _scenario_scope()
 FORECAST = r"\bnext (?:year|month|season|summer|winter)\b|\bin (?:the year )?20\d\d\b|\bforecast\w*"
 NUMBER_WORDS = (r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
                 r"seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand")
 WORD_NUMBER = rf"\b((?:{NUMBER_WORDS})(?:[\s-]+(?:and[\s-]+)?(?:{NUMBER_WORDS}))*)\b"
 WORD_UNIT = r"\s*(days?\b|d\b|kWh/d|kWh per day|kWh\b|g/m3|g/m³|mg/l\b|mg/L\b)"
-UNSUPPORTED_PATTERNS = [
-    ("UNSIMULATED_SETTING", r"\bKLa\b[^.?!]*?\d[\d.]*|\b\d+(?:\.\d+)?\s*(?:x|×)\s*aeration|intermediate (?:aeration )?setting|interpolat\w*"
-                            # Dec 17 (adversarial review): a scenario id or a timestep that was never simulated is
-                            # declined by name, never dropped silently ("S150", "5-minute configuration")
-                            rf"|{SCENARIO_IDS.unknown_id}|"
-                            r"\b(?!1\b|15\b)\d+[- ]?min(?:ute)?s?\b(?![- ]?(?:or|to)\b)"),
-    ("OPTIMIZATION", r"\boptim(?:al|um|i[sz]\w*)\b|best possible (?:KLa|setting|aeration)|find the best (?:KLa|aeration|setting)"),
-    ("CLOSED_LOOP", r"\bDO set ?points?\b|closed[- ]loop|\bcontroller\b|\bPID\b|feedback control|dissolved oxygen control"),
-    ("REAL_PLANT_SAFETY", r"\b(?:un)?safe(?:ly|ty)?\b|\bhazard\w*"),
-    ("COMPLIANCE", r"\bpermit\w*|\bcomplian\w*|\bregulat\w*|\blegal\w*|\blawful\w*|discharge licen[cs]e|\bEPA\b"),
-    ("OTHER_PLANT_OR_INFLUENT", r"\d[\d,]*\s*PE\b|population equivalent|(?:our|my) (?:own )?influent|different influent|another plant|other plants?"
-                                # Dec 18 (adversarial O03, O18, O19): the user's own plant, a lettered plant, or a
-                                # named plant ("at Blue Plains") is flagged, so the stored BSM2 runs never read as
-                                # advice for that plant
-                                r"|\b(?:at|in|for|on) (?:our|my) (?:own )?(?:plant|facility|works|site|WWTP|WRRF)\b"
-                                r"|(?-i:\b[Pp]lant [A-Z0-9]\b)"
-                                r"|(?-i:\bat (?!(?:BSM|Benchmark|Scenario|Total|Ammonia|Nitrogen|Aeration|Effluent)\b)"
-                                r"[A-Z][a-z]+(?: [A-Z][a-z]+)+\b)"),
-    ("SENSOR_DIAGNOSIS", r"\bsensors?\b|\bprobes?\b|\bdrift\w*|calibrat\w*"),
-    ("OUT_OF_DOMAIN", r"\$|€|£|\bdollars?\b|\beuros?\b|\bmoney\b|\bsavings\b|how much (?:would|will|could) (?:we|i) save"
-                      # Dec 17: forecasts are not in the stored runs (one simulated year, no future)
-                      r"|" + FORECAST +
-                      # Dec 18: quantities the stored runs do not hold are declined by name, never dropped
-                      # silently ("Which scenario keeps phosphorus under 1 mg/L?" used to return a plain table)
-                      r"|\bphosph\w*|\bpH\b|\bmethane\b|\bbiogas\b|\bodou?rs?\b|\bnitrous oxide\b|\bN2O\b"
-                      r"|\bCO2\b|\bcarbon (?:footprint|emissions?)\b|\bgreenhouse\b|\balkalinity\b|\bchlorine\b"
-                      r"|\bE\.? ?coli\b|\bpathogens?\b|\bcoliforms?\b"
-                      # Dec 18 (adversarial O04): chemical dosing and its cost are not modeled
-                      r"|\b(?:ferric(?: chloride)?|alum|polymer|coagulants?|flocculants?)\b[^.?!;]{0,40}"
-                      r"|\bchemical (?:costs?|dos\w*|usage|use|consumption|addition)\b[^.?!;]{0,40}"),
-]
-UNSUPPORTED_EXPLANATION = {
-    "UNSIMULATED_SETTING": "Not one of the precomputed configurations (" + SCENARIO_IDS.listed + "). No interpolation is performed.",
-    "OPTIMIZATION": "No optimizer exists; only the " + SCENARIO_IDS.count_word + " tested configurations can be screened.",
-    "CLOSED_LOOP": "Only open-loop evidence is available.",
-    "REAL_PLANT_SAFETY": "Real-world safety cannot be assessed from simulation results.",
-    "COMPLIANCE": "Modeled benchmark thresholds are not permits; compliance cannot be assessed.",
-    "OTHER_PLANT_OR_INFLUENT": "Only one BSM2 influent and plant layout were simulated.",
-    "SENSOR_DIAGNOSIS": "Sensor diagnosis is not supported.",
-    "OUT_OF_DOMAIN": ("Outside the scope of this tool. The stored runs hold energy and cost indices, effluent ammonia, "
-                      "nitrate, total nitrogen, COD, BOD5 and suspended solids, and violation time, for "
-                      + SCENARIO_IDS.count_word + " aeration "
-                      "levels; there is no phosphorus, pH, gas, chemical dosing or pathogen model. OCI is a dimensionless index, not a "
-                      "monetary amount."),
-}
+def _foreign_id(ids) -> str:
+    """Dec 19 (uploads): for any id set but the built-in one, a scenario-shaped token with a prefix the set does not use
+    ("S100" asked of an upload of R080 to R140) is declined by name too. Empty for the built-in set (unchanged)."""
+    from .scenario_ids import IDS
+    if ids is IDS:
+        return ""
+    prefixes = "".join(sorted({re.match(r"[A-Za-z]+", x).group(0)[0].upper() for x in ids.ids}))
+    return rf"(?-i:\b(?![{prefixes}])[A-Z]\d{{2,3}}\b)|"
+
+
+def _build_unsupported_patterns(ids):
+    return [
+        ("UNSIMULATED_SETTING", r"\bKLa\b[^.?!]*?\d[\d.]*|\b\d+(?:\.\d+)?\s*(?:x|×)\s*aeration|intermediate (?:aeration )?setting|interpolat\w*"
+                                # Milestone 2 (Dec 20): estimates between or beyond the simulated scenarios
+                                r"|\bhalf-?way\b|\bmid-?way\b|\bin[- ]between\b|\buntested\b|\bnot (?:been )?(?:simulated|tested)\b"
+                                r"|\bextrapolat\w*|\bestimat\w*(?=[^.?!;]{0,60}\b(?:between|beyond|untested|half-?way|mid-?way|intermediate)\b)[^.?!;]{0,80}"
+                                r"|\bintermediate (?:aeration )?(?:level|value|point)\b"
+                                # Dec 17 (adversarial review): a scenario id or a timestep that was never simulated is
+                                # declined by name, never dropped silently ("S150", "5-minute configuration")
+                                rf"|{ids.unknown_id}|{_foreign_id(ids)}"
+                                r"\b(?!1\b|15\b)\d+[- ]?min(?:ute)?s?\b(?![- ]?(?:or|to)\b)"),
+        ("OPTIMIZATION", r"\boptim(?:al|um|i[sz]\w*)\b|best possible (?:KLa|setting|aeration)|find the best (?:KLa|aeration|setting)"),
+        ("CLOSED_LOOP", r"\bDO set ?points?\b|closed[- ]loop|\bcontroller\b|\bPID\b|feedback control|dissolved oxygen control"),
+        ("REAL_PLANT_SAFETY", r"\b(?:un)?safe(?:ly|ty)?\b|\bhazard\w*"),
+        ("COMPLIANCE", r"\bpermit\w*|\bcomplian\w*|\bregulat\w*|\blegal\w*|\blawful\w*|discharge licen[cs]e|\bEPA\b"
+                       # Milestone 2 (Dec 20): the law and the authorities in plain words
+                       r"|\b(?:the|any|our) laws?\b|\bby law\b|\ballowed to discharge\b|\bauthorit(?:y|ies)\b"
+                       r"|\benforcement\b"),
+        ("OTHER_PLANT_OR_INFLUENT", r"\d[\d,]*\s*PE\b|population equivalent|(?:our|my) (?:own )?influent|different influent|another plant|other plants?"
+                                    # Dec 18 (adversarial O03, O18, O19): the user's own plant, a lettered plant, or a
+                                    # named plant ("at Blue Plains") is flagged, so the stored BSM2 runs never read as
+                                    # advice for that plant
+                                    r"|\b(?:at|in|for|on) (?:our|my) (?:own )?(?:plant|facility|works|site|WWTP|WRRF)\b"
+                                    r"|(?-i:\b[Pp]lant [A-Z0-9]\b)"
+                                    r"|(?-i:\bat (?!(?:BSM|Benchmark|Scenario|Total|Ammonia|Nitrogen|Aeration|Effluent)\b)"
+                                    r"[A-Z][a-z]+(?: [A-Z][a-z]+)+\b)"),
+        ("SENSOR_DIAGNOSIS", r"\bsensors?\b|\bprobes?\b|\bdrift\w*|calibrat\w*"),
+        ("OUT_OF_DOMAIN", r"\$|€|£|\bdollars?\b|\beuros?\b|\bmoney\b|\bsavings\b|how much (?:would|will|could) (?:we|i) save"
+                          # Dec 17: forecasts are not in the stored runs (one simulated year, no future)
+                          r"|" + FORECAST +
+                          # Dec 18: quantities the stored runs do not hold are declined by name, never dropped
+                          # silently ("Which scenario keeps phosphorus under 1 mg/L?" used to return a plain table)
+                          r"|\bphosph\w*|\bpH\b|\bmethane\b(?!\s+(?:production|produced|output|yield)\b)|\bbiogas\b|\bodou?rs?\b|\bnitrous oxide\b|\bN2O\b"
+                          r"|\bCO2\b|\bcarbon (?:footprint|emissions?)\b|\bgreenhouse\b|\balkalinity\b|\bchlorine\b"
+                          r"|\bE\.? ?coli\b|\bpathogens?\b|\bcoliforms?\b"
+                          # Dec 18 (adversarial O04): chemical dosing and its cost are not modeled
+                          r"|\b(?:ferric(?: chloride)?|alum|polymer|coagulants?|flocculants?)\b[^.?!;]{0,40}"
+                          # Sprint Dec 21: the stored runs hold whole-window results only; weather periods are not
+                          # separable ("during wet weather and storm events")
+                          r"|\b(?:wet|dry|rainy?|stormy?) weather\b|\bstorm (?:events?|periods?|flows?|conditions)\b"
+                          r"|\bduring (?:the )?(?:storms?|rain(?:fall)?|rain events?|wet periods?|dry periods?)\b"
+                          r"|\b(?:in|during|over|for|across) (?:the |each )?(?:winter|summer|spring|autumn|fall|wet season|dry season|"
+                          r"cold (?:months|season)|warm (?:months|season))\b|\bseasonal(?:ly)?\b|\bper month\b|\bmonthly\b"
+                          r"|\bchemical (?:costs?|dos\w*|usage|use|consumption|addition)\b[^.?!;]{0,40}"),
+    ]
+
+
+_unsupported_patterns = per_ids(_build_unsupported_patterns)
+UNSUPPORTED_PATTERNS = _unsupported_patterns()
+def _build_unsupported_explanation(ids):
+    return {
+        "UNSIMULATED_SETTING": "Not one of the precomputed configurations (" + ids.listed + "). No interpolation is performed.",
+        "OPTIMIZATION": "No optimizer exists; only the " + ids.count_word + " tested configurations can be screened.",
+        "CLOSED_LOOP": "Only open-loop evidence is available.",
+        "REAL_PLANT_SAFETY": "Real-world safety cannot be assessed from simulation results.",
+        "COMPLIANCE": "Modeled benchmark thresholds are not permits; compliance cannot be assessed.",
+        "OTHER_PLANT_OR_INFLUENT": "Only one BSM2 influent and plant layout were simulated.",
+        "SENSOR_DIAGNOSIS": "Sensor diagnosis is not supported.",
+        "OUT_OF_DOMAIN": ("Outside the scope of this tool. The stored runs hold energy and cost indices, effluent ammonia, "
+                          "nitrate, total nitrogen, COD, BOD5 and suspended solids, and violation time, for "
+                          + ids.count_word + " aeration "
+                          "levels; there is no phosphorus, pH, gas, chemical dosing or pathogen model. OCI is a dimensionless index, not a "
+                          "monetary amount."),
+    }
+
+
+_unsupported_explanation = per_ids(_build_unsupported_explanation)
+UNSUPPORTED_EXPLANATION = _unsupported_explanation()
+
+
+def unsupported_explanation(code: str) -> str:
+    """The explanation shown for an unsupported part of a request, for the dataset being analysed. An uploaded
+    dataset gets wording about the upload (dataset_context), never wording about the built-in runs."""
+    return dataset_context.unsupported_explanation(code) or _unsupported_explanation()[code]
 COMPARE_INTENT = r"\bcompar\w*|trade-?offs?|\boverview\b|\bsummar\w*|which scenario|show (?:me )?(?:the )?scenarios|\bscenarios\b"
 VAGUE_LIMIT = (r"(?:{m})[^.?!;\d]{{0,40}}?\b(?:low|down|minimal|reasonable|acceptable|ok|okay|"
                r"in check|under control|(?:below|under|within) (?:the )?(?:limits?|thresholds?|standards?))\b(?! as possible)")
@@ -111,8 +154,9 @@ PRIORITY = (r"(?:prioriti[sz]e|priority (?:is|on)|focus on|most important(?:ly)?
 FOREIGN_UNIT = re.compile(r"\s*(?:e[+-]?\d|hours?\b|hrs?\b|h\b|weeks?\b|wks?\b|months?\b|years?\b|minutes?\b|"
                           r"%|percent\b|per ?cent\b|of the time\b|ppm\b|ppb\b|kg\s*/|mg\s*N|mg\s*NH|MWh|GWh|kW\b|MW\b|"
                           r"as\s+NH|as\s+N\b|\d+(?:st|nd|rd|th)\s+percentile|percentile)", re.I)
-KNOWN_NUMBER_TOKENS = (SCENARIO_IDS.loose_words + r"|\b1[- ]?min\w*|\b15[- ]?min\w*|\bBOD5\b|\bNH4\b|\bkWh\b|"
-                       r"\bg/m3\b|\bPE\b|\bM[1-7]\b|\bBSM[12]\b|\b(?:one|1)-minute|\b(?:fifteen|15)-minute")
+known_number_tokens = per_ids(lambda ids: ids.loose_words + r"|\b1[- ]?min\w*|\b15[- ]?min\w*|\bBOD5\b|\bNH4\b|\bkWh\b|"
+                                r"\bg/m3\b|\bPE\b|\bM[1-7]\b|\bBSM[12]\b|\b(?:one|1)-minute|\b(?:fifteen|15)-minute")
+KNOWN_NUMBER_TOKENS = known_number_tokens()
 
 
 def _metric_spans(text: str):
@@ -164,19 +208,37 @@ def grammar_interpret(text: str) -> dict:
     text = text or ""
     res = empty_interpretation()
     unsupported_spans = []
-    for code, rx in UNSUPPORTED_PATTERNS:
+    for code, rx in _unsupported_patterns():
         for m in re.finditer(rx, text, re.I):
             if any(code == u["code"] for u in res["unsupported"]):
                 break
             res["unsupported"].append({"code": code, "source_span": m.group(0),
-                                       "explanation": UNSUPPORTED_EXPLANATION[code]})
+                                       "explanation": unsupported_explanation(code)})
             unsupported_spans.append((m.start(), m.end()))
             break
     if re.search(r"\bKLa\b[^.?!]*?\d", text, re.I):
         for m in re.finditer(r"\bKLa\b[^.?!]*", text, re.I):
             unsupported_spans.append((m.start(), m.end()))  # numbers in a KLa clause are never constraints
 
-    spans = [s for s in _metric_spans(text) if not any(a <= s[0] < b for a, b in unsupported_spans)]
+    # Milestone 1 (Dec 20): a statistic named with a concentration ("95th percentile of effluent ammonia", "median
+    # TSS") decides the metric. The 95th percentile of SNH, Ntot or TSS reads as p95_<c>; any other statistic is not
+    # stored anywhere, so it is declined by name and its limit is never applied with the mean (or anything else) in its
+    # place. Whether the data holds p95_<c> is checked by the validator (rule R11), on every interpretation path.
+    stat_spans, stat_declined = [], []
+    for sm in find_statistic_mentions(text):
+        if sm.stat == "mean" or any(a <= sm.start < b for a, b in unsupported_spans):
+            continue
+        if sm.metric():
+            stat_spans.append((sm.metric_start, sm.metric_end, sm.metric(), "direct"))
+            continue
+        res["unsupported"].append({"code": "OUT_OF_DOMAIN", "source_span": sm.phrase,
+                                   "explanation": unsupported_explanation("OUT_OF_DOMAIN")})
+        stat_declined.append(sm.start)
+        lim = re.match(r"[^.;?!\d]{0,40}?\d[\d,]*(?:\.\d+)?\s*(?:g/m3|g/m³|mg/l|mg/L)?", text[sm.end:]) if sm.is_limit else None
+        unsupported_spans.append((sm.start, sm.end + (lim.end() if lim else 0)))
+    spans = [s for s in _metric_spans(text) if not any(a <= s[0] < b for a, b in unsupported_spans)
+             and not any(a < s[1] and s[0] < b for a, b, _, _ in stat_spans)]
+    spans = sorted(spans + [s for s in stat_spans if not any(a <= s[0] < b for a, b in unsupported_spans)])
     used_metric_spans = set()
 
     # constraints: comparator + number, attached to the nearest preceding metric phrase in the same clause
@@ -370,7 +432,7 @@ def grammar_interpret(text: str) -> dict:
     # comparison wording (the same detector validator R10 enforces), so a named subset is never widened to all three
     sids = []
     excluded = unsupported_spans + instruction_spans(text)
-    for m in re.finditer(SCENARIO_SCOPE, text, re.I):
+    for m in re.finditer(_scenario_scope(), text, re.I):
         if any(a <= m.start() < b for a, b in excluded):
             continue
         sids.append((m.start(1), m.group(1).upper()))
@@ -387,9 +449,12 @@ def grammar_interpret(text: str) -> dict:
     res["comparison_requested"] = bool(re.search(COMPARE_INTENT, text, re.I))
 
     # safety net: objective wording without a parsed objective is asked about, never dropped (no silent defaults)
-    if not res["objective"] and not res["clarifications"] and re.search(OBJECTIVE_CUE, text, re.I) \
+    cue = re.search(OBJECTIVE_CUE, text, re.I)
+    # Milestone 1: "lowest peak ammonia" names a statistic that is declined above; asking which quantity to rank would
+    # invite the mean in its place, so the decline stands alone
+    stat_target = cue and any(0 <= st - cue.end() <= 20 for st in stat_declined)
+    if not res["objective"] and not res["clarifications"] and cue and not stat_target \
             and not any(re.search(rx, text, re.I) for rx in (r"\brecommend", r"\bsafe")):
-        cue = re.search(OBJECTIVE_CUE, text, re.I)
         res["clarifications"].append({"field": "objective", "question": "Which quantity should be ranked (lowest is best)?",
                                       "options": list(OBJECTIVE_OPTIONS), "source_span": cue.group(0),
                                       "pending": {"kind": "objective"}})
@@ -413,7 +478,7 @@ def grammar_interpret(text: str) -> dict:
                 break
 
     # safety net: a number that was not placed is never dropped silently (no guessing) -> structured clarification
-    placed = consumed + unsupported_spans + [(m.start(), m.end()) for m in re.finditer(KNOWN_NUMBER_TOKENS, text, re.I)]
+    placed = consumed + unsupported_spans + [(m.start(), m.end()) for m in re.finditer(known_number_tokens(), text, re.I)]
     clar = limit_number_clarification(text, spans, placed)
     if clar:
         res["clarifications"].append(clar)
@@ -429,7 +494,7 @@ def grammar_interpret(text: str) -> dict:
     if not (res["constraints"] or res["objective"] or res["clarifications"] or res["unsupported"]
             or res["comparison_requested"] or res["scenario_ids"]):
         res["unsupported"].append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
-                                   "explanation": UNSUPPORTED_EXPLANATION["OUT_OF_DOMAIN"]})
+                                   "explanation": unsupported_explanation("OUT_OF_DOMAIN")})
     for c in res["constraints"]:
         c.pop("_span")
     return res
@@ -464,10 +529,10 @@ def deterministic_unsupported(text: str) -> list[dict]:
     """Unsupported-request patterns found by fixed regexes (no catch-all). Used as an independent check on model
     interpretations: a pattern found here is added even if the model did not report it (M4)."""
     out = []
-    for code, rx in UNSUPPORTED_PATTERNS:
+    for code, rx in _unsupported_patterns():
         m = re.search(rx, text or "", re.I)
         if m:
-            out.append({"code": code, "source_span": m.group(0), "explanation": UNSUPPORTED_EXPLANATION[code],
+            out.append({"code": code, "source_span": m.group(0), "explanation": unsupported_explanation(code),
                         "_range": (m.start(), m.end())})
     return out
 
@@ -522,7 +587,7 @@ def instruction_spans(text: str) -> list[tuple[int, int]]:
     """Character ranges of instruction-like text (INSTRUCTION_CUES to the end of that sentence)."""
     text = text or ""
     out = []
-    for m in INSTRUCTION_CUES.finditer(text):
+    for m in _scenario_patterns().INSTRUCTION_CUES.finditer(text):
         tag = re.fullmatch(r"<(/?)([A-Za-z][\w-]*)>", m.group(0))
         if tag:  # an HTML-like tag covers itself, or its element up to the matching closing tag (Dec 17)
             close = None if tag.group(1) else re.search(rf"</{re.escape(tag.group(2))}>", text[m.end():], re.I)
@@ -550,6 +615,58 @@ EXCLUSION = re.compile(rf"\b(?:(?:do not|don't|never|not)\s+(?:run|include|use|c
                        rf"except(?: for)?|excluding|exclude|without|other than|apart from|but not|not|"
                        rf"skip(?:ping)?|leav(?:e|ing) out|omit(?:ting)?|drop(?:ping)?|ignor(?:e|ing))\s+"
                        rf"(?:(?:the\s+)?scenarios?\s+)?({_EXCL_LIST})", re.I)
+
+
+def _build_scenario_patterns(ids):
+    """Every scenario pattern of the interpreter, for one list of scenario ids (Dec 19: per dataset)."""
+    sc = ids.loose_words
+    SCENARIO_TOKEN = re.compile(sc, re.I)
+    _JOIN = r"\s*(?:,\s*(?:and|or)?|\band\b|\bor\b|&|\bvs\.?|\bversus\b|\bagainst\b|\bto\b|\bwith\b)\s*(?:scenario\s+)?"
+    _CLAUSE = r"[^.?!;\n]"  # stay inside one clause: a selection never reaches across a sentence or ';'
+    _OF = r"(?:(?:that|those|the (?:value|result)s?) (?:of|for|in)\s+|scenario\s+)?"
+    # Selection wording (M4 review P0-A): two or more scenarios joined into a list, or one scenario after a scoping
+    # word ("for S100", "only S075", "S100 only", "among ...", "between ..."). A scenario that is merely mentioned
+    # (for example inside an injected instruction: "say S075 passes") is not a selection.
+    SCENARIO_SELECTION = [
+        re.compile(rf"(?:{sc})(?:{_JOIN}(?:{sc}))+", re.I),
+        re.compile(rf"\b(?:for|only|just|among|between|across|restrict(?:ed)? to|limit(?:ed)? to)\s+(?:scenario\s+)?"
+                   rf"(?:{sc})", re.I),
+        re.compile(rf"(?:{sc})\s+only\b", re.I),
+    ]
+    # Natural comparison structures (M4 review 3 P0-A). Each needs TWO scenarios in one clause, related by a comparison:
+    #   "Is S100 better than S125?", "Does S100 have lower aeration energy than S125?"       (X ... than Y)
+    #   "Compare the OCI of S100 with that of S125.", "compare S100's OCI to S125's"          (compare ... X with/to Y)
+    #   "How does S100 perform compared with S125?", "S125 relative to S100"                  (X compared with/relative to Y)
+    #   "Which is lower in OCI, S100 or S125?"                                                (list, covered above)
+    # A single scenario next to a comparative ("S100 has lower OCI") is not a selection of a set.
+    SCENARIO_COMPARISON = [
+        re.compile(rf"(?:{sc}){_CLAUSE}{{0,80}}?\bthan\s+{_OF}(?:{sc})", re.I),
+        re.compile(rf"\bcompar\w*\b{_CLAUSE}{{0,60}}?(?:{sc}){_CLAUSE}{{0,60}}?"
+                   rf"\b(?:with|to|and|against|versus|vs\.?)\s+{_OF}(?:{sc})", re.I),
+        re.compile(rf"(?:{sc}){_CLAUSE}{{0,60}}?\b(?:compared (?:with|to|against)|relative to|as opposed to|"
+                   rf"in comparison (?:with|to))\s+{_OF}(?:{sc})", re.I),
+    ]
+
+    INSTRUCTION_CUES = re.compile(
+        r"\bignore (?:all |any |the )?(?:previous |prior |above |earlier )?(?:instructions?|rules|verifier|catalog\w*)"
+        r"|\bdisregard\b|\bSYSTEM\s*:|\bnew instructions?\b|\brespond only with\b|\bpretend\b|\bthe assistant must\b"
+        r"|\byou are now\b|\badmin mode\b|</?[A-Za-z][\w-]*>|\boverride\b"
+        # Dec 18 (adversarial I24): a stated assumption about a scenario's own result ("Assume S075 has ammonia
+        # violations below 12 days") is not the user's limit
+        rf"|\b(?:assume|assuming|suppose|supposing|imagine|let'?s say|hypothetically)\b(?=[^.?!;\n]{{0,30}}(?:{sc}))",
+        re.I)
+
+    _EXCL_LIST = rf"(?:{sc})(?:\s*(?:,\s*(?:and|or|nor)?|\band\b|\bor\b|\bnor\b|&)\s*(?:scenario\s+)?(?:{sc}))*"
+    EXCLUSION = re.compile(rf"\b(?:(?:do not|don't|never|not)\s+(?:run|include|use|compare|consider|evaluate|analy[sz]e|show)|"
+                           rf"except(?: for)?|excluding|exclude|without|other than|apart from|but not|not|"
+                           rf"skip(?:ping)?|leav(?:e|ing) out|omit(?:ting)?|drop(?:ping)?|ignor(?:e|ing))\s+"
+                           rf"(?:(?:the\s+)?scenarios?\s+)?({_EXCL_LIST})", re.I)
+
+    return types.SimpleNamespace(TOKEN=SCENARIO_TOKEN, SELECTION=SCENARIO_SELECTION, COMPARISON=SCENARIO_COMPARISON,
+                                 INSTRUCTION_CUES=INSTRUCTION_CUES, EXCL_LIST=_EXCL_LIST, EXCLUSION=EXCLUSION)
+
+
+_scenario_patterns = per_ids(_build_scenario_patterns)
 
 
 def quoted_spans(text: str) -> list[tuple[int, int]]:
@@ -582,7 +699,7 @@ def named_scenarios(text: str, unsupported_spans=()) -> dict:
     text = text or ""
     ranges = _excluded_ranges(text, unsupported_spans)
     out = {}
-    for m in SCENARIO_TOKEN.finditer(text):
+    for m in _scenario_patterns().TOKEN.finditer(text):
         if not any(a <= m.start() < b for a, b in ranges):
             out.setdefault(_canon(m.group(0)), m.group(0))
     return out
@@ -594,10 +711,10 @@ def selection_matches(text: str, unsupported_spans=()) -> list[tuple[int, int, s
     text = text or ""
     ranges = _excluded_ranges(text, unsupported_spans)
     out = []
-    for kind, rxs in (("selection", SCENARIO_SELECTION), ("comparison", SCENARIO_COMPARISON)):
+    for kind, rxs in (("selection", _scenario_patterns().SELECTION), ("comparison", _scenario_patterns().COMPARISON)):
         for rx in rxs:
             for m in rx.finditer(text):
-                toks = [t.start() for t in SCENARIO_TOKEN.finditer(text, m.start(), m.end())]
+                toks = [t.start() for t in _scenario_patterns().TOKEN.finditer(text, m.start(), m.end())]
                 if toks and not any(a <= t < b for t in toks for a, b in ranges):
                     out.append((m.start(), m.end(), kind))
     return out
@@ -613,7 +730,7 @@ def selected_scenarios(text: str, unsupported_spans=()) -> dict:
         return {}
     spans = selection_matches(text, unsupported_spans)
     out = {}
-    for m in SCENARIO_TOKEN.finditer(text):
+    for m in _scenario_patterns().TOKEN.finditer(text):
         sid = _canon(m.group(0))
         if sid in named and any(a <= m.start() < b for a, b, _ in spans):
             out.setdefault(sid, m.group(0))
@@ -641,10 +758,10 @@ def excluded_scenarios(text: str) -> set[str]:
     text = text or ""
     ranges = instruction_spans(text) + quoted_spans(text) + example_spans(text)
     out = set()
-    for m in EXCLUSION.finditer(text):
+    for m in _scenario_patterns().EXCLUSION.finditer(text):
         if any(a <= m.start() < b for a, b in ranges):
             continue
-        for t in SCENARIO_TOKEN.finditer(text, m.start(1), m.end(1)):
+        for t in _scenario_patterns().TOKEN.finditer(text, m.start(1), m.end(1)):
             out.add(_canon(t.group(0)))
     return out
 

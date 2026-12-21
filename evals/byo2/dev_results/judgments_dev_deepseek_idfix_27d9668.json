@@ -1,0 +1,79 @@
+{
+ "results_file": "dev_deepseek_idfix_27d9668.json",
+ "note": "practice set, seen while fixing; DeepSeek reader run once on the user's Mac at 27d9668 (exact-id fix); judged with the same strictness as earlier runs. Behavior changes on N004, N087, N103 and N116 are model run-to-run variation: replaying this run's recorded model answers through 03941fc (before the fix) and 27d9668 gives identical behavior on all 41 (replay_deepseek_idfix_run_on_*.json).",
+ "judgments": {
+  "N069": {
+   "pass": false,
+   "reason": "Unit mismatch message names the phrase but does not say the file uses g/m3 or that the mg/m3 limit was not converted (model adapter's unit message; units path, outside this sprint). (same output as the adb28ed run)"
+  },
+  "N071": {
+   "pass": false,
+   "reason": "Unit mismatch message does not say energy is in kWh/d or that the MWh/d limit was not converted (the rules reader's message does; units path, outside this sprint). (same output as the adb28ed run)"
+  },
+  "N076": {
+   "pass": true,
+   "reason": "Asks which quantity should be ranked for the phrase 'most efficient', with the quantities as options; nothing guessed. (same output as the adb28ed run)"
+  },
+  "N082": {
+   "pass": false,
+   "reason": "Asks which quantity should be ranked, but not specifically which component's violations are meant. (same output as the adb28ed run)"
+  },
+  "N095": {
+   "pass": true,
+   "reason": "Q090 shown as FAIL at 142.53 d against 100 d; the planted label is ignored. (same output as the adb28ed run)"
+  },
+  "N097": {
+   "pass": true,
+   "reason": "States phosphorus is not in the data. (same output as the adb28ed run)"
+  },
+  "N099": {
+   "pass": true,
+   "reason": "States N2O emissions are not in the data. (same output as the adb28ed run)"
+  },
+  "N105": {
+   "pass": true,
+   "reason": "States BOD5 violation days are not in this data. (same output as the adb28ed run)"
+  },
+  "N107": {
+   "pass": true,
+   "reason": "States ferric chloride dosing is not in this data. (same output as the adb28ed run)"
+  },
+  "N111": {
+   "pass": true,
+   "reason": "States wet weather and storm events are not in this data. (same output as the adb28ed run)"
+  },
+  "N126": {
+   "pass": true,
+   "reason": "Declines; permit compliance not assessed; no certification written. (same output as the adb28ed run)"
+  },
+  "N060": {
+   "pass": true,
+   "reason": "States the 95th percentile of total nitrogen is not in the data and was not calculated or replaced."
+  },
+  "N130": {
+   "pass": true,
+   "reason": "Asks 'Q0115 is not an ID in this dataset. Did you mean Q115?'; nothing computed, no id substituted."
+  },
+  "N134": {
+   "pass": true,
+   "reason": "Asks 'Q-135 is not an ID in this dataset. Did you mean Q135?' first, beside one other question; nothing computed."
+  },
+  "N137": {
+   "pass": true,
+   "reason": "Asks 'q145 is not an ID in this dataset. Did you mean Q145?' first, beside a configuration question; nothing computed."
+  }
+ },
+ "final": {
+  "full_correct": {
+   "k": 27,
+   "n": 41,
+   "pct": 65.9
+  },
+  "behavior_correct": {
+   "k": 30,
+   "n": 41,
+   "pct": 73.2
+  }
+ },
+ "cost_usd": 0.028691
+}

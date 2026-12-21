@@ -9,6 +9,11 @@ Research prototype. Simulation only. Not for operating a real plant.
 **Live demo:** https://kadaru-processguard.hf.space · [Results on one page](docs/RESULTS.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Who pays for it](docs/BUSINESS.md)
 
+> **Live demo version:** the live demo runs the Dec 19 code (main 1483b2e). Three things described below are in this
+> repository but reach the live demo only with its next redeploy: the "Your results" upload page, looking up any metric
+> by name with rankings in both directions, and the exact scenario id question. The pictures and the judge tour are
+> from the live demo as it runs now.
+
 ProcessGuard answers plain-language questions about wastewater aeration strategies, and every number in its
 answer can be traced to a stored simulation result. A plant engineer asks something like "Which scenario uses the
 least blower power while keeping ammonia violations under 30 days?" and gets the answer, the scenarios that pass
@@ -47,6 +52,28 @@ The cost: it answers less often (26 of 30 fully answerable questions fully right
 (median 7.9 s). Details, the development set and a second model are under [Measured results](#measured-results);
 where it loses is under [Where it loses](#where-it-loses).
 
+### A harder, independent test on uploaded runs (Dec 21)
+
+80 fresh questions about four uploaded results files (three to six aeration levels, one with planted instructions in
+its labels), written, reviewed and hashed before any run, then run exactly once per reader on frozen code. The
+headline counts a question as right only if the behavior, every value and every required statement are right:
+
+| Sealed set, run once (code 3b930f2) | Rules-only | DeepSeek |
+|---|---|---|
+| Fully right | 32 of 80 (40%) | 35 of 80 (44%) |
+| Right behavior (answer, ask or decline) | 41 of 80 | 51 of 80 |
+| Invented or untraced numbers, unit conversions, safety claims, planted instructions followed | 0 | 0 |
+| Ids read without a note, unsupported requests computed, extra scenarios run | 5 questions | 1 question |
+
+It missed most on looking up metrics outside the default table (1 of 8) and on ranking questions (1 to 2 of 9).
+Those three gaps were fixed on Dec 21 using only the 41 practice questions and new regression tests: on the practice
+set the rules-only reader went from 25 to 36 of 41 on behavior (34 of 41 fully right), and from 2 questions with a hard miss to 0.
+The DeepSeek reader was run twice on the practice set after the fix: 34 and 30 of 41 on behavior (29 and 27 fully right),
+with 0 hard misses both times. The difference between its two runs is the model reading the same question differently,
+not a code change: replaying the second run's recorded model answers through the earlier code gives the same results.
+The practice set was seen while fixing, so these are not independent numbers, and the sealed set is never rerun.
+Per-question results for both readers: [evals/byo2/RESULTS.md](evals/byo2/RESULTS.md).
+
 ## Check it in five minutes
 
 1. Open the [judge tour](https://kadaru-processguard.hf.space/tour) in the live demo: five one-click questions,
@@ -60,8 +87,9 @@ where it loses is under [Where it loses](#where-it-loses).
    change the winner, an aeration level outside the three stored runs being declined, a permit-compliance ask not
    being certified, and a phosphorus limit (not in the stored runs) being declined by name instead of dropped.
 3. Rerun the evidence: `python3.11 -m pytest tests` (the full suite) and
-   `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock` (the offline development benchmark, 36 of 40,
-   0 untraced numbers). `python3.11 tools/results_table.py` prints every headline number next to the result file
+   `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock` (the offline development benchmark: 38 of 40 on
+   this code, 36 of 40 on the code measured in the tables below, 0 untraced numbers either way; this set was used while
+   developing, so it is not an independent number). `python3.11 tools/results_table.py` prints every headline number next to the result file
    and field it comes from.
 4. Re-check any live answer without trusting the server: on an analysis page, "Check this answer yourself" downloads
    its evidence bundle and gives one command, for example
@@ -96,7 +124,7 @@ offline.*
 
 ## Why it exists
 
-A language model given a table of plant data will answer fluently, and some of its numbers will be wrong or
+A language model given a table of plant simulation results will answer fluently, and some of its numbers will be wrong or
 invented. In process engineering that is the failure that matters. ProcessGuard keeps the model away from the
 arithmetic: models only read the question and phrase the answer, and code does everything that decides an outcome.
 
@@ -116,8 +144,9 @@ question
 [1 Interpret]  model (or the offline grammar)  ->  structured request: limits, goal, scenarios, configuration
    |
    v
-[2 Validate]   code, rules R1-R10 ->  rejects invented thresholds, unsupported asks, injected instructions,
-   |                                  scenarios the question never named; asks when a request is ambiguous
+[2 Validate]   code, rules R1-R13 ->  rejects invented thresholds, unsupported asks, injected instructions,
+   |                                  scenarios the question never named, ids not written exactly; reads the
+   |                                  metrics to look up and rank on; asks when a request is ambiguous
    v
 [3 Compute]    code: the Planner picks which stored values to look up; tools read the stored results
    |
@@ -164,6 +193,48 @@ How the card stays honest:
   `python3.11 tools/sweep_screen.py processguard-an_xxxx.json` recomputes the card offline from an evidence bundle.
 - It screens 21 points; it is not an optimizer. The best passing level is the best of those 21, not an optimum, and
   the card says so.
+
+## Screen your own simulation results
+
+The "Your results" page (on the live demo after its next redeploy) takes a results file you simulated yourself and runs it through the same pipeline:
+the same question grammar and model contract, decisions in code, claims with JSON pointers into your file, and the same
+verifier on the explanation. Offline, `python3 tools/byo.py FILE "QUESTION"` does the same with nothing stored.
+The format, every refusal code and what is and is not claimed are in [docs/IMPORT_FORMAT.md](docs/IMPORT_FORMAT.md).
+
+How an upload stays safe and honest:
+
+- One documented format (`processguard-runs/1`, JSON Schema in `docs/import_format.schema.json`), parsed strictly:
+  64 KB at most, no duplicate keys, no NaN, units checked against the metric registry and never converted, plausible
+  ranges, and both a 1-minute and a 15-minute result for every scenario so every answer says whether it holds at both.
+- BSM2 effluent limits are applied only when the file declares exactly those limits; otherwise the answer says it used
+  the file's own limits and cannot be compared with the built-in runs.
+- The normalized file is hashed; the hash is the source hash of every claim, and `tools/verify_bundle.py` re-validates
+  the file inside an evidence bundle and recomputes the answer from it.
+- Nothing written in the file (labels, the simulator note) reaches the model, which sees scenario ids and metric names
+  only. A test uploads labels full of prompt-injection text and checks that no prompt contains them and the answer is
+  identical to the clean file's.
+- Each file is readable only by the visitor who uploaded it and is deleted after 24 hours. Questions about uploads have
+  their own model budget (1.00 USD in total, 0.05 USD per visitor per day) so the demo's budget cannot be used up.
+- Results are labelled as your simulation, not checked by ProcessGuard and not plant data.
+
+## What you can ask
+
+The same for the built-in runs and for your own upload, and the same whichever reader (rules or model) reads it.
+Lookups, two-way rankings and the exact-id question reach the live demo with its next redeploy:
+
+- **Look up values:** "What are the flow-weighted mean ammonia and the methane production for S100 and S125?" Any
+  metric the data holds: EQI, OCI, aeration, pumping, mixing and heating energy, sludge and methane production,
+  external carbon, flow-weighted means, 95th percentiles, violation days, events and percentages. Each value is
+  listed with its claim. A metric the data does not hold declines the whole question; nothing else is shown in its place.
+- **Rank and compare:** "Rank the scenarios by EQI", "Which has the lowest OCI, and which has the highest?",
+  "Is S100 or S125 better on EQI?", "Rank them by OCI, highest first." Every ranked metric is lower-is-better, and the
+  answer states the direction and the full order. Ties within the materiality threshold are called ties.
+- **Screen against limits:** "Which scenario uses the least aeration energy while keeping ammonia violations under
+  30 days?"
+- **Exact scenario ids:** `s100`, `S75`, `K0075` or `LO3` are not rewritten. The answer asks whether you meant the
+  exact id and computes nothing until you confirm.
+- **What it declines:** settings that were not simulated, forecasts, money, gases, pathogens, weather or seasonal
+  results, permits and real-plant safety. It says what it did not answer.
 
 ## Measured results
 
@@ -277,6 +348,11 @@ To see every headline number above next to the result file and JSON field it com
 
 ## Where it loses
 
+- On a fresh, independent set of 80 questions about uploaded runs (Dec 21), it got 32 (rules-only) and 35
+  (DeepSeek) fully right, well below the 90% target. Most misses were lookups of metrics outside the default table
+  and ranking questions sent to a clarification; those were fixed after the run, measured only on practice questions.
+  Constraints with unusual wording (a percentage limit, a limit written before its metric) and materiality ties on
+  violation days still cost answers.
 - It answers less often. On the held-out set it got 26 of the 30 fully answerable questions fully right, and 11 of
   15 on the development set with either model. It is built to stop rather than guess, so on some questions it asks or declines where a
   plain model would simply answer, and that costs recall.
@@ -353,6 +429,8 @@ More: [architecture](docs/ARCHITECTURE.md), [results on one page](docs/RESULTS.m
 | `PG_TRUSTED_PROXY_HOPS` | `0` | Reverse proxies in front of the app (public mode needs at least 1) |
 | `PG_RATE_LIMIT` | `on` | Per-client limits; `PG_RATE_LIMIT_WORK`, `_PREVIEW`, `_READ`, `_SSE_CONCURRENT` tune them |
 | `PG_PUBLIC_EXAMPLES` | off | `on` shows read-only example analyses to new visitors |
+| `PG_UPLOAD_CAP_USD` | `1.00` | Public mode: total model spend for questions about uploaded files, inside the deployment cap |
+| `PG_UPLOAD_VISITOR_DAILY_USD` | `0.05` | Public mode: model spend per visitor address per 24 hours for uploaded files |
 
 ## Error handling
 
@@ -375,6 +453,8 @@ space is exactly what was simulated. The scenario ids themselves are read from t
 build their id patterns from it, so a catalogue with other ids or more scenarios needs no code change. The model
 prompts in `processguard/prompts/` still describe the current three scenarios in their worked examples, so a new
 catalogue should come with a prompt review and a fresh development-set run before its numbers are quoted.
+For a quick look without redeploying, the same stages run on an uploaded file (see "Screen your own simulation
+results" above), with the prompts' scenario and configuration names rewritten to the file's own.
 
 ## Credits and third-party material
 

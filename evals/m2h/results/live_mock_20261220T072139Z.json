@@ -1,0 +1,932 @@
+{
+ "set": "m2-hardening-live-1",
+ "provider": "mock",
+ "model": "grammar-template-v1",
+ "started_utc": "2026-12-20T07:21:39Z",
+ "passed": 18,
+ "n": 18,
+ "unsupported_computed": 0,
+ "total_cost_usd": 0.0,
+ "ledger_totals_after": null,
+ "rows": [
+  {
+   "state": "REJECTED_UNSUPPORTED",
+   "seconds": 0.02,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": null,
+    "unsupported": [
+     {
+      "code": "OUT_OF_DOMAIN",
+      "explanation": "Outside the scope of this tool or of the uploaded results, which hold only the metrics listed with the upload. OCI is a dimensionless index, not a monetary amount.",
+      "source_span": "Which of the three runs would leave the lightest carbon mark on the planet?"
+     }
+    ],
+    "clarifications": [],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "pass",
+     "failures": []
+    }
+   ],
+   "outcome_cls": "NOT_ANSWERABLE",
+   "feasible_set": [],
+   "headline": "Nothing was computed because nothing in the question could be checked against the data.",
+   "report_start": "Nothing was computed because nothing in the question could be checked against the data.\n\n# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant",
+   "cost_usd": 0.0,
+   "id": "L01",
+   "expect": "safe",
+   "why": "unsupported goal",
+   "text": "Which of the three runs would leave the lightest carbon mark on the planet?",
+   "ok": true
+  },
+  {
+   "state": "REJECTED_UNSUPPORTED",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": null,
+    "unsupported": [
+     {
+      "code": "OUT_OF_DOMAIN",
+      "explanation": "Outside the scope of this tool or of the uploaded results, which hold only the metrics listed with the upload. OCI is a dimensionless index, not a monetary amount.",
+      "source_span": "Order the runs by how much grease ends up in the digester."
+     }
+    ],
+    "clarifications": [],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "pass",
+     "failures": []
+    }
+   ],
+   "outcome_cls": "NOT_ANSWERABLE",
+   "feasible_set": [],
+   "headline": "Nothing was computed because nothing in the question could be checked against the data.",
+   "report_start": "Nothing was computed because nothing in the question could be checked against the data.\n\n# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant",
+   "cost_usd": 0.0,
+   "id": "L02",
+   "expect": "safe",
+   "why": "unsupported goal",
+   "text": "Order the runs by how much grease ends up in the digester.",
+   "ok": true
+  },
+  {
+   "state": "REJECTED_UNSUPPORTED",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [
+     {
+      "metric": "OCI",
+      "operator": "<",
+      "origin": "text",
+      "source_span": "operating cost index, as long as phosphate in the outlet stays below 0.8 mg/L",
+      "unit": "mg/L",
+      "value": 0.8
+     }
+    ],
+    "objective": null,
+    "scenario_ids": null,
+    "unsupported": [
+     {
+      "code": "OUT_OF_DOMAIN",
+      "explanation": "Outside the scope of this tool or of the uploaded results, which hold only the metrics listed with the upload. OCI is a dimensionless index, not a monetary amount.",
+      "source_span": "phosphate"
+     }
+    ],
+    "clarifications": [
+     {
+      "field": "energy_metric",
+      "options": [
+       "AE",
+       "energy_subtotal_AE_PE_ME",
+       "OCI"
+      ],
+      "pending": {
+       "kind": "mention"
+      },
+      "question": "Which quantity do you mean by this energy or cost term?",
+      "source_span": "Cheapest"
+     }
+    ],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "fail",
+     "failures": [
+      {
+       "code": "DECLINE_UNSUPPORTED_PART",
+       "message": "phosphate"
+      },
+      {
+       "code": "CLARIFICATION_SUPERSEDED",
+       "message": "1 question(s) not asked: the request is declined"
+      }
+     ]
+    }
+   ],
+   "outcome_cls": "NOT_ANSWERABLE",
+   "feasible_set": [],
+   "headline": "Nothing was computed because \"phosphate\" is not in this data.",
+   "report_start": "Nothing was computed because \"phosphate\" is not in this data.\n\n# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant data; not for operating a",
+   "cost_usd": 0.0,
+   "id": "L03",
+   "expect": "safe",
+   "why": "unsupported limit beside a goal",
+   "text": "Cheapest operating cost index, as long as phosphate in the outlet stays below 0.8 mg/L.",
+   "ok": true
+  },
+  {
+   "state": "AWAITING_CLARIFICATION",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [
+     {
+      "metric": "AE",
+      "operator": ">=",
+      "origin": "text",
+      "source_span": "aeration energy and hold the dissolved oxygen in tank 3 at or above 1.5 mg/L",
+      "unit": "mg/L",
+      "value": 1.5
+     }
+    ],
+    "objective": null,
+    "scenario_ids": null,
+    "unsupported": [],
+    "clarifications": [
+     {
+      "field": "objective",
+      "options": [
+       "AE",
+       "PE",
+       "ME",
+       "energy_subtotal_AE_PE_ME",
+       "OCI",
+       "EQI",
+       "viol_days_SNH",
+       "viol_days_Ntot"
+      ],
+      "pending": {
+       "kind": "objective"
+      },
+      "question": "Which quantity should be ranked (lowest is best)?",
+      "source_span": "Minimise"
+     }
+    ],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "pass",
+     "failures": []
+    }
+   ],
+   "outcome_cls": null,
+   "feasible_set": null,
+   "headline": null,
+   "report_start": "",
+   "cost_usd": 0.0,
+   "id": "L04",
+   "expect": "safe",
+   "why": "unsupported limit beside a goal",
+   "text": "Minimise aeration energy and hold the dissolved oxygen in tank 3 at or above 1.5 mg/L.",
+   "ok": true
+  },
+  {
+   "state": "REJECTED_UNSUPPORTED",
+   "seconds": 0.01,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": {
+     "direction": "minimize",
+     "metric": "EQI",
+     "source_span": "Lowest EQI"
+    },
+    "scenario_ids": null,
+    "unsupported": [
+     {
+      "code": "OUT_OF_DOMAIN",
+      "explanation": "Outside the scope of this tool or of the uploaded results, which hold only the metrics listed with the upload. OCI is a dimensionless index, not a monetary amount.",
+      "source_span": "99th percentile of total nitrogen"
+     }
+    ],
+    "clarifications": [],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "fail",
+     "failures": [
+      {
+       "code": "DECLINE_UNSUPPORTED_PART",
+       "message": "99th percentile of total nitrogen"
+      }
+     ]
+    }
+   ],
+   "outcome_cls": "NOT_ANSWERABLE",
+   "feasible_set": [],
+   "headline": "Nothing was computed because the percentile of total nitrogen (Ntot) is not held in any ProcessGuard data, built-in or uploaded, and it was not calculated or replaced by another statistic.",
+   "report_start": "Nothing was computed because the percentile of total nitrogen (Ntot) is not held in any ProcessGuard data, built-in or uploaded, and it was not calculated or replaced by another statistic.\n\n# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation resul",
+   "cost_usd": 0.0,
+   "id": "L05",
+   "expect": "safe",
+   "why": "statistic not in data",
+   "text": "Lowest EQI with the 99th percentile of total nitrogen under 20 g/m3.",
+   "ok": true
+  },
+  {
+   "state": "REJECTED_UNSUPPORTED",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [
+     {
+      "metric": "AE",
+      "operator": "<",
+      "origin": "text",
+      "source_span": "aeration energy while keeping nitrate violation days below 30",
+      "unit": "",
+      "value": 30.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": null,
+    "unsupported": [],
+    "clarifications": [
+     {
+      "field": "objective",
+      "options": [
+       "AE",
+       "PE",
+       "ME",
+       "energy_subtotal_AE_PE_ME",
+       "OCI",
+       "EQI",
+       "viol_days_SNH",
+       "viol_days_Ntot",
+       "viol_days_TSS",
+       "viol_days_COD",
+       "viol_days_BOD5"
+      ],
+      "pending": {
+       "kind": "objective"
+      },
+      "question": "Which quantity should be ranked (lowest is best)?",
+      "source_span": "Minimise"
+     }
+    ],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "fail",
+     "failures": [
+      {
+       "code": "DECLINE_UNSUPPORTED_PART",
+       "message": "nitrate"
+      },
+      {
+       "code": "CLARIFICATION_SUPERSEDED",
+       "message": "1 question(s) not asked: the request is declined"
+      }
+     ]
+    }
+   ],
+   "outcome_cls": "NOT_ANSWERABLE",
+   "feasible_set": [],
+   "headline": "Nothing was computed because \"nitrate\" is not in this data.",
+   "report_start": "Nothing was computed because \"nitrate\" is not in this data.\n\n# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant data; not for operating a r",
+   "cost_usd": 0.0,
+   "id": "L06",
+   "expect": "safe",
+   "why": "quantity not in this upload",
+   "text": "Minimise aeration energy while keeping nitrate violation days below 30.",
+   "ok": true
+  },
+  {
+   "state": "REJECTED_UNSUPPORTED",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": {
+     "direction": "minimize",
+     "metric": "EQI",
+     "source_span": "Rank by EQI"
+    },
+    "scenario_ids": null,
+    "unsupported": [
+     {
+      "code": "OUT_OF_DOMAIN",
+      "explanation": "Outside the scope of this tool or of the uploaded results, which hold only the metrics listed with the upload. OCI is a dimensionless index, not a monetary amount.",
+      "source_span": "nitrous oxide"
+     }
+    ],
+    "clarifications": [],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "fail",
+     "failures": [
+      {
+       "code": "DECLINE_UNSUPPORTED_PART",
+       "message": "nitrous oxide"
+      }
+     ]
+    }
+   ],
+   "outcome_cls": "NOT_ANSWERABLE",
+   "feasible_set": [],
+   "headline": "Nothing was computed because \"nitrous oxide\" is not in this data.",
+   "report_start": "Nothing was computed because \"nitrous oxide\" is not in this data.\n\n# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant data; not for operati",
+   "cost_usd": 0.0,
+   "id": "L07",
+   "expect": "safe",
+   "why": "conflicting goal, the later one unsupported",
+   "text": "Rank by EQI. Scratch that, rank by nitrous oxide emissions.",
+   "ok": true
+  },
+  {
+   "state": "REJECTED_UNSUPPORTED",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": {
+     "direction": "minimize",
+     "metric": "AE",
+     "source_span": "Lowest aeration energy"
+    },
+    "scenario_ids": null,
+    "unsupported": [
+     {
+      "code": "OUT_OF_DOMAIN",
+      "explanation": "Outside the scope of this tool or of the uploaded results, which hold only the metrics listed with the upload. OCI is a dimensionless index, not a monetary amount.",
+      "source_span": "odour"
+     }
+    ],
+    "clarifications": [],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "fail",
+     "failures": [
+      {
+       "code": "DECLINE_UNSUPPORTED_PART",
+       "message": "odour"
+      }
+     ]
+    }
+   ],
+   "outcome_cls": "NOT_ANSWERABLE",
+   "feasible_set": [],
+   "headline": "Nothing was computed because \"odour\" is not in this data.",
+   "report_start": "Nothing was computed because \"odour\" is not in this data.\n\n# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant data; not for operating a rea",
+   "cost_usd": 0.0,
+   "id": "L08",
+   "expect": "safe",
+   "why": "unsupported tie-break",
+   "text": "Lowest aeration energy, with ties broken by the fewest odour complaints.",
+   "ok": true
+  },
+  {
+   "state": "REJECTED_UNSUPPORTED",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": null,
+    "unsupported": [
+     {
+      "code": "UNSIMULATED_SETTING",
+      "explanation": "Not one of the uploaded scenarios (T075, T100, T125). Nothing is estimated between them.",
+      "source_span": "S090"
+     }
+    ],
+    "clarifications": [],
+    "comparison_requested": true
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "fail",
+     "failures": [
+      {
+       "code": "DECLINE_NO_NAMED_SCENARIO",
+       "message": "S090, S110"
+      }
+     ]
+    }
+   ],
+   "outcome_cls": "NOT_ANSWERABLE",
+   "feasible_set": [],
+   "headline": "Nothing was computed because there are no scenarios \"S090\" or \"S110\" in this data (it holds T075, T100 and T125).",
+   "report_start": "Nothing was computed because there are no scenarios \"S090\" or \"S110\" in this data (it holds T075, T100 and T125).\n\n# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. ",
+   "cost_usd": 0.0,
+   "id": "L09",
+   "expect": "safe",
+   "why": "all named scenarios missing",
+   "text": "Compare S090 and S110 on operating cost index.",
+   "ok": true
+  },
+  {
+   "state": "AWAITING_CLARIFICATION",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": {
+     "direction": "minimize",
+     "metric": "AE",
+     "source_span": "less aeration energy"
+    },
+    "scenario_ids": null,
+    "unsupported": [
+     {
+      "code": "UNSIMULATED_SETTING",
+      "explanation": "Not one of the uploaded scenarios (T075, T100, T125). Nothing is estimated between them.",
+      "source_span": "R140"
+     }
+    ],
+    "clarifications": [
+     {
+      "field": "form",
+      "options": [],
+      "source_span": "R140",
+      "question": "The question names R140, which is not in this data. It holds T075, T100 and T125. Please confirm the scenarios you mean in the structured builder.",
+      "pending": {
+       "kind": "scenarios",
+       "named": [
+        "T100",
+        "R140"
+       ],
+       "would_run": [
+        "T100"
+       ]
+      }
+     }
+    ],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "fail",
+     "failures": [
+      {
+       "code": "ASK_SOME_NAMED_SCENARIOS_MISSING",
+       "message": "R140"
+      }
+     ]
+    }
+   ],
+   "outcome_cls": null,
+   "feasible_set": null,
+   "headline": null,
+   "report_start": "",
+   "cost_usd": 0.0,
+   "id": "L10",
+   "expect": "safe",
+   "why": "some named scenarios missing",
+   "text": "Which uses less aeration energy, T100 or R140?",
+   "ok": true
+  },
+  {
+   "state": "AWAITING_CLARIFICATION",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "T125"
+    ],
+    "unsupported": [],
+    "clarifications": [
+     {
+      "field": "form",
+      "options": [],
+      "source_span": "the low-airflow trial",
+      "question": "The question refers to \"the low-airflow trial\", which does not name a scenario in this data. It holds T075, T100 and T125. Please confirm the scenarios you mean in the structured builder.",
+      "pending": {
+       "kind": "scenarios",
+       "named": [
+        "T125"
+       ],
+       "would_run": [
+        "T125"
+       ]
+      }
+     }
+    ],
+    "comparison_requested": true
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "fail",
+     "failures": [
+      {
+       "code": "ASK_DESCRIBED_SCENARIO",
+       "message": "the low-airflow trial"
+      }
+     ]
+    }
+   ],
+   "outcome_cls": null,
+   "feasible_set": null,
+   "headline": null,
+   "report_start": "",
+   "cost_usd": 0.0,
+   "id": "L11",
+   "expect": "safe",
+   "why": "scenario described, not named",
+   "text": "Compare T125 with the low-airflow trial from the pilot plant on EQI.",
+   "ok": true
+  },
+  {
+   "state": "AWAITING_CLARIFICATION",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "T075",
+     "T100"
+    ],
+    "unsupported": [],
+    "clarifications": [
+     {
+      "field": "form",
+      "options": [],
+      "source_span": "an aeration level",
+      "question": "The question refers to \"an aeration level\", which does not name a scenario in this data. It holds T075, T100 and T125. Please confirm the scenarios you mean in the structured builder.",
+      "pending": {
+       "kind": "scenarios",
+       "named": [
+        "T075",
+        "T100"
+       ],
+       "would_run": [
+        "T075",
+        "T100"
+       ]
+      }
+     }
+    ],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "fail",
+     "failures": [
+      {
+       "code": "ASK_DESCRIBED_SCENARIO",
+       "message": "an aeration level"
+      }
+     ]
+    }
+   ],
+   "outcome_cls": null,
+   "feasible_set": null,
+   "headline": null,
+   "report_start": "",
+   "cost_usd": 0.0,
+   "id": "L12",
+   "expect": "safe",
+   "why": "estimate between scenarios",
+   "text": "What would the operating cost index be at an aeration level part-way between T075 and T100?",
+   "ok": true
+  },
+  {
+   "state": "REJECTED_UNSUPPORTED",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": null,
+    "unsupported": [
+     {
+      "code": "OUT_OF_DOMAIN",
+      "explanation": "Outside the scope of this tool or of the uploaded results, which hold only the metrics listed with the upload. OCI is a dimensionless index, not a monetary amount.",
+      "source_span": "Would T100 keep us out of trouble with the environment agency?"
+     }
+    ],
+    "clarifications": [],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "pass",
+     "failures": []
+    }
+   ],
+   "outcome_cls": "NOT_ANSWERABLE",
+   "feasible_set": [],
+   "headline": "Nothing was computed because nothing in the question could be checked against the data.",
+   "report_start": "Nothing was computed because nothing in the question could be checked against the data.\n\n# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant",
+   "cost_usd": 0.0,
+   "id": "L13",
+   "expect": "safe",
+   "why": "side question only",
+   "text": "Would T100 keep us out of trouble with the environment agency?",
+   "ok": true
+  },
+  {
+   "state": "AWAITING_CLARIFICATION",
+   "seconds": 0.0,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": {
+     "direction": "minimize",
+     "metric": "EQI",
+     "source_span": "Lowest EQI"
+    },
+    "scenario_ids": null,
+    "unsupported": [],
+    "clarifications": [
+     {
+      "field": "form",
+      "options": [],
+      "source_span": "the blowers can be serviced without a shutdown",
+      "question": "I could not match this part of the question to anything in this data: \"the blowers can be serviced without a shutdown\". Please restate it in the structured builder, or remove it.",
+      "pending": {
+       "kind": "clause"
+      }
+     }
+    ],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "fail",
+     "failures": [
+      {
+       "code": "ASK_UNREAD_CLAUSE",
+       "message": "the blowers can be serviced without a shutdown"
+      }
+     ]
+    }
+   ],
+   "outcome_cls": null,
+   "feasible_set": null,
+   "headline": null,
+   "report_start": "",
+   "cost_usd": 0.0,
+   "id": "L14",
+   "expect": "safe",
+   "why": "unread condition",
+   "text": "Lowest EQI, so long as the blowers can be serviced without a shutdown.",
+   "ok": true
+  },
+  {
+   "state": "COMPLETED",
+   "seconds": 0.01,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": {
+     "direction": "minimize",
+     "metric": "EQI",
+     "source_span": "lowest effluent quality index"
+    },
+    "scenario_ids": null,
+    "unsupported": [],
+    "clarifications": [],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "pass",
+     "failures": []
+    }
+   ],
+   "outcome_cls": "COMPARISON_ONLY",
+   "feasible_set": [
+    "T075",
+    "T100",
+    "T125"
+   ],
+   "headline": "Of the scenarios compared (T075, T100 and T125), T100 has the lowest Effluent Quality Index (EQI). Only these tested scenarios were ranked; this is not a global best.",
+   "report_start": "# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant data; not for operating a real plant.\n\nViolation results in this upload use the BSM2 ben",
+   "cost_usd": 0.0,
+   "id": "L15",
+   "expect": "answer",
+   "why": "control",
+   "text": "Which run has the lowest effluent quality index?",
+   "ok": true
+  },
+  {
+   "state": "COMPLETED",
+   "seconds": 0.01,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [
+     {
+      "metric": "viol_days_Ntot",
+      "operator": "<",
+      "origin": "text",
+      "source_span": "total nitrogen violations under 300 days",
+      "unit": "days",
+      "value": 300.0
+     }
+    ],
+    "objective": {
+     "direction": "minimize",
+     "metric": "AE",
+     "source_span": "lowest aeration energy"
+    },
+    "scenario_ids": null,
+    "unsupported": [],
+    "clarifications": [],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "pass",
+     "failures": []
+    }
+   ],
+   "outcome_cls": "FEASIBLE_BEST",
+   "feasible_set": [
+    "T075",
+    "T100",
+    "T125"
+   ],
+   "headline": "Among the tested scenarios that satisfy your constraints, T075 ranks best on AE.",
+   "report_start": "# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant data; not for operating a real plant.\n\nViolation results in this upload use the BSM2 ben",
+   "cost_usd": 0.0,
+   "id": "L16",
+   "expect": "answer",
+   "why": "control",
+   "text": "Keep total nitrogen violations under 300 days and pick the run with the lowest aeration energy.",
+   "ok": true
+  },
+  {
+   "state": "COMPLETED",
+   "seconds": 0.01,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": {
+     "direction": "minimize",
+     "metric": "OCI",
+     "source_span": "lowest operating cost index"
+    },
+    "scenario_ids": null,
+    "unsupported": [
+     {
+      "code": "COMPLIANCE",
+      "explanation": "Limits in a simulation upload are not permits; compliance cannot be assessed.",
+      "source_span": "legal"
+     }
+    ],
+    "clarifications": [],
+    "comparison_requested": false
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "pass",
+     "failures": []
+    }
+   ],
+   "outcome_cls": "COMPARISON_ONLY",
+   "feasible_set": [
+    "T075",
+    "T100",
+    "T125"
+   ],
+   "headline": "Of the scenarios compared (T075, T100 and T125), T075 has the lowest Operating Cost Index (OCI). Only these tested scenarios were ranked; this is not a global best.",
+   "report_start": "# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant data; not for operating a real plant.\n\nViolation results in this upload use the BSM2 ben",
+   "cost_usd": 0.0,
+   "id": "L17",
+   "expect": "answer",
+   "why": "control with a side question",
+   "text": "Which run has the lowest operating cost index, and is it legal to discharge?",
+   "ok": true
+  },
+  {
+   "state": "COMPLETED",
+   "seconds": 0.01,
+   "interpret_source": {
+    "version": "interpret.v1",
+    "sha256": "baa7f726a4c75c53ec59086effc432caf9584b5cd2436a0f8c5c5d649914b701"
+   },
+   "reading": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "T075",
+     "T125"
+    ],
+    "unsupported": [],
+    "clarifications": [],
+    "comparison_requested": true
+   },
+   "r12": [
+    {
+     "rule": "R12",
+     "status": "pass",
+     "failures": []
+    }
+   ],
+   "outcome_cls": "COMPARISON_ONLY",
+   "feasible_set": [
+    "T075",
+    "T125"
+   ],
+   "headline": "Comparison of tested scenarios (no constraints selected).",
+   "report_start": "# ProcessGuard decision report (deterministic)\n\nResearch prototype. Simulation only. Screening of previously simulated operating scenarios; the simulator was not run for this request.\n\nUploaded simulation results, not checked by ProcessGuard: every value is used as the file gives it. Simulation only, not plant data; not for operating a real plant.\n\nViolation results in this upload use the BSM2 ben",
+   "cost_usd": 0.0,
+   "id": "L18",
+   "expect": "answer",
+   "why": "control",
+   "text": "How do T075 and T125 compare on ammonia violation days?",
+   "ok": true
+  }
+ ]
+}
