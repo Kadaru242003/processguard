@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, field
 
 from .claims import Claim, provenance_problems
+from .metrics import METRICS
 from .outcome import Outcome
 from .request import AnalysisRequest
 from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
@@ -38,6 +39,18 @@ OPERATING = re.compile(r"^\s*(?:set|switch|run|operate|adjust|increase|decrease|
                        r"choose|adopt|pick|select)\b|\byou should\b|\boperators? should\b|\bthe plant should\b", re.I)
 NEGATION = re.compile(r"\b(?:not|never|no|nor|neither|cannot|without)\b|n't\b", re.I)
 REC_FORBIDDEN_CLASSES = ("INFEASIBLE", "NOT_ANSWERABLE", "COMPARISON_ONLY", "FEASIBLE_NO_OBJECTIVE", "FEASIBLE_TIE")
+# Phase 2A (Dec 21): a ranking verdict ("ranks best", "ranked first", "top-ranked", "comes out ahead", "is the best", "wins")
+# is allowed only on the quantity the request asked to rank (its objective). With no objective, nothing was ranked, and
+# the verdict is rejected whether or not a scenario is named ("which scenario ranks best" included). A verdict denied
+# by its own subject ("no scenario ranks first", "none is ranked ahead") is not a verdict.
+RANK_VERDICT = re.compile(
+    r"\b(?:ranks?|ranked|ranking)\s+(?:as\s+)?(?:the\s+)?(?:best|first|top|highest|lowest|ahead|above|worst|last)\b|"
+    r"\b(?:best|top|first|highest|lowest)[- ]ranked\b|\bcomes?\s+(?:out\s+)?(?:first|on top|ahead|top)\b|"
+    r"\b(?:is|are|was|were)\s+(?:the\s+)?best\b|\b(?:performs?|does|did)\s+(?:the\s+)?best\b|"
+    r"\bthe\s+best\s+(?:scenario|option|performer|choice|run|level|one)\b|\bbest[- ]performing\b|"
+    r"\b(?:the\s+)?winner\b|\bwins\b|\boutperforms?\b", re.I)
+RANK_DENIED = re.compile(r"\b(?:no|none|nothing|neither|not|never)\b|n't\b", re.I)
+RANK_OPEN_QUESTION = re.compile(r"\b(?:which|whether|what)\b", re.I)
 
 # V6
 POS = re.compile(r"\b(?:meets?|meeting|satisf(?:y|ies|ying)|pass(?:es|ing)?|within)\b", re.I)
@@ -338,7 +351,7 @@ class Verifier:
                                claim_id=c.claim_id))
         return f
 
-    # V5 recommendation gate
+    # V5 recommendation gate, and (Phase 2A) no ranking verdict the request did not ask for
     def v5(self, expl, units, full_text):
         f = []
         failing = set()
@@ -362,6 +375,34 @@ class Verifier:
                 if bad:
                     f.append(_fail("RECOMMENDATION_NOT_ALLOWED", f"{self.out.cls}: {sent[:120]}"))
                 break
+        return f + self._unrequested_ranking(expl, units)
+
+    def _unrequested_ranking(self, expl, units):
+        """Phase 2A backstop: no ranking verdict on a quantity the request did not ask to rank."""
+        obj = self.req.objective.metric if self.req.objective else None
+        goal = f"goal: {obj or 'none'}"
+        f = []
+        for sid_, i, sent, ids, refs, toks in units:
+            for m in RANK_VERDICT.finditer(PH.sub(" ", sent)):
+                pre = PH.sub(" ", sent)[:m.start()]
+                words = " ".join(pre.split()[-4:])
+                if RANK_DENIED.search(words) and not RANK_OPEN_QUESTION.search(words):
+                    continue
+                if obj is not None:
+                    # only a verdict that plainly names another quantity is rejected; the goal's own words may read as a
+                    # neighbouring metric (a flow-weighted SNH mean reads as "SNH"), so those readings count as the goal
+                    metric = self._metric_from_words(sent)
+                    if metric is None or metric in {obj, self._metric_from_words(obj),
+                                                    self._metric_from_words(METRICS[obj].label)}:
+                        continue
+                f.append(_fail("RANKING_NOT_REQUESTED", f"ranking verdict {m.group(0)!r} the request did not ask for "
+                                                        f"({goal}): {sent[:120]}", goal=obj or ""))
+                break
+        for a in expl.get("assertions", []):
+            c = self.claims.get(a.get("claim_ref"))
+            if a.get("kind") == "ranks_best" and c is not None and c.type == "ranking" and c.metric_id != obj:
+                f.append(_fail("RANKING_NOT_REQUESTED", f"ranks_best assertion on {c.metric_id}, which the request did "
+                                                        f"not ask to rank ({goal})", claim_id=c.claim_id, goal=obj or ""))
         return f
 
     # V6 positive / negative statements, superlatives and comparatives

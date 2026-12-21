@@ -10,7 +10,7 @@ import json
 import unittest
 
 import _m2  # noqa: F401
-from test_m4_hf_provider import Base, FakeRouter, envelope, explain_like_model, ok_explain
+from test_m4_hf_provider import Base, FakeRouter, envelope, explain_like_model, interp_obj, ok_explain, ok_interp
 
 from evals import harness
 from processguard import model_config
@@ -69,16 +69,22 @@ class ExplainerRun(Base):
         def bad(b):
             user = json.loads(b["messages"][1]["content"])
             tie = ranking_rows(user, False)
-            self.assertTrue(tie, "Demo B has a ranking without a material best")
+            self.assertTrue(tie, "the requested ranking has no material best")
             seen["tie"] = tie[0]["id"]
 
             def mutate(e):
                 e["assertions"].append({"kind": "ranks_best", "scenario_id": tie[0]["best"], "claim_ref": tie[0]["id"],
                                         "constraint_ref": -1, "by": ""})
             return 200, {"x-inference-provider": "deepinfra"}, envelope(json.dumps(explain_like_model(user, mutate)))
-        router = FakeRouter(explain=[bad, ok_explain()])
+        # Phase 2A (Dec 21): the explainer now sees only the ranking the request asks for, and demo B's (aeration energy)
+        # has a material best. The tie is therefore asked for directly: TSS violation days, tied across all three runs.
+        tie_q = "Rank the scenarios by TSS violation days."
+        tie_model = interp_obj(objective={"metric": "viol_days_TSS", "direction": "minimize",
+                                          "source_span": "Rank the scenarios by TSS violation days"},
+                               comparison_requested=True)
+        router = FakeRouter(interpret=[ok_interp(tie_model)], explain=[bad, ok_explain()])
         store, orch, _ = self.make(router)
-        aid = self.run_text(orch)
+        aid = self.run_text(orch, tie_q)
         self.assertEqual(store.get(aid)["state"], "COMPLETED")
         second = json.loads([c for c in router.calls if c["stage"] == "explain"][1]["body"]["messages"][1]["content"])
         fixes = [e["fix"] for e in second["verifier_errors"]]

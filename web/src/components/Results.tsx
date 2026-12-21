@@ -11,7 +11,7 @@ const VERIFIER_RULES: Record<string, string> = {
   V2: 'Every placeholder points to a real claim and field',
   V3: 'Every cited claim has complete provenance',
   V4: 'Every assertion matches the computed result',
-  V5: 'No recommendation the outcome does not allow',
+  V5: 'No recommendation, and no ranking, that the request and outcome do not allow',
   V6: 'Pass and fail statements cite matching claims',
   V7: 'Every limit, scenario and sensitivity flag is covered',
   V8: 'No free numbers outside claim placeholders',

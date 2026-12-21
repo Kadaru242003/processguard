@@ -10,8 +10,12 @@ Principles
 - Nothing the model proposed is silently dropped. Every item gets a disposition in `provenance.items`
   (constraint, objective, clarification or unsupported). Items that cannot be grounded in the request are recorded
   in `provenance.failures`, which the validator treats as a hard failure (R9).
-- No model-written prose reaches the user. The schema has no free-text explanation fields, and every question shown
-  to the user comes from fixed templates in this module.
+- Interpretation: the model writes no prose the user sees. Its schema has no free-text explanation fields, and every
+  question shown to the user comes from fixed templates in this module.
+- Explanation: the model does write prose, and that prose reaches the user once it passes verification. It may not
+  write a value: every number is a claim placeholder ({{C12}}, {{C12.threshold}}, {{OUTCOME}}) that code renders from
+  a computed claim after the verifier (V1 to V12, processguard/verifier.py) has accepted the whole text. A text that
+  fails is sent back for repair, and after the last failed attempt the deterministic report is shown without it.
 - Deterministic checks from the mock grammar run on top of the model: fixed unsupported-request patterns, the
   objective-wording check and the unplaced-limit-number check. They can only add clarifications or refusals.
 """

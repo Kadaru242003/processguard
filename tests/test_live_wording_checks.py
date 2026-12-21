@@ -10,6 +10,7 @@ from _support import catalog
 
 from processguard.analysis import run_analysis
 from processguard.explain import explain_payload, repair_hint, template_explanation
+from processguard.request import AnalysisRequest, Objective
 from processguard.verifier import verify
 
 
@@ -74,6 +75,11 @@ class TestLiveWordingChecks(unittest.TestCase):
         self.assertTrue(uc)
         for r in uc:
             self.assertIn("no limit", r["note"])
+        # Phase 2A (Dec 21): ranking rows reach the explainer only for the quantity the request ranks, and demo B ranks
+        # aeration energy, whose robustness is not assessed. The inconclusive note is checked on a request that ranks
+        # TSS violation days, whose best is inconclusive; the assertions below are unchanged.
+        tss = run_analysis(self.cat, AnalysisRequest(objective=Objective("viol_days_TSS"), comparison_requested=True))
+        rows = rows + explain_payload(self.cat, tss.request, tss.outcome, tss.claims, 1, [])["claims"]
         inconclusive = [r for r in rows if r["type"] == "ranking" and r["robustness"] == "Best inconclusive"]
         self.assertTrue(inconclusive)
         for r in inconclusive:

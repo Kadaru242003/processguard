@@ -83,10 +83,23 @@ def prose_label(metric_id: str) -> str:
         {"EQI": "effluent quality index (EQI)", "OCI": "operating cost index (OCI)"}[metric_id]
 
 
-def claim_table(claims: list[Claim]) -> list[dict]:
-    """Non-numeric descriptors only. No value, rendered string, threshold or margin is included."""
+def ranking_requested(req: AnalysisRequest) -> frozenset[str]:
+    """The metrics the request asked to rank: its objective, or none.
+
+    Phase 2A (Dec 21): the analysis builds a ranking claim for every metric it retrieves, for the deterministic report.
+    Only the requested one goes to the explainer; a lookup-only answer had said "the robustness check could not
+    settle which scenario ranks best" under a headline saying nothing was ranked."""
+    return frozenset({req.objective.metric}) if req.objective is not None else frozenset()
+
+
+def claim_table(claims: list[Claim], ranked_metrics: frozenset[str] | None = None) -> list[dict]:
+    """Non-numeric descriptors only. No value, rendered string, threshold or margin is included.
+
+    `ranked_metrics`: when given, ranking rows (and their robustness notes) are kept only for these metrics."""
     rows = []
     for c in claims:
+        if c.type == "ranking" and ranked_metrics is not None and c.metric_id not in ranked_metrics:
+            continue
         r = {"id": c.claim_id, "type": c.type, "scenario": c.scenario_id, "metric": c.metric_id,
              "config": c.config_id}
         if c.metric_id in METRICS:
@@ -141,7 +154,7 @@ def explain_payload(cat: Catalog, req: AnalysisRequest, out: Outcome, claims: li
                     "config_phrase": config_phrase(req.config_id),
                     "unsupported": [u.code for u in req.unsupported],
                     "priority_order": list(req.priority_order)},
-        "claims": claim_table(claims),
+        "claims": claim_table(claims, ranking_requested(req)),
         "attempt": attempt,
         "verifier_errors": [dict(e, fix=(EARLIER_PREFIX if e.get("earlier_attempt") else "") + repair_hint(e, claims))
                             for e in (errors or [])],
@@ -203,6 +216,14 @@ def repair_hint(err: dict, claims: list[Claim]) -> str:
         return ("Some configuration values you listed under one word are a pass and some are a fail. Name the passing "
                 "configurations and the failing ones separately, for example: passes in A and C ({{Cn.A}}, {{Cn.C}}) "
                 "but fails in B and D ({{Cn.B}}, {{Cn.D}}).")
+    if code == "RANKING_NOT_REQUESTED":
+        obj = err.get("goal") or None
+        if obj is None:
+            return ("The request did not ask to rank the scenarios, so nothing was ranked. Delete every sentence that "
+                    "calls a scenario best, first, top or ahead, or says which scenario ranks best, and remove any "
+                    "ranks_best assertion. Report the requested values only.")
+        return (f"Only {obj} was asked to be ranked. Do not call any scenario best, first or ahead on another quantity, "
+                "and remove any ranks_best assertion that cites another quantity's ranking row.")
     if code == "OUTCOME_NOT_STANDALONE":
         return ("{{OUTCOME}} is a complete sentence. Put it alone as its own sentence, with no words before or after "
                 "it in that sentence, and write the rest as separate sentences.")
