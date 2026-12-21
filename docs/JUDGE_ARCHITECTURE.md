@@ -56,7 +56,7 @@ rules-only reader and DeepSeek reach the same verdict:
 | 60 held-out questions, built-in runs | Dec 14, run once | not run | 26 of 30 answerable fully right, 0 untraced numbers |
 | 50 challenge questions on uploaded runs | Dec 20, run once | 35 of 50 | 32 of 50 |
 | 80 sealed fresh questions on uploaded runs | Dec 21, run once, before the sprint | 32 of 80 | 35 of 80 |
-| 41 practice questions (seen while fixing) | Dec 21, after the sprint | 34 of 41 (36 on behavior) | 29 of 41 (34 on behavior) |
+| 41 practice questions (seen while fixing) | Dec 21, after the sprint | 34 of 41 (36 on behavior) | 29 and 27 of 41 over two runs (34 and 30 on behavior) |
 
 On the 80 sealed questions, both readers made 0 invented or untraced numbers, 0 unit conversions, 0 safety or
 compliance claims and 0 answers changed by planted instructions; the remaining hard misses (ids read without a note,
