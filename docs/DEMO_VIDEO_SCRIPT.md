@@ -1,9 +1,13 @@
 # ProcessGuard demo video script (3 minutes 40 seconds)
 
 Audience: Zyrelyx judges. Goal: in under four minutes, show that ProcessGuard answers plain questions about simulation
-results correctly, proves every number, and refuses to guess. Every question below was run on the sprint code
-(commit c5688e9) and gives the answer written here with the rules-only reader; with DeepSeek the explanation text
-differs, the decided answer does not.
+results correctly, proves every number, and refuses to guess.
+
+Every question below was run on the final code (branch sprint-lri, code commit 27d9668) with the offline rules reader,
+and gives the outcome written here; `RECORDING_PLAN.md` lists the exact expected screens. The video is recorded locally
+with the rules reader because it gives the same answer on every take. The DeepSeek reader is not used for the recording:
+on the 41 practice questions, two DeepSeek runs of the same code read 4 questions differently. The voiceover says which
+reader is on screen.
 
 Tone: calm, specific, no hype. Say "simulation results", never "plant data".
 
@@ -24,8 +28,9 @@ and every number is traced to the stored result it came from."
 **Type:** `Which scenario uses the least aeration energy while keeping ammonia violations under 30 days?`
 
 **Voiceover:**
-"A plain question with a limit and a goal. ProcessGuard reads it into a structured request: the limit, 30 days of
-ammonia violations, and the goal, aeration energy. Code screens every stored scenario. Only S125 meets the limit, and
+"A plain question with a limit and a goal. In this recording the offline rules reader turns it into a structured
+request; on the live demo a language model does that step, and the same checks run after either one. The request
+holds the limit, 30 days of ammonia violations, and the goal, aeration energy. Code screens every stored scenario. Only S125 meets the limit, and
 the answer says so, in the configuration it used."
 
 **On screen:** the headline, the constraint table (PASS and FAIL per scenario), then click one number.
@@ -42,7 +47,8 @@ Nothing on this page was typed by a model."
 methane and sludge production, violation days, events and percentages. Here, two metrics for two scenarios, each
 value listed with the claim behind it. Nothing is ranked, because nothing was asked to be ranked."
 
-**On screen:** headline "Requested values for S100 and S125 ...", the Requested values list with claim ids.
+**On screen:** headline "Requested values for S100 and S125 ...", then the "Requested values" list (four values, each
+with its claim id) in the deterministic report.
 
 ## 1:25 to 1:55. Ranking with the direction stated
 
@@ -52,7 +58,8 @@ value listed with the claim behind it. Nothing is ranked, because nothing was as
 "Rankings say which way is better. OCI is lower-is-better, so S075 ranks first and S125 last, and the report lists
 the full order, lowest first. One more thing it states every time: OCI is an index, not money."
 
-**On screen:** headline naming both ends, the "Order, lowest first (lower is better)" line, the OCI note.
+**On screen:** headline naming both ends, then in the deterministic report the "Order, lowest first (lower is better)"
+line and the OCI note.
 
 ## 1:55 to 2:25. An invalid scenario id: it asks instead of guessing
 
@@ -82,7 +89,8 @@ why."
 
 ## 2:50 to 3:20. Your own simulation results
 
-**On screen:** the "Your results" page, upload `F2_six_levels.json` (six aeration levels), then type:
+**On screen:** the "Your results" page (in this local build; on the live demo after the next redeploy), upload
+`F2_six_levels.json` (six aeration levels), then type:
 `Rank the six by EQI, highest first.`
 
 **Voiceover:**
@@ -97,7 +105,8 @@ with lower-is-better stated."
 **Voiceover:**
 "We test it honestly. On a fresh set of 80 sealed questions about uploaded runs, run once before this last round of
 work, ProcessGuard made no invented numbers, no unit conversions and no safety claims, and the misses are published
-question by question. The fixes since then are measured only on practice questions, and we say so.
+question by question. The fixes since then are measured only on practice questions that we saw while fixing, and
+we say so.
 ProcessGuard: answers you can check."
 
 ---
@@ -107,3 +116,6 @@ ProcessGuard: answers you can check."
 - Do not say the sealed score improved. The sealed set was run once, before the sprint, and is never rerun.
 - Do not call results "plant data", "safe", "compliant" or "optimal".
 - Do not say OCI is a cost in money.
+- Do not say a language model answered the questions in this recording; the offline rules reader did.
+- Do not say the live demo has uploads, lookups or the exact-id question until it has been redeployed from sprint-lri.
+- Do not give a single DeepSeek practice score; there were two runs (34 and 30 of 41 on behavior).

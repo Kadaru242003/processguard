@@ -22,8 +22,10 @@ answer, every number clickable back to file, JSON path and SHA-256
 
 - No invented thresholds: every limit must appear in the user's words (R2, R3).
 - No silent substitution of scenarios: the run covers exactly the scenarios the user named (R10).
-- No silent rewriting of scenario ids: a token like `k100`, `L1`, `K0075`, `LO3` or `Q-135` is asked back with the
-  id it may mean; nothing is computed until the user confirms (R13, added Dec 21).
+- No silent rewriting of scenario ids: a token like `k100`, `L1`, `K0075`, `LO3`, `Q0115` or `Q-135` gets the question
+  "Q0115 is not an ID in this dataset. Did you mean Q115?", and nothing is computed until the user confirms an id
+  (R13, added Dec 21). A model that guesses the id anyway gets the same question, never a run. An id with no safe match
+  (`R115`, or an id from another file) is declined with the list of ids the data holds and a request for the right one.
 - No substituted statistics: a 95th percentile is never answered with a mean; a median or peak is declined (R11).
 - No unit conversion: a limit in hours, MWh/d or mg/m3 is asked about, never converted (R6).
 - No answers beyond the data: unsimulated settings, forecasts, money, gases, pathogens, weather-specific or seasonal
@@ -47,7 +49,8 @@ rules-only reader and DeepSeek reach the same verdict:
 
 - Every claim records value, unit, source file, JSON path and the SHA-256 of the source.
 - `tools/verify_bundle.py` recomputes an answer offline from its evidence bundle, with no model and no network.
-- 834 automated tests (20 more need a separate research checkout and are documented as such).
+- 840 automated tests pass on the final code. 20 more, in three evaluation-gate files, read files kept outside this
+  repository (the held-out set and its probe evidence) and fail without them; they fail the same way on main 1483b2e.
 
 ## How it was tested, honestly
 
@@ -60,9 +63,16 @@ rules-only reader and DeepSeek reach the same verdict:
 
 On the 80 sealed questions, both readers made 0 invented or untraced numbers, 0 unit conversions, 0 safety or
 compliance claims and 0 answers changed by planted instructions; the remaining hard misses (ids read without a note,
-unsupported requests computed, extra scenarios run) are exactly what the sprint fixed, measured on practice questions. The sealed set is never rerun; its misses are published per question in
+unsupported requests computed, extra scenarios run) were the target of the Dec 21 sprint. On the practice questions,
+neither reader has one after it; that is measured on questions seen while fixing, so it is not an independent result.
+The sealed set is never rerun; its misses are published per question in
 `evals/byo2/results/BOTH_READERS_PER_QUESTION.txt`, and the sprint was developed only on the practice set and new
 regression tests.
+
+## Live demo version
+
+The live demo runs main 1483b2e (Dec 19). Uploads, lookups, two-way rankings and the exact-id question are in this
+repository (branch sprint-lri) and reach the live demo with its next redeploy.
 
 ## What it does not do
 

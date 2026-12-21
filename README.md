@@ -9,6 +9,11 @@ Research prototype. Simulation only. Not for operating a real plant.
 **Live demo:** https://kadaru-processguard.hf.space · [Results on one page](docs/RESULTS.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Who pays for it](docs/BUSINESS.md)
 
+> **Live demo version:** the live demo runs the Dec 19 code (main 1483b2e). Three things described below are in this
+> repository but reach the live demo only with its next redeploy: the "Your results" upload page, looking up any metric
+> by name with rankings in both directions, and the exact scenario id question. The pictures and the judge tour are
+> from the live demo as it runs now.
+
 ProcessGuard answers plain-language questions about wastewater aeration strategies, and every number in its
 answer can be traced to a stored simulation result. A plant engineer asks something like "Which scenario uses the
 least blower power while keeping ammonia violations under 30 days?" and gets the answer, the scenarios that pass
@@ -82,8 +87,9 @@ Per-question results for both readers: [evals/byo2/RESULTS.md](evals/byo2/RESULT
    change the winner, an aeration level outside the three stored runs being declined, a permit-compliance ask not
    being certified, and a phosphorus limit (not in the stored runs) being declined by name instead of dropped.
 3. Rerun the evidence: `python3.11 -m pytest tests` (the full suite) and
-   `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock` (the offline development benchmark, 36 of 40,
-   0 untraced numbers). `python3.11 tools/results_table.py` prints every headline number next to the result file
+   `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock` (the offline development benchmark: 38 of 40 on
+   this code, 36 of 40 on the code measured in the tables below, 0 untraced numbers either way; this set was used while
+   developing, so it is not an independent number). `python3.11 tools/results_table.py` prints every headline number next to the result file
    and field it comes from.
 4. Re-check any live answer without trusting the server: on an analysis page, "Check this answer yourself" downloads
    its evidence bundle and gives one command, for example
@@ -118,7 +124,7 @@ offline.*
 
 ## Why it exists
 
-A language model given a table of plant data will answer fluently, and some of its numbers will be wrong or
+A language model given a table of plant simulation results will answer fluently, and some of its numbers will be wrong or
 invented. In process engineering that is the failure that matters. ProcessGuard keeps the model away from the
 arithmetic: models only read the question and phrase the answer, and code does everything that decides an outcome.
 
@@ -190,7 +196,7 @@ How the card stays honest:
 
 ## Screen your own simulation results
 
-The live demo's "Your results" page takes a results file you simulated yourself and runs it through the same pipeline:
+The "Your results" page (on the live demo after its next redeploy) takes a results file you simulated yourself and runs it through the same pipeline:
 the same question grammar and model contract, decisions in code, claims with JSON pointers into your file, and the same
 verifier on the explanation. Offline, `python3 tools/byo.py FILE "QUESTION"` does the same with nothing stored.
 The format, every refusal code and what is and is not claimed are in [docs/IMPORT_FORMAT.md](docs/IMPORT_FORMAT.md).
@@ -213,7 +219,8 @@ How an upload stays safe and honest:
 
 ## What you can ask
 
-The same for the built-in runs and for your own upload, and the same whichever reader (rules or model) reads it:
+The same for the built-in runs and for your own upload, and the same whichever reader (rules or model) reads it.
+Lookups, two-way rankings and the exact-id question reach the live demo with its next redeploy:
 
 - **Look up values:** "What are the flow-weighted mean ammonia and the methane production for S100 and S125?" Any
   metric the data holds: EQI, OCI, aeration, pumping, mixing and heating energy, sludge and methane production,
