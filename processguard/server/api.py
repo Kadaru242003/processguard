@@ -807,8 +807,14 @@ def make_handler(app: App):
     return Handler
 
 
+class _Server(ThreadingHTTPServer):
+    # Listen backlog. Python's default of 5 lets macOS reset a burst of new connections (Linux queues them); the
+    # kernel caps the value at its own limit (somaxconn).
+    request_queue_size = 64
+
+
 def serve(app: App, host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:
-    srv = ThreadingHTTPServer((host, port), make_handler(app))
+    srv = _Server((host, port), make_handler(app))
     srv.daemon_threads = True
     return srv
 
