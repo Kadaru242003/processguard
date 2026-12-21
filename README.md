@@ -63,6 +63,7 @@ headline counts a question as right only if the behavior, every value and every 
 It missed most on looking up metrics outside the default table (1 of 8) and on ranking questions (1 to 2 of 9).
 Those three gaps were fixed on Dec 21 using only the 41 practice questions and new regression tests: on the practice
 set the rules-only reader went from 25 to 36 of 41 on behavior (34 of 41 fully right), and from 2 questions with a hard miss to 0.
+The DeepSeek reader, run once on the practice set after the fix, got 34 of 41 on behavior (29 of 41 fully right), also with 0 hard misses.
 The practice set was seen while fixing, so these are not independent numbers, and the sealed set is never rerun.
 Per-question results for both readers: [evals/byo2/RESULTS.md](evals/byo2/RESULTS.md).
 
