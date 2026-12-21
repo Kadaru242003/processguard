@@ -2,7 +2,7 @@
 through the current code. Explanations use the offline mock. An estimate only, not a model run."""
 import importlib.util, json, sys
 from pathlib import Path
-import os; ROOT = Path(os.environ.get("PGROOT","/home/user/pg-byo")); sys.path.insert(0, str(ROOT))
+import os; ROOT = Path(os.environ.get("PGROOT", Path(__file__).resolve().parents[2])); sys.path.insert(0, str(ROOT))
 spec = importlib.util.spec_from_file_location("run_fresh", ROOT / "evals/byo2/run_fresh.py")
 rf = importlib.util.module_from_spec(spec); spec.loader.exec_module(rf)
 from processguard.providers import MockProvider

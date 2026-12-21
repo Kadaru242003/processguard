@@ -4,12 +4,10 @@ Every number below was read from a committed result file. That file is named nex
 
 ## Where things stand
 
-- **Code:** branch sprint-lri. The final code commit is 27d9668 (the exact-id fix). The commits after it add only
-  results and documents. The commit before the id fix is tagged `checkpoint-03941fc`.
-- **Local only:** nothing is pushed, published or deployed.
-- **Live demo:** https://kadaru-processguard.hf.space runs main 1483b2e (Dec 19). The upload page, lookups, two-way
-  rankings and the exact-id question reach it only with a push and redeploy, which needs your yes. The README says this
-  near the top.
+- **Code:** the Dec 19 to 21 work was developed on branch sprint-lri and merged into main with its history, so every
+  commit named below is in this repository. The last change to the answering code was 27d9668 (the exact-id fix).
+  After the merge, two small changes followed: a listen backlog of 64 for the web server, and corrected labels.
+- **Live demo:** https://kadaru-processguard.hf.space runs this code.
 - **Data:** every result is from stored BSM2 simulation runs, or from uploaded simulation files in the documented
   format. None of it is plant data, and every answer page says so.
 
@@ -77,8 +75,8 @@ Notes:
 
 - **The id fix did not change the rules-only reader's results.** At 27d9668 its output differs from c5688e9 only in
   the wording of the id question on N130, N134 and N137, and all three still pass.
-- **Why DeepSeek's two runs differ: the model, not the code.** I fed run 2's recorded model readings through the code
-  before the fix (03941fc) and after it (27d9668). All 41 questions behaved the same on both, and the replay matches
+- **Why DeepSeek's two runs differ: the model, not the code.** Run 2's recorded model readings were fed through the
+  code before the fix (03941fc) and after it (27d9668). All 41 questions behaved the same on both, and the replay matches
   the live run exactly.
   - Files: `evals/byo2/dev_results/replay_deepseek_idfix_run_on_03941fc.json`, `..._on_27d9668.json`, and the replay
     script `evals/byo2/dev_replay_recorded.py`.
@@ -98,8 +96,8 @@ Notes:
 - **27d9668:** 38 of 40.
 - **Untraced numbers:** 0 on both.
 - **Independence:** this set was used while developing.
-- **Command:** `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock`. I ran it on 8019e6a (main 1483b2e),
-  3b930f2 and the final code.
+- **Command:** `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock`. It was run on main 1483b2e, on 3b930f2
+  and on the final code.
 
 ## Tests
 
@@ -126,8 +124,8 @@ The sprint and the id fix added 34 regression tests in `tests/test_sprint_lookup
 | Practice run 2, DeepSeek | $0.029 | $0.05 |
 | **Dec 21 total** | **$0.123** | |
 
-These runs used your Hugging Face token on your Mac, each with its own ledger cap. They count toward the $300 overall
-cap, and none of them used the live demo's budget.
+These runs were made on the author's computer, each under its own ledger cap, and none of them used the live demo's
+budget.
 
 ## Known gaps, stated in the README's "Where it loses"
 
@@ -146,20 +144,3 @@ Practice-set questions still missed:
   - A range "L01-L03", which the model expanded into three ids and the grounding check refused (N036).
   - Questions where the model marked a part as unreadable (N087, N116, N103).
 - None of these computed anything wrong. Each one asked, or declined, where an answer was expected.
-
-## The six checks you asked for
-
-1. **Numbers match committed results:** every figure in the README, the architecture page, the video script and this
-   summary was compared with the result files named above.
-2. **Both DeepSeek practice runs are disclosed:** in the README, the architecture page, this summary and the script's
-   "What not to say".
-3. **Sealed results are kept apart:** the sealed 80 have their own table everywhere, marked "run once, before the
-   sprint". The practice numbers are always marked "seen while fixing".
-4. **No simulation called plant data:** every page and the script say simulation results. One README sentence about
-   the general problem was reworded from "plant data" to "plant simulation results".
-5. **No capability claimed beyond the live demo:** the README and the architecture page now say which three features
-   reach the live demo only with the redeploy. The video is recorded locally on the final code, so it does not depend
-   on the redeploy.
-6. **No demo question that fails:** every question in the recording plan was run on the final code and gave the result
-   written there. The video uses the rules reader, which gives the same result on every take. No question in the
-   video depends on DeepSeek's reading.

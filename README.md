@@ -9,11 +9,6 @@ Research prototype. Simulation only. Not for operating a real plant.
 **Live demo:** https://kadaru-processguard.hf.space · [Results on one page](docs/RESULTS.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Who pays for it](docs/BUSINESS.md)
 
-> **Live demo version:** the live demo runs the Dec 19 code (main 1483b2e). Three things described below are in this
-> repository but reach the live demo only with its next redeploy: the "Your results" upload page, looking up any metric
-> by name with rankings in both directions, and the exact scenario id question. The pictures and the judge tour are
-> from the live demo as it runs now.
-
 ProcessGuard answers plain-language questions about wastewater aeration strategies, and every number in its
 answer can be traced to a stored simulation result. A plant engineer asks something like "Which scenario uses the
 least blower power while keeping ammonia violations under 30 days?" and gets the answer, the scenarios that pass
@@ -196,7 +191,7 @@ How the card stays honest:
 
 ## Screen your own simulation results
 
-The "Your results" page (on the live demo after its next redeploy) takes a results file you simulated yourself and runs it through the same pipeline:
+The "Your results" page takes a results file you simulated yourself and runs it through the same pipeline:
 the same question grammar and model contract, decisions in code, claims with JSON pointers into your file, and the same
 verifier on the explanation. Offline, `python3 tools/byo.py FILE "QUESTION"` does the same with nothing stored.
 The format, every refusal code and what is and is not claimed are in [docs/IMPORT_FORMAT.md](docs/IMPORT_FORMAT.md).
@@ -219,8 +214,7 @@ How an upload stays safe and honest:
 
 ## What you can ask
 
-The same for the built-in runs and for your own upload, and the same whichever reader (rules or model) reads it.
-Lookups, two-way rankings and the exact-id question reach the live demo with its next redeploy:
+The same for the built-in runs and for your own upload, and the same whichever reader (rules or model) reads it:
 
 - **Look up values:** "What are the flow-weighted mean ammonia and the methane production for S100 and S125?" Any
   metric the data holds: EQI, OCI, aeration, pumping, mixing and heating energy, sludge and methane production,
@@ -287,12 +281,16 @@ On the held-out set the same comparison is 0.0447 USD against 0.1073 USD for 60 
 0.0018 USD per answer). Every run's spend is also in a SQLite ledger, and each answer shows its own model cost in the
 app and in the MCP result.
 
-### Held-out set (60 unseen questions, run once)
+### Held-out set (60 questions, unseen until their single run)
 
 60 held-out questions were written and their SHA-256 committed on Dec 14, 2026, before any prompt tuning or model
 call (`evals/m4/DATASETS.sha256`). The evaluation code cannot open the file until the model, prompts, adapter,
 validator, verifier and scoring are frozen and committed (`evals/m4/freeze.py`, freeze commit `b13f1f9`, Dec 17), and
 it refuses a second run. The numbers below are that one run, reported as measured.
+
+The 60 questions are published in `evals/m4/dataset_heldout.json` after their one run, so anyone can check them
+against the hash committed on Dec 14. Because they are public now, they are no longer unseen and cannot serve as a
+held-out test again.
 
 | | Qwen alone | DeepSeek alone | DeepSeek in ProcessGuard |
 |---|---|---|---|

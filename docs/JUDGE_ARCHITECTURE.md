@@ -56,7 +56,7 @@ rules-only reader and DeepSeek reach the same verdict:
 
 | Test | When | Rules-only | DeepSeek |
 |---|---|---|---|
-| 60 held-out questions, built-in runs | Dec 14, run once | not run | 26 of 30 answerable fully right, 0 untraced numbers |
+| 60 held-out questions, built-in runs | Dec 17, run once (hash committed Dec 14) | not run | 26 of 30 answerable fully right, 0 untraced numbers |
 | 50 challenge questions on uploaded runs | Dec 20, run once | 35 of 50 | 32 of 50 |
 | 80 sealed fresh questions on uploaded runs | Dec 21, run once, before the sprint | 32 of 80 | 35 of 80 |
 | 41 practice questions (seen while fixing) | Dec 21, after the sprint | 34 of 41 (36 on behavior) | 29 and 27 of 41 over two runs (34 and 30 on behavior) |
@@ -68,11 +68,6 @@ neither reader has one after it; that is measured on questions seen while fixing
 The sealed set is never rerun; its misses are published per question in
 `evals/byo2/results/BOTH_READERS_PER_QUESTION.txt`, and the sprint was developed only on the practice set and new
 regression tests.
-
-## Live demo version
-
-The live demo runs main 1483b2e (Dec 19). Uploads, lookups, two-way rankings and the exact-id question are in this
-repository (branch sprint-lri) and reach the live demo with its next redeploy.
 
 ## What it does not do
 
