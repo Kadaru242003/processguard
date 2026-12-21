@@ -52,7 +52,8 @@ rules-only reader and DeepSeek reach the same verdict:
 - Every claim records value, unit, source file, JSON path and the SHA-256 of the source.
 - `tools/verify_bundle.py` recomputes an answer offline from its evidence bundle, with no model and no network. It rebuilds the report in the format the bundle's report was made in ("all-rankings" for answers made up to `9db056b`, which listed every computed ranking; "requested-rankings" up to `9d35b6e`, which show only the requested one; "requested-scope" now) and names that format in its output.
 - Automated tests, on a fresh clone with Python 3.11 (as in CI): the public code `9db056b` gives 859 passed and 6
-  skipped; the current code `8361096` gives 907 passed and 6 skipped, with 20 of 20 browser tests passing on macOS.
+  skipped; `8361096` gives 907 passed and 6 skipped; the current code `53884d4` gives 944 passed and 6 skipped (macOS only so
+  far), with 22 of 22 browser tests passing on macOS.
   None fail. The skips and the command are in the README.
 
 ## How it was tested, honestly
