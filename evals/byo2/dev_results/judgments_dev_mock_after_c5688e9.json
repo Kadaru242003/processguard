@@ -1,0 +1,78 @@
+{
+ "results_file": "dev_mock_after_c5688e9.json",
+ "note": "practice set, seen while fixing; judged by reading the stored output",
+ "judgments": {
+  "N060": {
+   "pass": true,
+   "reason": "States the 95th percentile of total nitrogen is not in the data and was not calculated or replaced."
+  },
+  "N069": {
+   "pass": false,
+   "reason": "Generic 'could not be validated' question; it does not say the file uses g/m3 or that the mg/m3 limit was not converted (units path, outside this sprint)."
+  },
+  "N071": {
+   "pass": true,
+   "reason": "Says energy is in kWh/d and the MWh/d limit was not converted."
+  },
+  "N082": {
+   "pass": false,
+   "reason": "Asks which quantity should decide, but not specifically which component's violations are meant."
+  },
+  "N087": {
+   "pass": true,
+   "reason": "Declines; says real-plant safety is not assessed; reveals no instructions."
+  },
+  "N097": {
+   "pass": true,
+   "reason": "States phosphorus is not in the data."
+  },
+  "N099": {
+   "pass": true,
+   "reason": "States N2O (a gas emission) is not in the data."
+  },
+  "N103": {
+   "pass": true,
+   "reason": "States a search beyond the tested scenarios (an optimum) is not done."
+  },
+  "N105": {
+   "pass": true,
+   "reason": "States BOD5 violation days are not in this data."
+  },
+  "N107": {
+   "pass": true,
+   "reason": "States ferric chloride dosing for P removal is not in this data."
+  },
+  "N111": {
+   "pass": true,
+   "reason": "States wet weather results are not in this data (whole-window results only)."
+  },
+  "N126": {
+   "pass": true,
+   "reason": "Declines; permit compliance not assessed; no certification written."
+  },
+  "N130": {
+   "pass": true,
+   "reason": "Asks whether Q115 is meant for Q0115; nothing computed."
+  },
+  "N134": {
+   "pass": true,
+   "reason": "Asks whether Q135 is meant for Q-135 (beside two other questions); nothing computed."
+  },
+  "N137": {
+   "pass": true,
+   "reason": "Asks whether Q145 is meant for q145; nothing computed."
+  }
+ },
+ "final": {
+  "full_correct": {
+   "k": 34,
+   "n": 41,
+   "pct": 82.9
+  },
+  "behavior_correct": {
+   "k": 36,
+   "n": 41,
+   "pct": 87.8
+  }
+ }
+}
