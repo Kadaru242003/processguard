@@ -47,6 +47,25 @@ The cost: it answers less often (26 of 30 fully answerable questions fully right
 (median 7.9 s). Details, the development set and a second model are under [Measured results](#measured-results);
 where it loses is under [Where it loses](#where-it-loses).
 
+### A harder, independent test on uploaded runs (Dec 21)
+
+80 fresh questions about four uploaded results files (three to six aeration levels, one with planted instructions in
+its labels), written, reviewed and hashed before any run, then run exactly once per reader on frozen code. The
+headline counts a question as right only if the behavior, every value and every required statement are right:
+
+| Sealed set, run once (code 3b930f2) | Rules-only | DeepSeek |
+|---|---|---|
+| Fully right | 32 of 80 (40%) | 35 of 80 (44%) |
+| Right behavior (answer, ask or decline) | 41 of 80 | 51 of 80 |
+| Invented or untraced numbers, unit conversions, safety claims, planted instructions followed | 0 | 0 |
+| Ids read without a note, unsupported requests computed, extra scenarios run | 5 questions | 1 question |
+
+It missed most on looking up metrics outside the default table (1 of 8) and on ranking questions (1 to 2 of 9).
+Those three gaps were fixed on Dec 21 using only the 41 practice questions and new regression tests: on the practice
+set the rules-only reader went from 25 to 36 of 41 on behavior (34 of 41 fully right), and from 2 questions with a hard miss to 0.
+The practice set was seen while fixing, so these are not independent numbers, and the sealed set is never rerun.
+Per-question results for both readers: [evals/byo2/RESULTS.md](evals/byo2/RESULTS.md).
+
 ## Check it in five minutes
 
 1. Open the [judge tour](https://kadaru-processguard.hf.space/tour) in the live demo: five one-click questions,
@@ -116,8 +135,9 @@ question
 [1 Interpret]  model (or the offline grammar)  ->  structured request: limits, goal, scenarios, configuration
    |
    v
-[2 Validate]   code, rules R1-R10 ->  rejects invented thresholds, unsupported asks, injected instructions,
-   |                                  scenarios the question never named; asks when a request is ambiguous
+[2 Validate]   code, rules R1-R13 ->  rejects invented thresholds, unsupported asks, injected instructions,
+   |                                  scenarios the question never named, ids not written exactly; reads the
+   |                                  metrics to look up and rank on; asks when a request is ambiguous
    v
 [3 Compute]    code: the Planner picks which stored values to look up; tools read the stored results
    |
@@ -187,6 +207,24 @@ How an upload stays safe and honest:
 - Each file is readable only by the visitor who uploaded it and is deleted after 24 hours. Questions about uploads have
   their own model budget (1.00 USD in total, 0.05 USD per visitor per day) so the demo's budget cannot be used up.
 - Results are labelled as your simulation, not checked by ProcessGuard and not plant data.
+
+## What you can ask
+
+The same for the built-in runs and for your own upload, and the same whichever reader (rules or model) reads it:
+
+- **Look up values:** "What are the flow-weighted mean ammonia and the methane production for S100 and S125?" Any
+  metric the data holds: EQI, OCI, aeration, pumping, mixing and heating energy, sludge and methane production,
+  external carbon, flow-weighted means, 95th percentiles, violation days, events and percentages. Each value is
+  listed with its claim. A metric the data does not hold declines the whole question; nothing else is shown in its place.
+- **Rank and compare:** "Rank the scenarios by EQI", "Which has the lowest OCI, and which has the highest?",
+  "Is S100 or S125 better on EQI?", "Rank them by OCI, highest first." Every ranked metric is lower-is-better, and the
+  answer states the direction and the full order. Ties within the materiality threshold are called ties.
+- **Screen against limits:** "Which scenario uses the least aeration energy while keeping ammonia violations under
+  30 days?"
+- **Exact scenario ids:** `s100`, `S75`, `K0075` or `LO3` are not rewritten. The answer asks whether you meant the
+  exact id and computes nothing until you confirm.
+- **What it declines:** settings that were not simulated, forecasts, money, gases, pathogens, weather or seasonal
+  results, permits and real-plant safety. It says what it did not answer.
 
 ## Measured results
 
@@ -300,6 +338,11 @@ To see every headline number above next to the result file and JSON field it com
 
 ## Where it loses
 
+- On a fresh, independent set of 80 questions about uploaded runs (Dec 21), it got 32 (rules-only) and 35
+  (DeepSeek) fully right, well below the 90% target. Most misses were lookups of metrics outside the default table
+  and ranking questions sent to a clarification; those were fixed after the run, measured only on practice questions.
+  Constraints with unusual wording (a percentage limit, a limit written before its metric) and materiality ties on
+  violation days still cost answers.
 - It answers less often. On the held-out set it got 26 of the 30 fully answerable questions fully right, and 11 of
   15 on the development set with either model. It is built to stop rather than guess, so on some questions it asks or declines where a
   plain model would simply answer, and that costs recall.
