@@ -401,17 +401,21 @@ Python 3.11 (standard library only) and Node 22.
 
 ```
 python3.11 -m pytest tests                         # Python tests (or: python3.11 -m unittest discover -s tests)
-# Test results. Three measurements, kept apart because they are on different code:
+# Test results. Four measurements, kept apart because they are on different code:
 # - Public code 9db056b (deployed Dec 21, 2026): 859 passed, 6 skipped, 0 failed, on a fresh clone on Linux and
 #   on macOS, Python 3.11 with only pytest and numpy installed (as in CI); its CI run passed.
 # - Commit 8361096 (Dec 21, 2026): 907 passed, 6 skipped,
 #   0 failed, on a fresh clone on Linux with Python 3.11 and only pytest and numpy installed (as in CI), and the same
 #   on macOS. The 48 added tests cover the Dec 21 changes (rankings only when asked, report formats, builder
 #   answers, numbers formatted by the server). Browser tests on the same code: 20 of 20 passed on macOS (Chromium).
-# - This code (commit 53884d4, Dec 21, 2026; later commits change only documentation): 944 passed, 6 skipped,
-#   0 failed, on a fresh clone on macOS with Python 3.11; not yet run on Linux. The 37 added tests cover parts of a
+# - Commit 53884d4 (Dec 21, 2026): 944 passed, 6 skipped,
+#   0 failed, on a fresh clone on macOS with Python 3.11. The 37 added tests cover parts of a
 #   question that stay open until settled, partial answers, and answers that say only what was asked. Browser tests on
 #   the same code: 22 of 22 passed on macOS (Chromium).
+# - This code (commit 9a7b9a6, Dec 21, 2026; later commits change only documentation): 970 passed, 6 skipped,
+#   0 failed, on a fresh clone on macOS with Python 3.11; 969 passed, 7 skipped, 0 failed in a Linux container, where
+#   one more test skips because it does not run inside a container. The 26 added tests are the regressions of a second
+#   review. Browser tests on the same code: 24 of 24 passed on macOS (Chromium).
 # Command for all: python -m pytest -q -rs tests. The 6 skips: 4 tests hash files in the separate BSM2 research
 # checkout, 1 checks a frozen question set, 1 needs the optional jsonschema package. 20 tests hash
 # evals/m4/dataset_heldout.json against evals/m4/DATASETS.sha256, so they fail if that file is removed. The results

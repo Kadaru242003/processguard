@@ -97,18 +97,20 @@ Notes:
 - **Untraced numbers:** 0 on both.
 - **Independence:** this set was used while developing.
 - **Command:** `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock`. It was run on main 1483b2e, on 3b930f2,
-  on 9db056b, on 8361096 and on 53884d4.
+  on 9db056b, on 8361096, on 53884d4 and on 9a7b9a6.
 
 ## Tests
 
-Three measurements, on different code, all with `python -m pytest -q -rs tests` on Python 3.11 with only pytest
+Four measurements, on different code, all with `python -m pytest -q -rs tests` on Python 3.11 with only pytest
 and numpy installed (as in CI):
 
 | Code | Where | Passed | Skipped | Failed |
 |---|---|---|---|---|
 | `9db056b`, the public code deployed Dec 21 | fresh clone, Linux and macOS; its CI run passed | 859 | 6 | 0 |
 | `8361096`, Dec 21 | fresh clone, Linux; same result on macOS | 907 | 6 | 0 |
-| `53884d4`, Dec 21 (later commits change only documentation) | fresh clone, macOS; not yet run on Linux | 944 | 6 | 0 |
+| `53884d4`, Dec 21 | fresh clone, macOS | 944 | 6 | 0 |
+| `9a7b9a6`, Dec 21 (later commits change only documentation) | fresh clone, macOS | 970 | 6 | 0 |
+| `9a7b9a6`, Dec 21 | fresh clone, Linux container; one more test skips inside a container | 969 | 7 | 0 |
 
 The 48 tests added by `8361096` cover the Dec 21 changes: no ranking the question did not ask for (explanation, report and
 "All metrics" table), the two report formats, a builder answer that closes the question it answers, and cost and
@@ -118,6 +120,10 @@ token counts formatted by the server. Browser tests on `8361096`: 20 of 20 passe
 
 The 37 tests added by `53884d4` cover parts of a question that stay open until the user settles them, partial answers,
 and answers that say only what was asked. Browser tests on `53884d4`: 22 of 22 passed on macOS (Chromium).
+
+The 26 tests added by `9a7b9a6` are the regressions of a second review: standings checked against the computed order,
+partial answers that do not overstate, decisions that survive a change of reader, and conditions without a cue word.
+Browser tests on `9a7b9a6`: 24 of 24 passed on macOS (Chromium).
 
 The 6 skips: 4 tests hash files in the separate BSM2 research checkout, 1 checks a frozen question set, 1 needs the
 optional jsonschema package. 20 tests hash the held-out questions file against its committed SHA-256; none of them
