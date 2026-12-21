@@ -93,18 +93,31 @@ Notes:
 ### 5. Offline development benchmark: 40 questions, built-in runs, rules-only
 
 - **3b930f2 and main 1483b2e:** 36 of 40.
-- **27d9668 and the final code:** 38 of 40.
+- **27d9668, the public code 9db056b and the current code 8361096:** 38 of 40, the same item by item.
 - **Untraced numbers:** 0 on both.
 - **Independence:** this set was used while developing.
-- **Command:** `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock`. It was run on main 1483b2e, on 3b930f2
-  and on the final code.
+- **Command:** `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock`. It was run on main 1483b2e, on 3b930f2,
+  on 9db056b and on 8361096.
 
 ## Tests
 
-On the final code, a fresh clone on Linux with Python 3.11, pytest and numpy (as in CI) gives 859 passed,
-6 skipped and 0 failed (Dec 21). The 6 skips: 4 tests hash files in the separate BSM2 research checkout, 1 checks a
-frozen question set, 1 needs the optional jsonschema package. 20 tests hash the held-out questions file against its
-committed SHA-256; none of them reads, runs or scores the questions.
+Two measurements, on different code, both with `python -m pytest -q -rs tests` on Python 3.11 with only pytest
+and numpy installed (as in CI):
+
+| Code | Where | Passed | Skipped | Failed |
+|---|---|---|---|---|
+| `9db056b`, the public code deployed Dec 21 | fresh clone, Linux and macOS; its CI run passed | 859 | 6 | 0 |
+| `8361096`, Dec 21 (later commits change only documentation) | fresh clone, Linux; same result on macOS | 907 | 6 | 0 |
+
+The 48 added tests cover the Dec 21 changes: no ranking the question did not ask for (explanation, report and
+"All metrics" table), the two report formats, a builder answer that closes the question it answers, and cost and
+token counts formatted by the server. Browser tests on `8361096`: 20 of 20 passed on macOS (Chromium); on
+`9db056b` 9 of its 13 passed (the 7 ranking browser tests came later), and its 4 failures were fixed in
+`8361096`.
+
+The 6 skips: 4 tests hash files in the separate BSM2 research checkout, 1 checks a frozen question set, 1 needs the
+optional jsonschema package. 20 tests hash the held-out questions file against its committed SHA-256; none of them
+reads, runs or scores the questions.
 
 The sprint and the id fix added 34 regression tests in `tests/test_sprint_lookup_rank_ids.py`. They cover:
 - exact ids: extra zeros, missing zeros, lowercase, a letter O for a zero, hyphens, wrong letters and ids from other
