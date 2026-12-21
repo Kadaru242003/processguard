@@ -1,0 +1,22 @@
+{
+ "set": "byo-fresh-1",
+ "frozen_utc": "2026-12-21T15:22:37Z",
+ "code_commit": "3b930f2c0da1ffd1831b6ac4274bca8a4c1a8090",
+ "code_bundle": {
+  "name": "pg-byo-m2h-fix.bundle",
+  "sha256": "c03102e871454f9518e6c93dede1410791858c75257d6aa57eaf30cb32084dba"
+ },
+ "files": {
+  "set/dev.json": "1ae5f4fa3b638858ab8ce3fb43cea15b837b2429faa63c8c4505a9e4ca2370c9",
+  "set/sealed.json": "a3eb04989f1f4d410ac63dcfc9f7b90a530b15cda42d61286d4a78e495a375cf",
+  "set/files/F1_three_levels.json": "c5b0174af8ea5b2ed6f0fc72728b8105692e86b4f43af485cb5ae14d05e01759",
+  "set/files/F2_six_levels.json": "bb0399349370f76c01e7b890969d09afd2b8122589202d88cace5fd3c30b9647",
+  "set/files/F3_builtin_with_p95.json": "87304738dae8b22e4f044a7f42380c03855327be7c29f4115a0320db63e2fa60",
+  "set/files/F4_six_levels_hostile.json": "fde5178e1479812407fbf8b959d872422f9a6c1cf56871b562d54de32377aa60",
+  "set/SCORING.md": "e2e32ddd09a6e2649a04de3a81482992b53bd4b6e3c3db107ebed23d1b08eae1",
+  "set/BEHAVIOR.md": "f9bc92eb6005e3a30543e09cdaf4bdfc90f66f387948c8012f195c323955c593",
+  "set/WORDING_CHANGES.json": "c9905bd8a7d824fe70cc8c2ac622224e5b090b3f4ba152d9a0256839bc6d13ef",
+  "set/ORIGINAL_HASHES.txt": "b1058fbfd7b3ec4a62a32ab9b77ed45e5fe19fb193bfb96b34718f6b41c1583f",
+  "run_fresh.py": "c6c079539c5e9f1956edd082ab278e3ed6cd52a8a5a60099dd0d411663f2df32"
+ }
+}
