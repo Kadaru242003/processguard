@@ -382,7 +382,14 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     trusted_spans = [u.get("source_span", "") for u in pol["compute"] + pol["side"]]
     # fail-closed guard 3: a number that no limit, flagged part, scenario id or statistic uses ("cap the return
     # sludge pumping at 400 m3/d") means part of the question was not read; ask instead of answering without it
-    loose = completeness.unaccounted_numbers(text, interp, trusted_spans) if would_compute else []
+    # (Dec 21) Guards 3 and 4 ask the user to state the unread part in the structured builder. Once the user has done
+    # that (a limit, a goal or a selection set in the builder, which only the server records, as origin or
+    # selection_origin "form"), the builder answer is their statement of the request, and the words of the question
+    # are not asked about again: before this, the same question came back after every answer and the run never started.
+    stated_in_builder = bool(sel) or any(c.get("origin") == "form" for c in cons) or \
+        (isinstance(obj, dict) and obj.get("origin") == "form")
+    would_ask_back = would_compute and not stated_in_builder
+    loose = completeness.unaccounted_numbers(text, interp, trusted_spans) if would_ask_back else []
     if loose:
         guard_ask.append({"field": "form", "options": [], "source_span": loose[0],
                           "question": f"The question mentions {', '.join(loose)}, which I could not match to a limit "
@@ -390,7 +397,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                           "pending": {"kind": "number"}})
     # fail-closed guard 4: a condition or goal clause no reader matched ("provided the effluent colour stays clear",
     # "but rank by microplastics removal") is asked about rather than dropped from the answer
-    unread = completeness.unaccounted_clauses(text, interp, trusted_spans) if would_compute else []
+    unread = completeness.unaccounted_clauses(text, interp, trusted_spans) if would_ask_back else []
     if unread:
         guard_ask.append({"field": "form", "options": [], "source_span": unread[0],
                           "question": "I could not match this part of the question to anything in this data: "

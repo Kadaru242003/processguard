@@ -31,7 +31,7 @@ test('Demo A: infeasible request is unmistakable, verified, and traced live', as
   await expect(banner).toHaveAttribute('data-outcome', 'INFEASIBLE')
   await expect(banner).toContainText('Infeasible. No tested scenario meets all your limits.')
   await expect(page.getByTestId('constraint-matrix').getByText('No', { exact: true })).toHaveCount(3)
-  await expect(page.getByTestId('verification')).toContainText('11/11')
+  await expect(page.getByTestId('verification')).toContainText('12/12')  // V1 to V12: V12 (statistic names) was added on Dec 20
   const types = await traceTypes(page)
   for (const t of ['request.interpreted', 'request.validated', 'request.confirmed', 'plan.created', 'tool.completed', 'outcome.decided', 'claims.built', 'verify.passed', 'analysis.completed']) {
     expect(types, t).toContain(t)
@@ -136,7 +136,7 @@ test('Bounded comparison: "Among S100 and S125, which has lower OCI?" names the 
   await expect(banner).not.toContainText('COMPARISON_ONLY')
   await expect(page.getByTestId('outcome-headline')).toContainText('Of the scenarios compared (S100 and S125), S100 has the lower')
   await expect(banner).not.toContainText('Best on your objective')
-  await expect(page.getByTestId('verification')).toContainText('11/11')
+  await expect(page.getByTestId('verification')).toContainText('12/12')  // V1 to V12: V12 (statistic names) was added on Dec 20
   await page.getByTestId('comparison-difference').getByRole('button').click()
   await expect(page.getByTestId('provenance')).toContainText('JSON paths')
   await page.keyboard.press('Escape')

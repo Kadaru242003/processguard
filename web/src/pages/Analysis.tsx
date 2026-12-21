@@ -304,8 +304,8 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
               })}
               {summary.usage && (
                 <span data-testid="runfacts-cost">
-                  Model cost: <b className="num font-semibold text-ink">{formatUsd(summary.usage.cost_usd)}</b>
-                  {summary.usage.model_calls > 0 && <> ({summary.usage.model_calls} call{summary.usage.model_calls === 1 ? '' : 's'}, {(summary.usage.input_tokens + summary.usage.output_tokens).toLocaleString()} tokens)</>}
+                  Model cost: <b className="num font-semibold text-ink">{summary.usage.rendered_cost}</b>
+                  {summary.usage.model_calls > 0 && <> ({summary.usage.model_calls} call{summary.usage.model_calls === 1 ? '' : 's'}, {summary.usage.rendered_tokens} tokens)</>}
                 </span>
               )}
             </Panel>
@@ -329,12 +329,6 @@ function Skeleton() {
       </div>
     </div>
   )
-}
-
-/** Cost of one answer in US dollars. Sub-cent amounts keep four decimals so a real model call never reads as free. */
-export function formatUsd(v: number): string {
-  if (v === 0) return '$0.00'
-  return v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toFixed(2)}`
 }
 
 /** Shown only on an analysis started from the judge tour in this tab: what to look for, then the next check. */

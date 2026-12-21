@@ -22,7 +22,8 @@ function SweepCharts({ rows, columns }: { rows: SweepRow[]; columns: { id: strin
           const lo = Math.min(...vals), hi = Math.max(...vals)
           const y = (v: number) => T + (hi === lo ? 0.5 : (hi - v) / (hi - lo)) * (H - T - B)
           const hiRow = rows[vals.indexOf(hi)], loRow = rows[vals.indexOf(lo)]
-          const path = vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+          // SVG path geometry from the raw values; nothing here is a number shown to the reader
+          const path = vals.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join(' ')
           const cur = shown >= 0 ? rows[shown] : null
           return (
             <figure key={c.id} className="grid gap-2 rounded-[var(--radius-panel)] border border-line bg-surface p-4">
@@ -108,7 +109,7 @@ export function SweepPanel() {
                 {sweep.columns.map((c) => (
                   <td key={c.id} className="num px-4 py-2 text-right">
                     {c.id === 'AE' && max > 0 && (
-                      <span aria-hidden className="mr-2 inline-block h-1.5 rounded-full bg-accent/50 align-middle" style={{ width: `${Math.round((48 * r.values.AE) / max)}px` }} />
+                      <span aria-hidden className="mr-2 inline-block h-1.5 rounded-full bg-accent/50 align-middle" style={{ width: `${(48 * r.values.AE) / max}px` }} />
                     )}
                     {r.rendered[c.id]}
                   </td>

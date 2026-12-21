@@ -44,6 +44,14 @@ STATIC_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 TEST_LABEL = "TEST: fault injection"
 
 
+
+def render_usd(v: float) -> str:
+    """The cost of one answer in US dollars, as the analysis page shows it. Sub-cent amounts keep four decimals so a real
+    model call never reads as free (moved from the web app on Dec 21; same output)."""
+    if v == 0:
+        return "$0.00"
+    return f"${v:.4f}" if v < 0.01 else f"${v:.2f}"
+
 class DatasetGone(LookupError):
     """The uploaded dataset an analysis ran on has been deleted (24 hours after upload)."""
 
@@ -302,10 +310,13 @@ class App:
                          if c["model"] in (s.model, s.pinned_id)), None)
             if spec is not None:
                 cost += spec.catalogue_price.cost(int(c["input_tokens"] or 0), int(c["output_tokens"] or 0))
+        tokens = sum(int(c["input_tokens"] or 0) + int(c["output_tokens"] or 0) for c in paid)
         return {"model_calls": len(paid), "input_tokens": sum(int(c["input_tokens"] or 0) for c in paid),
                 "output_tokens": sum(int(c["output_tokens"] or 0) for c in paid),
                 "model_latency_ms": round(sum(float(c["latency_ms"] or 0) for c in paid), 1),
-                "cost_usd": round(cost, 6)}
+                "cost_usd": round(cost, 6),
+                # Dec 21: shown as given; the web app formats no number itself (its "Source rules" test)
+                "rendered_cost": render_usd(cost), "rendered_tokens": f"{tokens:,}"}
 
     def summary(self, aid: str) -> dict | None:
         a = self.store.get(aid)

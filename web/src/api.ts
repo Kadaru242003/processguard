@@ -66,7 +66,7 @@ export interface DatasetInfo {
 }
 export interface UploadRejected { error: 'UPLOAD_REJECTED'; code: string; message: string }
 /** Paid model calls for one analysis, priced at the pinned model's catalogue price. Mock and fallback work cost nothing. */
-export interface AnalysisUsage { model_calls: number; input_tokens: number; output_tokens: number; model_latency_ms: number; cost_usd: number }
+export interface AnalysisUsage { model_calls: number; input_tokens: number; output_tokens: number; model_latency_ms: number; cost_usd: number; rendered_cost: string; rendered_tokens: string }
 export type ModelSource = 'real_model' | 'real_model_unverified' | 'mock' | 'deterministic_fallback' | 'not_called'
 export interface StageModelUsage { source: ModelSource; provider: string | null; model: string | null; fallback_reason: string | null }
 export interface PerConfigDisplay { observed: string; threshold: string; margin: string; operator: string; verdict: 'PASS' | 'FAIL'; precision_raised: boolean }
