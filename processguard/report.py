@@ -44,6 +44,22 @@ UPLOAD_NOTICE = ("Uploaded simulation results, not checked by ProcessGuard: ever
                  "Simulation only, not plant data; not for operating a real plant.")
 
 
+def requested_rankings(req) -> frozenset[str]:
+    """The metrics the request asked to rank: its objective, or none (Phase 2A follow-up, Dec 21).
+
+    The engine ranks every metric it retrieves, and those ranking claims stay in the analysis, the stored claims and the
+    evidence bundle. The report shows a ranking only for the metric the request asked to rank: a lookup's headline says
+    nothing was ranked, and a report that went on to list a "lowest" scenario for every metric contradicted it."""
+    return frozenset({req.objective.metric}) if req.objective is not None else frozenset()
+
+
+def shown_claims(a: AnalysisResult) -> list:
+    """The claims the report shows, in claim order: every claim except a ranking on a metric the request did not ask to
+    rank. Used for the provenance appendix."""
+    keep = requested_rankings(a.request)
+    return [c for c in a.claims if c.type != "ranking" or c.metric_id in keep]
+
+
 def render_report(cat: Catalog, a: AnalysisResult) -> str:
     req, out = a.request, a.outcome
     L: list[str] = []
@@ -196,17 +212,29 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
                 row.append(_cell(next(x for x in mv if x.scenario_id == s and x.metric_id == m)))
             L.append("| " + " | ".join(row) + " |")
 
-        L += ["", "## Rankings among tested scenarios", ""]
-        for c in a.claims_of("ranking"):
-            tied = c.detail["tied_with_best"]
-            tie = "" if c.detail["best_is_material"] else f" (tied within materiality: {', '.join(tied)})"
-            L.append(f"- {METRICS[c.metric_id].label}: lowest {c.rendered}{tie} [{c.claim_id}]; "
-                     f"robustness: {c.sensitivity['robustness']}")
+        # Phase 2A follow-up (Dec 21): only the ranking the request asked for (its objective); none for a lookup or for
+        # limits without a goal. Ties, materiality and the robustness label are shown as before.
+        wanted = requested_rankings(req)
+        ranks = [c for c in a.claims_of("ranking") if c.metric_id in wanted]
+        if ranks:
+            L += ["", "## Ranking among tested scenarios (requested metric)", ""]
+            for c in ranks:
+                tied = c.detail["tied_with_best"]
+                scope = "; all requested scenarios, before any limit is applied" if req.constraints else ""
+                if c.detail["best_is_material"]:
+                    verdict = f"lowest {c.rendered}"
+                else:   # a tie is reported as a tie; the numerically lowest scenario is named only as such
+                    verdict = (f"tied for lowest within the materiality threshold ({', '.join(tied)}); no scenario is "
+                               f"ranked ahead, and {c.rendered} is lowest by value only")
+                L.append(f"- {METRICS[c.metric_id].label}: {verdict} [{c.claim_id}]; "
+                         f"robustness: {c.sensitivity['robustness']}{scope}")
 
         pc = a.claims_of("pareto")
         if pc:
             p = pc[0]
-            L += ["", "## Pareto set (EQI, OCI)", "", f"- Non-dominated: {p.rendered} [{p.claim_id}]"]
+            L += ["", "## Pareto set (EQI, OCI)", "", f"- Non-dominated: {p.rendered} [{p.claim_id}]",
+                  "- Context, computed for every analysis of two or more scenarios: a scenario is non-dominated when no "
+                  "other tested scenario is at least as low on both EQI and OCI and lower on one. This is not a ranking."]
             for d in a.claims_of("difference"):
                 if d.detail.get("purpose") == "bounded_comparison":
                     continue  # listed under "Bounded comparison"
@@ -230,7 +258,7 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
     if a.claims:
         L += ["", "## Provenance appendix", "",
               "| Claim | Type | Rendered | JSON paths | Runs | Run hash recorded |", "|---|---|---|---|---|---|"]
-        for c in a.claims:
+        for c in shown_claims(a):
             L.append(f"| {c.claim_id} | {c.type} | {c.rendered} | {', '.join(c.json_paths)} | "
                      f"{', '.join(c.run_ids)} | {', '.join(sorted(set(c.hash_recorded)))} |")
     L.append("")

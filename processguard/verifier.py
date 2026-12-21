@@ -398,6 +398,13 @@ class Verifier:
                 f.append(_fail("RANKING_NOT_REQUESTED", f"ranking verdict {m.group(0)!r} the request did not ask for "
                                                         f"({goal}): {sent[:120]}", goal=obj or ""))
                 break
+        # a ranking row the explainer was not given is not cited either, in a placeholder or a claim reference (the
+        # report and its provenance appendix leave those rows out)
+        for cid in sorted(self.referenced(expl, " ".join(seg["text"] for s in expl["sections"] for seg in s["segments"]))):
+            c = self.claims.get(cid)
+            if c is not None and c.type == "ranking" and c.metric_id != obj:
+                f.append(_fail("RANKING_NOT_REQUESTED", f"{cid} ranks {c.metric_id}, which the request did not ask to rank "
+                                                        f"({goal})", claim_id=cid, goal=obj or ""))
         for a in expl.get("assertions", []):
             c = self.claims.get(a.get("claim_ref"))
             if a.get("kind") == "ranks_best" and c is not None and c.type == "ranking" and c.metric_id != obj:
