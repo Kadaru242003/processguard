@@ -17,8 +17,16 @@ HEADLINES = {
     "COMPARISON_ONLY": "Comparison of tested scenarios (no constraints selected).",
 }
 # Dec 21 (intent): the user chose to leave a part of the question out, so the answer never reads as the answer to all of it
-PARTIAL_PREFIX = ("Partial answer: part of your question was left out by your choice and was not checked, so this does not "
-                  "answer the whole question. ")
+PARTIAL_PREFIX = "Partial answer: "
+
+
+def partial_prefix(req) -> str:
+    """The first sentence of a partial answer. It names what was left out, wherever the headline is shown."""
+    from .completeness import _q
+    parts = [f'"{_q(n.text).rstrip(".")}"' for n in req.excluded_clauses if n.text]
+    what = " and ".join([", ".join(parts[:-1]), parts[-1]] if len(parts) > 1 else parts) or "part of your question"
+    was = "were" if len(parts) > 1 else "was"
+    return f"{PARTIAL_PREFIX}{what} {was} left out by your choice and not checked, so this does not answer the whole question. "
 
 
 def _checked_limits(headline: str) -> str:
@@ -143,7 +151,7 @@ def decide_outcome(req: AnalysisRequest, results: dict, materiality=None) -> Out
                 o = Outcome("FEASIBLE_TIE", HEADLINES["FEASIBLE_TIE"].format(objective=m), feas,
                             tied=cmp_["tied_with_best"])
     if req.excluded_clauses:
-        o.headline = PARTIAL_PREFIX + _checked_limits(o.headline)
+        o.headline = partial_prefix(req) + _checked_limits(o.headline)
     # flags
     if "evaluate_constraints" in results:
         for r in results["evaluate_constraints"].output["rows"]:

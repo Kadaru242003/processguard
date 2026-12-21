@@ -236,19 +236,20 @@ class Orchestrator:
         clar = interp.get("clarifications") or []
         if "form" in answers and any(c.get("failures") for c in clar):
             # the reader's output could not be validated, so there is no reading to add the answer to: the fixed grammar
-            # reads the question again and every part it cannot read is asked about, never dropped
-            interp = self._with_ledger(grammar_interpret(text), text)
+            # reads the question again and every part it cannot read is asked about, never dropped. What the user has
+            # decided so far belongs to the user, not to the reader, so it is carried over (Dec 21, review 2)
+            interp = self._with_ledger(clauses.rebase(interp, grammar_interpret(text), text), text)
         rest = {k: v for k, v in answers.items() if k != "form"}
         if rest:
             interp = apply_clarifications(interp, rest, text)
         if "form" in answers:
             interp = clauses.apply_form(interp, answers["form"], text)
-            # a value the data cannot take (out of range, two limits that contradict each other, an unknown scenario) is
-            # refused here, so the reading and what was settled earlier stay as they were
-            rep = validate(self.cat, interp, text)
-            bad = [f["message"] for c in rep.checks if c["rule"] in ("R4", "R5") for f in c["failures"]]
-            if rep.status == "invalid" and bad:
-                raise RequestValidationError("; ".join(bad))
+        # a value the data cannot take (out of range, two limits that contradict each other, an unknown scenario) is
+        # refused here, whichever way it was given, so the reading and what was settled earlier stay as they were
+        rep = validate(self.cat, interp, text)
+        bad = [f["message"] for c in rep.checks if c["rule"] in ("R4", "R5") for f in c["failures"]]
+        if rep.status == "invalid" and bad:
+            raise RequestValidationError("; ".join(bad))
         return interp
 
     def _with_ledger(self, interp: dict, text: str) -> dict:

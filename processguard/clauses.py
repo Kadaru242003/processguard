@@ -32,7 +32,7 @@ ACTIONS = ("limit", "goal", "exclude")
 CRITERION = "mention"
 
 _ENERGY = ("AE", "PE", "ME", "energy_subtotal_AE_PE_ME", "OCI")
-_BREAK = re.compile(r"[;?!\n]|\.(?!\d)|,(?!\d)|\b(?:and|or|but|while|whilst|unless|provided(?: that)?|as long as|so long as|"
+_BREAK = re.compile(r"[;?!\n]|:(?!\d)|\.(?!\d)|,(?!\d)|\b(?:and|or|but|while|whilst|unless|provided(?: that)?|as long as|so long as|"
                     r"plus|then|though|although|except|assuming|given that)\b", re.I)
 _MORE = r"(?:exceed\w*|above|over|more|higher|greater|beyond|longer)"
 _LESS = r"(?:below|under|less|fewer|lower|shorter)"
@@ -138,13 +138,7 @@ def _tracks(item: dict, a: int | None, b: int | None, text: str) -> bool:
 def register(items: list[dict], text: str, kind: str, a: int | None, b: int | None, question: str = "") -> dict:
     """Add one unread part, or return the item that already tracks it. Never removes or reopens an item."""
     for it in items:
-        if kind in SCENARIO_KINDS or it["kind"] in SCENARIO_KINDS:
-            if kind in SCENARIO_KINDS and it["kind"] in SCENARIO_KINDS:
-                return it
-            continue
-        if kind == CRITERION or it["kind"] == CRITERION:
-            if kind == it["kind"]:
-                return it
+        if (kind in SCENARIO_KINDS) != (it["kind"] in SCENARIO_KINDS):
             continue
         if _tracks(it, a, b, text):
             return it
@@ -155,11 +149,23 @@ def register(items: list[dict], text: str, kind: str, a: int | None, b: int | No
     return it
 
 
+def _criteria(text: str, found: list[tuple]) -> list[tuple[int, int]]:
+    """The parts that say what to choose by when no quantity is named ("which is gentler on fish and which is nicer to
+    operate" is two), each on its own. Parts already found as unread are not repeated."""
+    from .interpret import instruction_spans, quoted_spans
+    skip = list(instruction_spans(text)) + list(quoted_spans(text))
+    return [(a, b) for a, b in pieces(text, 0, len(text)) if completeness.criterion_words(text[a:b])
+            and not any(x < b and a < y for x, y in skip)
+            and not any(f[1] is not None and f[1] < b and a < f[2] for f in found)]
+
+
 def collect(interp: dict, text: str, clar: list[dict], trusted_spans, described) -> list[dict]:
-    """The ledger after this reading: every earlier item, plus every unread part found now."""
+    """The ledger after this reading: every earlier item, plus every unread part found now. `described`: (start, end) of
+    each scenario the question refers to without a stored id."""
     items = [dict(i) for i in ledger(interp)]
     injected = _instruction_ranges(text)
-    ref_ranges = [r for r in (_find(text, d) for d in described) if r]
+    ref_ranges = list(described)
+    criterion = None
     trusted_spans = list(trusted_spans) + [i["text"] for i in items if i["kind"] == "note" and i["start"] is not None]
     found: list[tuple] = []       # (kind, start, end, question)
     for c in clar:
@@ -169,8 +175,16 @@ def collect(interp: dict, text: str, clar: list[dict], trusted_spans, described)
         if kind == "clause" or (kind == "number" and "pending" in c):
             continue    # the guards' own questions list several parts; those are found below, one by one
         r, question = _find(text, c.get("source_span") or ""), c.get("question", "")
-        if r is None or kind in SCENARIO_KINDS or kind == CRITERION:
-            found.append((kind, *(r or (None, None)), question))
+        if kind in SCENARIO_KINDS:     # one entry for each scenario the question refers to and the data does not hold
+            missing = [_find(text, n) for n in (c.get("pending") or {}).get("missing") or ()]
+            refs = [x for x in missing if x] + ref_ranges or [r or (None, None)]
+            found += [(kind, *x, question) for x in dict.fromkeys(refs)]
+            continue
+        if kind == CRITERION:
+            criterion = question
+            continue
+        if r is None:
+            found.append((kind, None, None, question))
             continue
         inside = next(((x, y) for x, y in injected if x <= r[0] < y), None)
         if inside:      # all of the instruction-like text is one part: none of it was applied
@@ -189,6 +203,14 @@ def collect(interp: dict, text: str, clar: list[dict], trusted_spans, described)
     for a, b, _ in completeness.unaccounted_number_spans(text, bare, trusted_spans):
         if not any(x <= a and b <= y for x, y in ref_ranges):   # else part of a scenario reference with its own item
             found.append(("number", *piece(text, a, b), ""))
+    if criterion is not None:       # what to choose by names no quantity: each part that says so needs its own goal
+        parts = _criteria(text, found)
+        # a part the guards found that only says what to choose by is a criterion too, so a goal can settle it
+        found = [(CRITERION if f[0] == "clause" and completeness.criterion_words(text[f[1]:f[2]])
+                  and completeness.chooses(text[f[1]:f[2]]) else f[0], *f[1:]) for f in found]
+        found += [(CRITERION, a, b, criterion) for a, b in parts]
+        if not any(f[0] == CRITERION for f in found) and not any(i["kind"] == CRITERION for i in items):
+            found.append((CRITERION, None, None, criterion))
     for kind, a, b, question in sorted(found, key=lambda f: (f[1] is None, f[1] or 0, f[2] or 0)):
         register(items, text, kind, a, b, question)
     return items
@@ -429,9 +451,11 @@ def apply_form(interp: dict, form: dict, text: str) -> dict:
         if not (isinstance(old, dict) and old.get("metric") == form["objective"]):
             new["objective"] = {"metric": form["objective"], "direction": "minimize", "source_span": "form",
                                 "origin": "form"}
-        for it in items:
-            if it["status"] == OPEN and it["kind"] == CRITERION:
-                _settle(it, "goal", goal=form["objective"])
+        # one goal answers one criterion. With several still open ("gentler on fish", "nicer to operate") it does not say
+        # which it stands for, so each is decided by name
+        crit = [it for it in items if it["status"] == OPEN and it["kind"] == CRITERION]
+        if len(crit) == 1 and not any(d.get("action") == "goal" for d in decisions.values() if isinstance(d, dict)):
+            _settle(crit[0], "goal", goal=form["objective"])
     if form.get("config_id"):
         old = interp.get("config_id")
         if old and old != form["config_id"] and (interp.get("selection_origin") or {}).get("config_id") != "form":
@@ -440,6 +464,7 @@ def apply_form(interp: dict, form: dict, text: str) -> dict:
         new["selection_origin"] = {**(new.get("selection_origin") or {}), "config_id": "form"}
     if form.get("priority_order"):
         new["priority_order"] = form["priority_order"]
+        new["selection_origin"] = {**(new.get("selection_origin") or {}), "priority_order": "form"}
 
     # 3. a limit given without naming an item settles an item only when it is the limit that item states; each limit
     # settles at most one, and a limit that was already read from the question (the builder sends it back) settles none
@@ -487,7 +512,9 @@ def apply_form(interp: dict, form: dict, text: str) -> dict:
         new[KEY] = items
     # the builder questions are rebuilt from the ledger by the validator; a question about which quantity to rank is
     # answered by a goal; every other question stays
+    limited = {c["metric"] for c in added}      # "what maximum should apply?" is answered by a limit on that quantity
     new["clarifications"] = [c for c in interp.get("clarifications") or [] if c.get("field") != "form" and not (
+        str(c.get("field")).startswith("threshold:") and (c.get("pending") or {}).get("metric") in limited) and not (
         form.get("objective") and (c.get("pending") or {}).get("kind") in ("objective", CRITERION))]
     if form.get("objective"):
         for c in interp.get("clarifications") or []:
@@ -498,6 +525,52 @@ def apply_form(interp: dict, form: dict, text: str) -> dict:
                  or new["clarifications"]):
         raise RequestValidationError("leaving this part out leaves nothing to compute: set a limit or a goal, or ask a "
                                      "new question")
+    return new
+
+
+def rebase(old: dict, fresh: dict, text: str) -> dict:
+    """A new reading of the same question (`fresh`), with everything the user has decided so far carried over from the
+    reading it replaces (`old`). Only what a reader said is replaced:
+
+    - every ledger entry stays, with its id and status, so a part that was left out or settled is not reopened and a
+      part that is still open is still asked about;
+    - limits, a goal, scenarios, a configuration and a priority that the user set stay;
+    - where the user has decided about a part, or still has to, the new reading adds nothing for that part. A limit that
+      was left out does not come back because another reader can read it."""
+    items = [dict(i) for i in ledger(old)]
+    new = {**fresh, "constraints": [], "selection_origin": dict(fresh.get("selection_origin") or {})}
+    owned = [i for i in items if i.get("start") is not None]
+
+    def decided(span: str, brief: dict | None = None) -> bool:
+        r = _find(text, span)
+        for i in owned if r else ():
+            if i["start"] < r[1] and r[0] < i["end"]:
+                kept = (i.get("answer") or {}).get("limits") or ()
+                if brief is None or i["kind"] != "or_limits" or not any(brief == lim for lim in kept):
+                    return True
+        return False
+
+    mine = [dict(c) for c in old.get("constraints") or [] if isinstance(c, dict) and c.get("origin", "text") != "text"]
+    new["constraints"] = [c for c in fresh.get("constraints") or [] if not decided(c.get("source_span") or "", _brief(c))
+                          and not any(_key(c) == _key(m) for m in mine)] + mine
+    goal = old.get("objective")
+    if isinstance(goal, dict) and goal.get("origin", "text") != "text":
+        new["objective"] = goal
+    elif isinstance(fresh.get("objective"), dict) and decided(fresh["objective"].get("source_span") or ""):
+        new["objective"] = None
+    for k, origin in (old.get("selection_origin") or {}).items():
+        if origin == "form" and old.get(k):
+            new[k] = old[k]
+            new["selection_origin"][k] = "form"
+    if not new["selection_origin"]:
+        new.pop("selection_origin")
+    # a question the user has already answered is not asked again
+    answered = {c.get("source_span") for c in [*mine, goal if isinstance(goal, dict) else {}]
+                if c.get("origin") == "clarification"}
+    new["clarifications"] = [c for c in fresh.get("clarifications") or [] if c.get("source_span") not in answered or
+                             c.get("field") == "form"]
+    if items:
+        new[KEY] = items
     return new
 
 

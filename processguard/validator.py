@@ -381,7 +381,8 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                               "pending": {"kind": "mention"}})
     # fail-closed guard 2: a scenario described instead of named ("run seven", "the 150 percent aeration case") is
     # asked about, never mapped to a stored scenario and never left out of a comparison
-    described = completeness.described_scenarios(text)
+    refs = completeness.described_scenario_spans(text)
+    described = [d for _, _, d in refs]
     if described:
         guard_ask.append({"field": "form", "options": [], "source_span": described[0],
                           "question": f"The question refers to {', '.join(chr(34) + d + chr(34) for d in described)}, "
@@ -444,7 +445,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                                  f"{'is' if len(missing) == 1 else 'are'} not in this data. It holds "
                                  f"{completeness.current_ids().listed_and}. Please confirm the scenarios you mean in "
                                  "the structured builder.",
-                     "pending": {"kind": "scenarios", "named": sorted(pol["valid_ids"]) + missing,
+                     "pending": {"kind": "scenarios", "named": sorted(pol["valid_ids"]) + missing, "missing": missing,
                                  "would_run": sorted(pol["valid_ids"])}})
         f12.append({"code": "ASK_SOME_NAMED_SCENARIOS_MISSING", "message": ", ".join(missing)})
     for c in guard_ask:
@@ -464,7 +465,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     # open the user is asked and nothing is computed.
     earlier = clauses.ledger(interp)
     if would_compute or earlier or any(c.get("field") == "form" for c in clar):
-        items = clauses.collect(interp, text, clar, trusted_spans, described)
+        items = clauses.collect(interp, text, clar, trusted_spans, [r[:2] for r in refs])
         for it in items:    # a limit the user set for a part must be in the request; otherwise the part is still open
             for lim in (it.get("answer") or {}).get("limits") or ():
                 if req is not None and not any((c.metric, c.operator, c.value) ==

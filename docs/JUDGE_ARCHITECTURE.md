@@ -45,7 +45,7 @@ rules-only reader and DeepSeek reach the same verdict:
   metrics, or a pollutant with no statistic ("the least ammonia"), get a specific question instead of a guess.
 - **Exact ids:** as above; the user's confirmation in the structured builder answers it.
 - **Nothing dropped:** each part of a question that was not read is tracked on its own (`processguard/clauses.py`). A builder answer settles only the parts it addresses, and nothing is computed while one is open. A part can be left out only by the user's explicit choice, and the answer is then marked partial and quotes what was left out.
-- **Only what was asked:** the request decides which claims and wording an answer may use (`processguard/scope.py`). Without a goal, an explanation may use only a closed vocabulary, so a ranking nobody asked for is rejected however it is phrased.
+- **Only what was asked:** the request decides which claims and wording an answer may use (`processguard/scope.py`). Without a goal, an explanation may use only a closed vocabulary, so a ranking nobody asked for is rejected however it is phrased. With a goal, a sentence about a scenario's standing passes only when the verifier can read it and the computed order confirms it (`processguard/standing.py`).
 
 ## Evidence
 

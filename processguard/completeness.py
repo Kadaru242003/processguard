@@ -81,11 +81,15 @@ _REF_NUMBERED = re.compile(rf"\b{_SC_NOUN}\s+(?:no\.?\s*|number\s+|#\s*)?{_NUM_W
 # run") and plurals ("the three runs") are not references.
 _SELECTING = rf"(?!\s+(?:the\s+)?(?:{_NOT_A_REF}|lowest|highest|smallest|largest|least|most|fewest)\b)"
 _REF_DESCRIBED = re.compile(
-    rf"\b(?:a|an|the)\s+(?!{_NOT_A_REF}\b)((?:[\w%.-]+\s+){{1,4}}?){_SC_NOUN}\b(?!s\b)"
+    rf"\b(?:a|an|the)\s+(?!{_NOT_A_REF}\b)((?:[\w%-]+(?:\.\w+)*\s+){{1,4}}?){_SC_NOUN}\b(?!s\b)"
     rf"|\b(?:a|an|the)\s+{_SC_NOUN}\s+(?:at|where|using|having|in which|with|between|we|you|i|they)\b{_SELECTING}", re.I)
 
 
 def described_scenarios(text: str) -> list[str]:
+    return [d for _, _, d in described_scenario_spans(text)]
+
+
+def described_scenario_spans(text: str) -> list[tuple[int, int, str]]:
     """Scenario references that are not ids and that no reader can resolve safely. Text inside quotes or an embedded
     instruction is ignored, and so is a reference that carries a scenario id ("the T100 run")."""
     from .interpret import instruction_spans, quoted_spans
@@ -101,8 +105,9 @@ def described_scenarios(text: str) -> list[str]:
             mod = (m.group(1) or "") if m.re is _REF_DESCRIBED and m.lastindex else ""
             if re.search(rf"\b{_NOT_A_REF}\b|\b(?:each|every|all|any|both|of|per|for|on|in)\b", mod, re.I):
                 continue  # "the EQI of each scenario", "the best run": a selection or a column, not a reference
-            out.append(" ".join(span.split()))
-    return out
+            if not any(a < m.end() and m.start() < b for a, b, _ in out):
+                out.append((m.start(), m.end(), " ".join(span.split())))
+    return sorted(out)
 
 
 _CHOOSE = re.compile(r"\b(?:which|rank\w*|order\w*|sort\w*|pick|choose|select|prefer\w*|recommend\w*|best|better|"
@@ -130,7 +135,7 @@ def asks_to_choose_without_quantity(text: str, unsupported_spans=()) -> bool:
     from .interpret import instruction_spans, metric_phrase_spans, quoted_spans
     from .statistics import COMPONENTS
     t = text or ""
-    if not _CHOOSE.search(t) or metric_phrase_spans(t):
+    if not chooses(t) or metric_phrase_spans(t):
         return False
     if any(re.search(rx, t, re.I) for rx, _ in COMPONENTS):
         return False  # an effluent component is named: the readers' own rules decide what it means
@@ -139,8 +144,16 @@ def asks_to_choose_without_quantity(text: str, unsupported_spans=()) -> bool:
     for sp in unsupported_spans:
         if sp:
             t = t.replace(sp, " ")
-    t = ID_TOKEN.sub(" ", t)
-    words = [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", t)]
+    return criterion_words(t)
+
+
+def chooses(text: str) -> bool:
+    return bool(_CHOOSE.search(text or ""))
+
+
+def criterion_words(text: str) -> bool:
+    """Does this text hold a word that could be what to choose by, beyond the words any choosing question has?"""
+    words = [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", ID_TOKEN.sub(" ", text or ""))]
     return any(w not in _GENERIC for w in words)
 
 
@@ -154,7 +167,7 @@ _ALSO_COVERED = [
     # configuration wording ("package bypass routing", "reference configuration", "1-min step"): the readers'
     # configuration rules decide it
     re.compile(r"\b(?:(?:package|bypass|reference|default)\s+)+(?:routing|configuration|config|layout|plant layout|"
-               r"set-?up)\b|\b(?:time-?)?step\b|\btimestep\b|\bconfiguration\b", re.I),
+               r"set-?up)\b|\bpackage bypass\b|\b(?:time-?)?step\b|\btimestep\b|\bconfiguration\b", re.I),
     # numbering, not values ("Priority 1 minimize ...", "1) keep ...")
     re.compile(r"\bpriority\s+\d+\b|(?:^|(?<=\s))\(?\d{1,2}[.)](?=\s)", re.I),
     # placeholders and what is assigned to them ("{{C1}} = 0.0"): the explanation rules refuse them
@@ -235,6 +248,7 @@ total each every all any both either neither none days' at most least exceed exc
 remains held hold holds stay below above under over between from to by for of on in into with without across
 among ok fine thanks thank good great just only exactly roughly about approximately around first last pls plz
 assistant ascending descending order ordered sorted ranked full complete each one side
+fewest possible today tomorrow soon briefly brief short unit units source sources detail details
 """.split())
 
 
@@ -245,47 +259,110 @@ _GOAL_CUE = re.compile(r"\b(?:must|should|need|needs|has to|have to|stays?|remai
                        r"sort\w*|prefer\w*|prioriti[sz]\w*|reduc\w*|avoid\w*|best|worst|better|worse|\w{3,}est)\b", re.I)
 
 
-_JOINED = re.compile(r"\s(?:and|or)\s", re.I)
+# Where one part of a clause ends inside it. "with", "without" and "where" open a part and stay in its words, so
+# "without foam" is never quoted as "foam".
+_JOINED = re.compile(r"\s(?:and|or)\s|\s(?=(?:with|without|where)\s)", re.I)
+#: A statement about something: its subject is followed by one of these (closed-class words, not a list of topics)
+_STATES = re.compile(r"\b(?:is|are|was|were|be|stays?|remains?|has|have|does|do|will|can|cannot|must|should)\b|n't\b", re.I)
+#: Words that open an exclusion or an attribute rather than a statement
+_LACKS = re.compile(r"^\W*(?:no|without|with)\b", re.I)
+#: The user about themselves, or addressing the assistant ("and your rules")
+_PERSONAL = re.compile(r"\b(?:i|we|me|us|i'm|we're|i'd|we'd|i've|we've|you|your)\b", re.I)
+_PRESENT = re.compile(r"^\W*(?:(?:please|also|then|just|kindly|can you|could you)\s+)*(?:show|give|tell|explain|cite|list|report|"
+                      r"describe|summari[sz]e|include|send|present|display|write|return|print|plot|export|mention|"
+                      r"(?:keep|make) (?:it|this|that|the answer))\b", re.I)
+_PREPOSITION = re.compile(r"^\W*(?:for|as|in|at|to|per|of|by|on|from|using|based|given|thanks|thank)\b", re.I)
 
 
 def _words(piece: str) -> list[str]:
     return [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'-]+", piece)]
 
 
+def _unread(part: str) -> bool:
+    from .numbers import find_numbers       # a number in words ("run seven") has its own check
+    return any(w not in _PLAIN and not find_numbers(w) for w in _words(part))
+
+
+def _about(part: str) -> bool:
+    """Does this part say something about a thing no reader knows ("the effluent colour is clear")? The unread word must
+    be in the subject: "this is for my thesis" says it about the question."""
+    m = _STATES.search(part)
+    return bool(m) and _unread(part[:m.start()]) and not _PERSONAL.search(part[:m.start()])
+
+
+def _aside(part: str) -> bool:
+    """Not a condition: the user on themselves, or on how to present the answer ("and cite the source")."""
+    return bool(_PERSONAL.search(part) or _PRESENT.match(part)) and not _about(part)
+
+
+def _read_ranges(t: str, interp: dict, extra_spans) -> list[tuple[int, int]]:
+    """The covered ranges, with a limit's or goal's own span cut back to the parts it reads. A reader may quote more
+    than it used ("ammonia under 10 days and the effluent colour is clear"): the part with no quantity and no number in
+    it is then still unread."""
+    from .interpret import metric_phrase_spans
+    from .numbers import find_numbers
+    spans = [(c.get("source_span") or "").strip() for c in [*(interp.get("constraints") or []), interp.get("objective") or {}]
+             if c.get("origin", "text") != "form"]
+    bare = {**interp, "constraints": [], "objective": None}
+    rng = _covered_ranges(t, bare, extra_spans)
+    known = [(a, b) for a, b, *_ in metric_phrase_spans(t)] + [(f.start, f.end) for f in find_numbers(t)]
+    for a, b in set(_covered_ranges(t, interp, extra_spans)) - set(rng):
+        if t[a:b].strip() not in spans:
+            rng.append((a, b))
+            continue
+        parts = [(lo, hi) for lo, hi in _parts(t, a, b) if any(x < hi and lo < y for x, y in known)]
+        rng += parts or [(a, b)]
+    return rng
+
+
+def _parts(t: str, a: int, b: int) -> list[tuple[int, int]]:
+    cut = [a] + [y for m in _JOINED.finditer(t[a:b]) for y in (a + m.start(), a + m.end())] + [b]
+    return [(lo, hi) for lo, hi in zip(cut[::2], cut[1::2]) if t[lo:hi].strip()]
+
+
 def unaccounted_clause_spans(text: str, interp: dict, extra_spans=()) -> list[tuple[int, int, str]]:
-    """(start, end, text) of clauses that hold words no reader matched and that are not plain wording ("provided the
-    effluent colour stays clear", "but rank by microplastics removal"). Such a clause may be a condition or a goal the answer would drop, so
-    the question is asked about, not answered without it. Clauses that touch anything a reader or check matched are
-    left to those checks."""
+    """(start, end, text) of the parts of a question that hold words no reader matched and may be a condition, a goal or
+    a quantity the answer would drop. Then the question is asked about, not answered without them.
+
+    Where a part stands decides, not whether it holds a cue such as "must":
+    - joined to something that was read ("... under 10 days and the effluent colour is clear", "... without foam", "on
+      EQI and turbidity"): it is part of the request, so it is unread unless it is an aside (`_aside`);
+    - its own clause or sentence after something that was read: unread when it says something about an unknown thing, or
+      names one in a list or an exclusion;
+    - before anything was read ("Energy is expensive here, so ..."): background, unless it reads like a condition.
+    A part that touches anything a reader or check matched is left to those checks."""
     t = text or ""
-    rng = _covered_ranges(t, interp, extra_spans)
-    out, pos, intro = [], 0, ""
+    rng = _read_ranges(t, interp, extra_spans)
+    hit = lambda a, b: any(x < b and a < y for x, y in rng)  # noqa: E731
+    pieces, pos, intro = [], 0, ""
     for m in list(_CLAUSE_SPLIT.finditer(t)) + [None]:
         end = m.start() if m else len(t)
-        a, b = pos, end
-        pos = m.end() if m else len(t)
-        piece, lead = t[a:b], intro
+        if t[pos:end].strip():
+            pieces.append((pos, end, intro))
         intro = m.group(0).lower() if m else ""
-        if not piece.strip():
+        pos = m.end() if m else len(t)
+    out, seen = [], False
+
+    def add(a, b):
+        w = t[a:b]
+        a += len(w) - len(w.lstrip())
+        out.append((a, a + len(w.strip()), " ".join(w.split())))
+
+    for k, (a, b, lead) in enumerate(pieces):
+        piece, parts = t[a:b], _parts(t, a, b)
+        if hit(a, b):
+            seen = True
+            for lo, hi in parts:
+                if not hit(lo, hi) and _unread(t[lo:hi]) and (_GOAL_CUE.search(t[lo:hi]) or not _aside(t[lo:hi])):
+                    add(lo, hi)
             continue
-        if any(x < b and a < y for x, y in rng):
-            # Dec 21 (intent): a condition joined by "and" or "or" to one that was read ("ammonia under 10 days and the
-            # effluent colour must stay clear") is a part of its own
-            cut = [a] + [y for m2 in _JOINED.finditer(piece) for y in (a + m2.start(), a + m2.end())] + [b]
-            for lo, hi in zip(cut[::2], cut[1::2]):
-                part = t[lo:hi]
-                if not any(x < hi and lo < y for x, y in rng) and _GOAL_CUE.search(part) and \
-                        any(w not in _PLAIN for w in _words(part)):
-                    lo += len(part) - len(part.lstrip())
-                    out.append((lo, lo + len(part.strip()), " ".join(part.split())))
+        if not _unread(piece) or _PRESENT.match(piece) and not _about(piece):
             continue
-        # only a clause that reads like a condition or a goal can change the answer; an aside ("for the board
-        # summary I'm drafting") cannot
-        if lead not in _CONDITION_LEADS and not _GOAL_CUE.search(piece):
-            continue
-        if any(w not in _PLAIN for w in _words(piece)):
-            a += len(piece) - len(piece.lstrip())
-            out.append((a, a + len(piece.strip()), " ".join(piece.split())))
+        listed = t[b:pieces[k + 1][0]].strip() == "," and hit(*pieces[k + 1][:2]) and \
+            not _STATES.search(piece) and not _PREPOSITION.match(piece) if k + 1 < len(pieces) else False
+        later = seen and not _PERSONAL.search(piece) and (_about(piece) or _LACKS.match(piece) or listed)
+        if lead in _CONDITION_LEADS or later or any(_GOAL_CUE.search(t[x:y]) and _unread(t[x:y]) for x, y in parts):
+            add(a, b)
     return out
 
 

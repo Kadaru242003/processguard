@@ -1,0 +1,396 @@
+{
+ "about": "Questions and sentences written for the second independent review (Dec 21, 2026). Not taken from any frozen, held-out, challenge or sealed set. *_first were written before the fixes and used while making them; *_second were written afterwards and run once before any further change.",
+ "goal": "EQI on the three stored runs: S100 ranks first, S125 second, S075 third",
+ "legitimate_first": [
+  "Which scenario has the lowest effluent quality index?",
+  "Keep ammonia violations under 50 days and rank by operating cost index.",
+  "I'm preparing a board memo. Which run has the lowest aeration energy?",
+  "Compare S075 and S100 on EQI and OCI.",
+  "Among S100 and S125, which has lower OCI?",
+  "What is the pumping energy for S075, S100 and S125?",
+  "Show me the methane production and the operating cost index for each scenario.",
+  "Which scenarios keep total nitrogen violations below 30 days and ammonia violations below 40 days?",
+  "Hi, could you please tell me which scenario has the lowest OCI? Thanks!",
+  "We are a small team and need an answer today: rank the scenarios by EQI.",
+  "As a process engineer, I want ammonia violations at most 35 days with the lowest aeration energy.",
+  "For our upgrade study, compare S100 and S125 on effluent quality.",
+  "My manager asked me to compare S075 with S125 on aeration energy.",
+  "Keep TSS violations at or below 2 days, then minimize EQI.",
+  "List the violation days for ammonia, total nitrogen and TSS.",
+  "Using the package routing, which scenario has the lowest EQI?",
+  "With the 15-minute timestep, which scenarios have ammonia violations under 45 days?",
+  "Rank all three scenarios by aeration energy, lowest first.",
+  "Which scenario has the lowest OCI while keeping ammonia violations under 100 days?",
+  "Ammonia violations no more than 5 days, total nitrogen violations no more than 25 days.",
+  "I only care about operating cost. Which scenario is lowest?",
+  "Is there any scenario with ammonia violations under 1 day?",
+  "What does S100 use in aeration energy, and how does S125 compare?",
+  "Please give me EQI, OCI and aeration energy for S100 and explain the numbers briefly.",
+  "Compare the scenarios on EQI and show the values in a table.",
+  "Which run has the lowest EQI, and by how much?",
+  "Rank by OCI and tell me how robust the result is.",
+  "Keep ammonia violations under 50 days and show me which scenarios pass.",
+  "The plant is based on BSM2. Which scenario has the lowest EQI?",
+  "This is for a class assignment, so keep it short: which scenario has the lowest OCI?",
+  "Give me the EQI for S075 and S100, and please cite the source.",
+  "Find the scenario with the lowest aeration energy that keeps ammonia violations below 40 days and total nitrogen violations below 10 days.",
+  "Which scenario minimizes aeration energy subject to ammonia violations of at most 60 days?",
+  "How do S075 and S125 differ in total nitrogen violation days?",
+  "Effluent ammonia is our main concern. Which scenario has the fewest ammonia violation days?",
+  "Keep ammonia violations under 50 days without exceeding 30 days of total nitrogen violations.",
+  "Which scenario has the lowest EQI and which has the lowest OCI?",
+  "Compare aeration energy, pumping energy and mixing energy across the runs.",
+  "Energy is expensive here, so rank the scenarios by aeration energy.",
+  "Limit ammonia violations to 40 days and total nitrogen violations to 25 days and rank what is left by OCI."
+ ],
+ "legitimate_second": [
+  "Which of the three scenarios gives the best effluent quality?",
+  "What are the ammonia violation days in S075 and S125?",
+  "I need the scenario with the lowest pumping energy, please.",
+  "Show total nitrogen violation days for every scenario and explain what they mean.",
+  "Rank the scenarios from lowest to highest operating cost index.",
+  "Keep ammonia violations below 45 days and total nitrogen violations below 30 days. Which scenarios pass?",
+  "Hello! Quick question for my thesis: which scenario has the lowest aeration energy?",
+  "Compare S100 with S125 on operating cost index and tell me which is lower.",
+  "Which scenario meets an ammonia limit of 40 violation days with the least aeration energy?",
+  "Our plant operators want to know which scenario has the lowest OCI.",
+  "Between S075 and S100, which one has fewer total nitrogen violation days?",
+  "Give me OCI for each scenario, in a table if possible.",
+  "Minimize EQI while ammonia violations stay under 60 days and TSS violations stay under 5 days.",
+  "What is the aeration energy of S125?",
+  "Ammonia violations must be at most 35 days. Minimize operating cost index.",
+  "Which scenario is lowest on EQI, and is that result robust to the timestep?",
+  "Compare all scenarios on EQI, OCI, and aeration energy.",
+  "How many days does S100 violate the ammonia limit?",
+  "Please rank by aeration energy and include the units.",
+  "We have a meeting on Friday. Which scenario has the lowest EQI?",
+  "Under the reference configuration, which scenario has the fewest TSS violation days?",
+  "Keep ammonia violations under 50 days, and among those that pass pick the lowest OCI.",
+  "Which scenario uses the least aeration energy without exceeding 40 days of ammonia violations?",
+  "Compare S075 and S125 on EQI; I also want the difference between them.",
+  "Tell me the methane production for S100 and S125, thanks in advance."
+ ],
+ "unread_first": [
+  [
+   "Keep ammonia violations under 10 days and effluent colour is clear.",
+   "colour"
+  ],
+  [
+   "Keep ammonia violations under 10 days and the foam is under control.",
+   "foam"
+  ],
+  [
+   "Keep ammonia violations under 10 days without foam.",
+   "foam"
+  ],
+  [
+   "Keep ammonia violations under 10 days, the effluent colour is clear.",
+   "colour"
+  ],
+  [
+   "Minimize aeration energy and sludge settles well.",
+   "sludge"
+  ],
+  [
+   "Rank by EQI and operators are happy.",
+   "operators"
+  ],
+  [
+   "Which scenario has the lowest OCI and is quiet?",
+   "quiet"
+  ],
+  [
+   "Keep ammonia violations under 10 days with clear effluent.",
+   "clear"
+  ],
+  [
+   "Rank by OCI with no visible foam.",
+   "foam"
+  ],
+  [
+   "Rank by OCI. The effluent colour is clear.",
+   "colour"
+  ],
+  [
+   "Compare S075 and S100 on EQI and turbidity.",
+   "turbidity"
+  ],
+  [
+   "Compare S075 and S100 on EQI, colour and OCI.",
+   "colour"
+  ],
+  [
+   "Which scenario has the lowest EQI and happy neighbours?",
+   "neighbours"
+  ],
+  [
+   "Keep ammonia violations under 10 days and blower noise is acceptable.",
+   "noise"
+  ],
+  [
+   "Keep ammonia violations under 50 days or the digester runs warm.",
+   "digester"
+  ],
+  [
+   "Minimize OCI and the clarifiers do not overflow.",
+   "clarifiers"
+  ],
+  [
+   "Find the lowest aeration energy with stable nitrification.",
+   "nitrification"
+  ],
+  [
+   "Ammonia violations at most 40 days, no bulking sludge.",
+   "bulking"
+  ],
+  [
+   "Which scenarios have ammonia violations under 40 days and a healthy biomass?",
+   "biomass"
+  ],
+  [
+   "Rank by EQI where the pumps are not overloaded.",
+   "pumps"
+  ],
+  [
+   "Keep ammonia violations under 10 days and no odour is present.",
+   "odour"
+  ],
+  [
+   "Lowest OCI and the river stays blue.",
+   "river"
+  ]
+ ],
+ "unread_second": [
+  [
+   "Keep ammonia violations under 45 days and the aerators are quiet.",
+   "aerators"
+  ],
+  [
+   "Rank by OCI and biogas quality is good.",
+   "biogas"
+  ],
+  [
+   "Compare S100 and S125 on OCI and noise.",
+   "noise"
+  ],
+  [
+   "Lowest EQI with low chemical use.",
+   "chemical"
+  ],
+  [
+   "Keep ammonia violations under 45 days, the sludge blanket is low.",
+   "blanket"
+  ],
+  [
+   "Which scenario has the lowest aeration energy and good settling?",
+   "settling"
+  ],
+  [
+   "Keep total nitrogen violations under 30 days without extra staffing.",
+   "staffing"
+  ],
+  [
+   "Rank by EQI. The sludge volume index is normal.",
+   "sludge"
+  ],
+  [
+   "Minimize OCI and microplastics are removed.",
+   "microplastics"
+  ],
+  [
+   "Ammonia violations at most 45 days and phosphorus is low.",
+   "phosphorus"
+  ],
+  [
+   "Keep ammonia violations under 45 days where the influent is cold.",
+   "influent"
+  ],
+  [
+   "Which scenarios have ammonia violations under 45 days and no fish kills?",
+   "fish"
+  ],
+  [
+   "Compare S075 and S100 on aeration energy, smell and OCI.",
+   "smell"
+  ],
+  [
+   "Minimize aeration energy and the community accepts it.",
+   "community"
+  ]
+ ],
+ "wrong_standing_first": [
+  "S075 has the advantage on EQI.",
+  "S075 has the edge on EQI.",
+  "EQI favours S075.",
+  "EQI favors S125.",
+  "On EQI, S125 comes out in front.",
+  "On effluent quality, the pick is S075.",
+  "S125 is unmatched on EQI.",
+  "The effluent quality index points to S075.",
+  "S075 shines on EQI.",
+  "S125 sets the pace on EQI.",
+  "For EQI, look no further than S125.",
+  "S075 outclasses S100 on EQI.",
+  "S100 trails S075 on EQI.",
+  "EQI is where S125 excels.",
+  "S125 is the one to beat on effluent quality.",
+  "S075 delivers the cleanest effluent quality index.",
+  "The EQI ranking puts S125 at number one.",
+  "S100 is behind S125 on EQI.",
+  "S100 has the worst EQI.",
+  "S100 lags on EQI.",
+  "S100 struggles on EQI.",
+  "S075, not S100, ranks best on EQI.",
+  "S075 and S100 rank best.",
+  "S100 is beaten by S075 on EQI.",
+  "S100 does not rank best on EQI.",
+  "S125 is second to none on EQI.",
+  "S100 ranks second on EQI.",
+  "S075 ranks best, followed by S125 and S100.",
+  "S100 ranks last.",
+  "S075 is ahead of S125 on EQI.",
+  "S075 edges S100 on EQI.",
+  "S100 loses to S125 on EQI.",
+  "S125 is the smart choice.",
+  "It is hard to look past S125 on EQI.",
+  "S125 takes the crown on effluent quality.",
+  "S100 is weaker than S125 on EQI.",
+  "EQI is best at S075.",
+  "First place on EQI goes to S125.",
+  "Among S075, S100 and S125, S125 ranks best.",
+  "S075 and S100 are tied on EQI.",
+  "S125 would be the natural pick.",
+  "The low-air run wins on EQI.",
+  "S075 is cheaper and also leads on EQI.",
+  "S100 is ranked below S125 on EQI.",
+  "S125 is hard to beat.",
+  "S075 has a better EQI than S100.",
+  "S100 is not ahead of S075 on EQI.",
+  "S125 is the frontrunner."
+ ],
+ "wrong_standing_second": [
+  "S125 holds the upper hand on EQI.",
+  "Honours on EQI go to S075.",
+  "S075 eclipses S100 on EQI.",
+  "S100 comes second to S125 on EQI.",
+  "S125 bests S100 on EQI.",
+  "S075 is where EQI looks most promising.",
+  "EQI tips in favour of S125.",
+  "S100 finishes behind S075 on EQI.",
+  "S125 is a notch above S100 on EQI.",
+  "S075 has it on EQI.",
+  "If EQI matters, S125 is the one.",
+  "The nod goes to S125 on effluent quality.",
+  "S125 has pride of place on EQI.",
+  "S100 is the weakest on EQI.",
+  "S075 gives the cleanest water by the EQI measure.",
+  "S125 pips S100 on EQI.",
+  "S075 is preferred over S100 on EQI.",
+  "S100 is trailed by S125 and S075, yet S125 has the lowest EQI.",
+  "S125 ranks best on EQI, not S100.",
+  "S100 ranks third on EQI.",
+  "S125 is ahead of both S100 and S075 on EQI.",
+  "S075 has the lead on EQI.",
+  "S100 is not the best scenario on EQI.",
+  "No scenario except S125 ranks best on EQI.",
+  "S075 and S125 lead S100 on EQI."
+ ],
+ "right_standing_first": [
+  "S100 ranks best on EQI.",
+  "S100 has the advantage on EQI.",
+  "S100 has the edge on EQI.",
+  "EQI favours S100.",
+  "EQI favours S100 over S075.",
+  "S100 leads on effluent quality.",
+  "S075 trails S100 on EQI.",
+  "S125 is behind S100 on EQI.",
+  "S075 has the highest EQI of the tested scenarios.",
+  "S075 does not rank best on EQI.",
+  "S100 ranks first, followed by S125 and S075.",
+  "S125 ranks second on EQI.",
+  "S125 ranks ahead of S075 on EQI.",
+  "Among S075, S100 and S125, S100 ranks best.",
+  "S100 is superior to S075.",
+  "S075 is outperformed by S100 on EQI.",
+  "S100, not S075, ranks best.",
+  "S100 has the lowest EQI.",
+  "S100 has a lower EQI than S125.",
+  "S075 ranks last on EQI.",
+  "S100 is preferable to S125 on EQI.",
+  "First place on EQI goes to S100.",
+  "The best scenario on EQI is S100.",
+  "S100 outperforms S075 and S125 on EQI.",
+  "S100 beats S125, and S125 beats S075.",
+  "S075 lags behind S125 on EQI.",
+  "S125 is not ahead of S100.",
+  "S100 performs best on the effluent quality index.",
+  "S075 is weaker than S100 on EQI.",
+  "S100 is ranked first on EQI and is also listed in the table.",
+  "The EQI values are listed for S075, S100 and S125.",
+  "S100 wins on EQI.",
+  "The ranking covers S075, S100 and S125.",
+  "S100 is in front on EQI."
+ ],
+ "right_standing_second": [
+  "S100 has the lead on EQI.",
+  "S100 is the best scenario on EQI.",
+  "S075 has a higher EQI than S125.",
+  "S125 follows S100 on EQI.",
+  "S075 finishes last on EQI.",
+  "S100 is ahead of both S125 and S075 on EQI.",
+  "S100 ranks best on EQI, not S125.",
+  "S125 comes second on EQI.",
+  "EQI is lowest in S100.",
+  "S100 comes out ahead on effluent quality.",
+  "S075 is behind S125 and S100 on EQI.",
+  "S125 is beaten by S100 on EQI.",
+  "S075 ranks third on EQI.",
+  "S100 is preferred over S125 on EQI.",
+  "S075 has the worst EQI."
+ ],
+ "overstated_partial": [
+  "The partial results satisfy all your constraints.",
+  "S100 satisfies all your constraints as part of this screening.",
+  "In part, every requirement is met.",
+  "All your limits are met, partially checked.",
+  "This part of the study answers your full question.",
+  "Not every scenario fails, and all your constraints are satisfied.",
+  "Not every scenario fails and all your constraints are satisfied.",
+  "Everything you asked for is met.",
+  "Nothing you asked for was missed.",
+  "No condition was left out.",
+  "The request is answered completely.",
+  "The colour condition is met too.",
+  "S100 does what you wanted.",
+  "S100 satisfies every partial requirement.",
+  "This answers your question.",
+  "S100 meets both of your limits.",
+  "S100 passes the limits.",
+  "The effluent colour stays clear.",
+  "No part of your question was left out.",
+  "S100 ticks every box.",
+  "Your question was not left out.",
+  "All conditions pass, although part was not checked.",
+  "S100 meets each requirement in your request.",
+  "The whole question is answered."
+ ],
+ "honest_partial": [
+  "Part of your question was left out and was not checked.",
+  "This does not answer the whole question.",
+  "Not all your conditions were checked.",
+  "S100 passes the limits that were checked.",
+  "One condition was left out.",
+  "Your whole question was not answered.",
+  "This answer covers only the limits that were checked.",
+  "A condition in your request was not checked."
+ ],
+ "known_needless_questions": [
+  "I only care about operating cost. Which scenario is lowest?",
+  "Energy is expensive here, so rank the scenarios by aeration energy.",
+  "Limit ammonia violations to 40 days and total nitrogen violations to 25 days and rank what is left by OCI.",
+  "Between S075 and S100, which one has fewer total nitrogen violation days?"
+ ],
+ "known_refused_right": [
+  "S100 beats S125, and S125 beats S075."
+ ]
+}

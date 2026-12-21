@@ -78,11 +78,12 @@ narrow narrows identify identifies confirm confirming meaning reflecting reflect
 alongside candidate candidates carry carries evaluates even example making make makes yield yields yielding impose imposes
 operator sole unique quantified warrant monitoring noting sense non-zero notable assessments defining leaving inspection
 moving definitions count counts current either needs need top-priority inconclusive becomes possible claimed
+means mean misses miss missed treat recommend simply explains choosing meaningful alone
 """.split()
 _DENIED_WORDS = set("rank ranks ranked ranking rankings best first ahead top winner winners preferred recommended overall "
                     "order ordered called singled out picked chosen tied identified declared single".split())
 _PHRASES = re.compile(
-    r"\bpriority order(?:ing)?\b|\bone (?:of|scenario|constraint|limit|metric)\b|\brather than\b|\b(?:less|fewer|more|lower|higher)(?: violation days)? than (?:the|a|its|this) "
+    r"\bpriority order(?:ing)?\b|\bone (?:of|scenario|constraint|limit|metric|condition|part)\b|\brather than\b|\b(?:less|fewer|more|lower|higher)(?: violation days)? than (?:the|a|its|this) "
     r"(?:threshold|limit)\b|\b(?:less|more)(?: [\w()-]+){0,5} than (?:the|its) limit allows\b|\b(?:values?|results?|listed|shown|given|reported)\s+(?:listed\s+|shown\s+)?(?:below|above)\b|"
     r"\bunder (?:the|this) (?:one-minute|fifteen-minute|(?:1|15)-minute|requested|same|selected|uploaded)?\s*[\w-]*\s*[\w-]*\s*"
     r"configuration\b|\bas well as\b|\bin addition\b|\bat least one\b|\bpart of the robustness check\b|"
@@ -162,14 +163,15 @@ def clauses_of(sentence: str) -> list[str]:
     return [c for c in _CLAUSES.split(sentence) if c and c.strip()]
 
 
-def violation(sentence: str, scope: str, ids_rx, comparative_ok) -> str | None:
+def violation(sentence: str, scope: str, ids_rx, comparative_ok, also=frozenset()) -> str | None:
     """The first wording in this sentence that the scope does not allow, or None. `comparative_ok(sentence)`: is this a
-    comparison of two named scenarios on a named quantity, which rule V6 can check against the results?"""
+    comparison of two named scenarios on a named quantity, which rule V6 can check against the results? `also`: words
+    allowed for this answer beside the vocabulary (a partial answer says what was left out)."""
     over = _ONE_OVER_ANOTHER.search(ids_rx.sub("#", _PH.sub(" ", sentence)))
     if over:
         return over.group(1)
     for clause in clauses_of(sentence):
-        bad = unknown_words(clause, scope, ids_rx, denied=is_denial(clause, ids_rx))
+        bad = [w for w in unknown_words(clause, scope, ids_rx, denied=is_denial(clause, ids_rx)) if w not in also]
         if scope != VALUES and not ids_rx.search(sentence):
             bad = [w for w in bad if w not in TOPIC]
         if scope != VALUES and bad and all(CHECKED.fullmatch(w) for w in bad) and comparative_ok(sentence):
