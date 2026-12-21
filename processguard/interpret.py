@@ -96,11 +96,17 @@ def _build_unsupported_patterns(ids):
                           r"|" + FORECAST +
                           # Dec 18: quantities the stored runs do not hold are declined by name, never dropped
                           # silently ("Which scenario keeps phosphorus under 1 mg/L?" used to return a plain table)
-                          r"|\bphosph\w*|\bpH\b|\bmethane\b|\bbiogas\b|\bodou?rs?\b|\bnitrous oxide\b|\bN2O\b"
+                          r"|\bphosph\w*|\bpH\b|\bmethane\b(?!\s+(?:production|produced|output|yield)\b)|\bbiogas\b|\bodou?rs?\b|\bnitrous oxide\b|\bN2O\b"
                           r"|\bCO2\b|\bcarbon (?:footprint|emissions?)\b|\bgreenhouse\b|\balkalinity\b|\bchlorine\b"
                           r"|\bE\.? ?coli\b|\bpathogens?\b|\bcoliforms?\b"
                           # Dec 18 (adversarial O04): chemical dosing and its cost are not modeled
                           r"|\b(?:ferric(?: chloride)?|alum|polymer|coagulants?|flocculants?)\b[^.?!;]{0,40}"
+                          # Sprint Dec 21: the stored runs hold whole-window results only; weather periods are not
+                          # separable ("during wet weather and storm events")
+                          r"|\b(?:wet|dry|rainy?|stormy?) weather\b|\bstorm (?:events?|periods?|flows?|conditions)\b"
+                          r"|\bduring (?:the )?(?:storms?|rain(?:fall)?|rain events?|wet periods?|dry periods?)\b"
+                          r"|\b(?:in|during|over|for|across) (?:the |each )?(?:winter|summer|spring|autumn|fall|wet season|dry season|"
+                          r"cold (?:months|season)|warm (?:months|season))\b|\bseasonal(?:ly)?\b|\bper month\b|\bmonthly\b"
                           r"|\bchemical (?:costs?|dos\w*|usage|use|consumption|addition)\b[^.?!;]{0,40}"),
     ]
 

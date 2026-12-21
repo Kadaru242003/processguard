@@ -230,14 +230,15 @@ class Adapter(unittest.TestCase):
                          ["d", "d", "kWh/d", "g/m3", "", None])
 
     def test_scenarios_and_configuration_must_be_stated(self):
-        t = "Compare S75 and S125 at 15-minute resolution with reference routing."
-        interp, rep = run(t, model_out(scenarios={"ids": ["S075", "S125"], "source_span": "S75 and S125"},
+        # Sprint Dec 21: ids must be written exactly ("S75" for S075 is now asked about), so this test writes S075
+        t = "Compare S075 and S125 at 15-minute resolution with reference routing."
+        interp, rep = run(t, model_out(scenarios={"ids": ["S075", "S125"], "source_span": "S075 and S125"},
                                        configuration={"config_id": "ref_15min",
                                                       "source_span": "15-minute resolution with reference routing"},
                                        comparison_requested=True))
         self.assertEqual(rep.status, "valid", rep.failures())
         self.assertEqual((rep.request.scenario_ids, rep.request.config_id), (("S075", "S125"), "ref_15min"))
-        _, rep = run(t, model_out(scenarios={"ids": ["S100"], "source_span": "S75 and S125"}))
+        _, rep = run(t, model_out(scenarios={"ids": ["S100"], "source_span": "S075 and S125"}))
         self.assertEqual(rep.status, "invalid")
         _, rep = run(t, model_out(configuration={"config_id": "pkg_15min",
                                                  "source_span": "15-minute resolution with reference routing"}))
@@ -265,8 +266,10 @@ class Adapter(unittest.TestCase):
     def test_objective_wording_is_never_dropped(self):
         t = "Which scenario has the lowest ammonia violation time?"
         interp, rep = run(t, model_out(comparison_requested=True))
-        self.assertEqual(rep.status, "needs_clarification")
+        # Sprint Dec 21: the wording is still never dropped; the shared step now reads the goal it names, for every
+        # reader, instead of asking (the model returned no goal here)
         self.assertEqual(interp["clarifications"][0]["field"], "objective")
+        self.assertEqual((rep.status, rep.request.objective.metric), ("valid", "viol_days_SNH"))
 
     def test_every_constraint_field_survives(self):
         t = ("Using package routing at the 15-minute step, keep total nitrogen violations at most 25 days and "

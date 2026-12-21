@@ -104,6 +104,11 @@ def decide_outcome(req: AnalysisRequest, results: dict, materiality=None) -> Out
         o = Outcome("COMPARISON_ONLY", HEADLINES["COMPARISON_ONLY"], list(req.scenario_ids))
         if req.objective is not None and "compare_scenarios" in results:
             _bounded(o, req, results, materiality)
+        elif req.objective is None and req.extra_metrics:
+            # Sprint Dec 21: a lookup states what was looked up; the values are listed under "Requested values"
+            labels = [f"{METRICS[m].label} ({m})" if METRICS[m].label != m else m for m in req.extra_metrics]
+            o.headline = (f"Requested values for {_join(req.scenario_ids)}: {_join(labels)}. Each value is listed "
+                          "below as the data gives it, with its source; nothing was ranked.")
     else:
         feas = results["evaluate_constraints"].output["feasible_set"]
         if not feas:
@@ -149,14 +154,43 @@ def _bounded(o: Outcome, req: AnalysisRequest, results: dict, materiality) -> No
     c["metric"] = m
     o.comparison = c
     label = f"{METRICS[m].label} ({m})" if METRICS[m].label != m else m
+    if c["status"] in ("WINNER", "TIE") and c["better"] == "lower":
+        # Sprint Dec 21: the full order, lowest first (lower is better), and the highest value when the question
+        # asked for it. Ties keep their tie; the order only lists the scenarios by value.
+        c["order"] = c.get("order") or sorted(sids, key=lambda s: (c["values"][s], s))
+        c["highest"] = c["order"][-1]
+        top = c["values"][c["highest"]]
+        c["highest_tied"] = [s for s in reversed(c["order"])
+                             if abs(c["values"][s] - top) <= materiality(m, c["values"][s], top)]
+    disp = getattr(req, "display_order", "") or ""
     if c["status"] == "WINNER":
         o.best = c["winner"]
         o.headline = BOUNDED_HEADLINES["WINNER"].format(scen=_join(sids), s=c["winner"], label=label,
                                                         word=c["better"] if len(sids) == 2 else
                                                         {"lower": "lowest", "higher": "highest"}[c["better"]])
+        if disp in ("highest", "both") and len(c.get("highest_tied") or []) > 1:
+            o.headline += (f" At the high end, {_join(c['highest_tied'])} are tied on {label} within the materiality "
+                           "threshold.")
+        elif disp in ("highest", "both") and c.get("highest") and c["highest"] != c["winner"]:
+            hi_word = "higher" if len(sids) == 2 else "highest"
+            if disp == "highest":
+                o.headline = (f"Of the scenarios compared ({_join(sids)}), {c['highest']} has the {hi_word} {label}. "
+                              f"Lower is better, so {c['winner']} ranks first. Only these tested scenarios were ranked.")
+            else:
+                o.headline = (f"Of the scenarios compared ({_join(sids)}), {c['winner']} has the "
+                              f"{'lower' if len(sids) == 2 else 'lowest'} {label} and {c['highest']} the {hi_word} "
+                              "(lower is better). Only these tested scenarios were ranked; this is not a global best.")
     elif c["status"] == "TIE":
         o.tied = list(c["tied"])
         o.headline = BOUNDED_HEADLINES["TIE"].format(scen=_join(sids), label=label)
+        if len(c["tied"]) < len(sids):   # Sprint Dec 21: only the tied scenarios are called tied
+            o.headline = (f"Of the scenarios compared ({_join(sids)}), {_join(c['tied'])} are tied for the lowest "
+                          f"{label} within the materiality threshold; no single scenario is ranked first.")
+        if disp in ("highest", "both") and c.get("highest_tied") and \
+                not set(c["highest_tied"]) & set(c["tied"]):
+            hi = c["highest_tied"]
+            o.headline += (f" {_join(hi)} {'has' if len(hi) == 1 else 'are tied for'} the highest {label} (lower is "
+                           "better).")
     elif c["status"] == "MISSING_VALUE":
         o.headline = BOUNDED_HEADLINES["MISSING_VALUE"].format(missing=_join(c["missing"]), label=label)
     else:

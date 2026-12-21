@@ -90,7 +90,7 @@ def req_to_dict(r: AnalysisRequest) -> dict:
             "scenario_ids": list(r.scenario_ids) if r.scenario_ids else None, "config_id": r.config_id,
             "priority_order": list(r.priority_order), "unsupported": [asdict(u) for u in r.unsupported],
             "text": r.text, "extra_metrics": list(r.extra_metrics), "comparison_requested": r.comparison_requested,
-            "config_origin": r.config_origin}
+            "config_origin": r.config_origin, **({"display_order": r.display_order} if r.display_order else {})}
 
 
 def req_from_dict(d: dict) -> AnalysisRequest:
@@ -100,7 +100,7 @@ def req_from_dict(d: dict) -> AnalysisRequest:
         scenario_ids=tuple(d["scenario_ids"]) if d["scenario_ids"] else None, config_id=d["config_id"],
         priority_order=tuple(d["priority_order"]), unsupported=tuple(Unsupported(**u) for u in d["unsupported"]),
         text=d["text"], extra_metrics=tuple(d["extra_metrics"]), comparison_requested=d["comparison_requested"],
-        config_origin=d.get("config_origin", "unrecorded"))
+        config_origin=d.get("config_origin", "unrecorded"), display_order=d.get("display_order", ""))
 
 
 def sha(obj) -> str:
@@ -309,7 +309,10 @@ class Orchestrator:
             self._transition(aid, "AWAITING_CLARIFICATION")
         else:
             rd = req_to_dict(rep.request)
-            self.store.update_analysis(aid, interpreted_json=json.dumps(interp), validator_json=json.dumps(rep.to_dict()),
+            # Sprint Dec 21: the stored reading is the one after the shared step (exact ids, lookups, rankings), so a
+            # generic question it answered is not shown beside the answer
+            stored = rep.interp if isinstance(rep.interp, dict) else interp
+            self.store.update_analysis(aid, interpreted_json=json.dumps(stored), validator_json=json.dumps(rep.to_dict()),
                                        request_json=json.dumps(rd), request_hash=sha(rd))
             self._event(aid, "request.validated", "validator", {"status": "valid", "request": rd})
             a = self.store.get(aid)

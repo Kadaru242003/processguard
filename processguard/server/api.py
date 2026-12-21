@@ -231,6 +231,18 @@ class App:
             out.append(aid)
         return out
 
+    def claim_start(self, aid: str) -> bool:
+        """True once per analysis: a replayed request with the same idempotency key, arriving before the first run has
+        left RECEIVED, must not start a second run of the same analysis (Dec 21: two runs raced to VALIDATED)."""
+        with self._lock:
+            started = self.__dict__.setdefault("_started", set())
+            if aid in started:
+                return False
+            if len(started) > 100_000:
+                started.clear()
+            started.add(aid)
+            return True
+
     def submit(self, fn, *args):
         with self._lock:
             if self.pending >= self.capacity:
@@ -670,7 +682,7 @@ def make_handler(app: App):
                         app.store.claim_owner(aid, owner)
                         if not app.writable(app.store.get(aid), owner):   # defensive: never hand out another's id
                             return self._err(409, "CONFLICT", "idempotency key already used")
-                    if app.store.get(aid)["state"] == "RECEIVED":
+                    if app.store.get(aid)["state"] == "RECEIVED" and app.claim_start(aid):
                         app.submit(orch.run, aid)
                     return self._send(202, {"id": aid, "state": app.store.get(aid)["state"],
                                             "events_url": f"/api/analyses/{aid}/events"}, headers=cookie)

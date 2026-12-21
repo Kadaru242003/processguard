@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from . import completeness, dataset_context
+from . import completeness, dataset_context, question
 from .catalog import DEFAULT_CONFIG, Catalog, UnsupportedConfigError, UnsupportedScenarioError
 from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instruction_spans, named_scenarios,
                         operative_scenarios, selected_scenarios, trusted_unsupported_spans)
@@ -38,6 +38,7 @@ class ValidatorReport:
     checks: list[dict]
     request: AnalysisRequest | None = None
     clarifications: list[dict] = field(default_factory=list)
+    interp: dict | None = None        # the interpretation after the shared step (question.augment)
 
     def failures(self) -> list[dict]:
         return [f for c in self.checks for f in c["failures"]]
@@ -51,7 +52,17 @@ def _check(rule: str, failures: list[dict]) -> dict:
 
 
 def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
+    # Sprint Dec 21: exact scenario ids, lookups and rankings are read by one shared step for every reader
+    # (processguard/question.py) before the rules below; its findings are reported as rule R13
+    notes = []
+    if isinstance(interp, dict):
+        interp, notes = question.augment(interp, text)
     rep = _validate(cat, interp, text)
+    rep.interp = interp
+    rep.checks.append(_check("R13", [n for n in notes if n["code"] in ("ID_NOT_EXACT", "RANK_METRIC_AMBIGUOUS",
+                                                                       "RANK_COMPONENT_AMBIGUOUS",
+                                                                       "NAMED_METRIC_NOT_IN_DATA")]))
+    rep.checks.sort(key=lambda c: c["rule"])
     if dataset_context.is_upload():
         # Dec 19 (uploads): a clarification offers only metrics the uploaded file holds (no BOD5 option for a file
         # without BOD5). Built-in clarifications are unchanged.
@@ -91,7 +102,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
             f1.append({"code": "SCHEMA", "message": f"unsupported code {u!r}"})
     extra = set(interp) - {"objective", "constraints", "scenario_ids", "config_id", "priority_order", "clarifications",
                            "unsupported", "assumptions", "interpretation_notes", "comparison_requested",
-                           "provenance", "selection_origin"}
+                           "provenance", "selection_origin", "extra_metrics", "display_order"}
     if extra:
         f1.append({"code": "SCHEMA", "message": f"unexpected fields {sorted(extra)} (no result values allowed)"})
     checks.append(_check("R1", f1))
@@ -239,6 +250,9 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
             priority_order=tuple(interp.get("priority_order") or ()),
             unsupported=tuple(Unsupported(u["code"], u.get("source_span", "")) for u in unsupported),
             text=text, comparison_requested=bool(interp.get("comparison_requested")),
+            extra_metrics=tuple(m for m in (interp.get("extra_metrics") or ()) if m in METRICS
+                                and dataset_context.has_metric(m)),
+            display_order=interp.get("display_order") or "",
         ).validated(cat)
     except (UnsupportedScenarioError, UnsupportedConfigError) as e:
         f45.append({"code": "R5", "message": str(e)})
@@ -321,7 +335,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     from .interpret import grammar_interpret
     compares = bool(interp.get("comparison_requested")) and (
         len(pol["valid_ids"]) >= 2 or bool(grammar_interpret(text).get("comparison_requested")))
-    computes = bool(kept8 or obj or compares)
+    computes = bool(kept8 or obj or compares or interp.get("extra_metrics"))
     # fail-closed guard 1 (hardening, Dec 20): a reading that computes only a bare comparison for a question that asks
     # to choose or rank by something no reader maps ("Which run is kindest to the climate?") is held to the fixed
     # reader's verdict on the same words: decline where it declines, otherwise ask. A table is never the answer.

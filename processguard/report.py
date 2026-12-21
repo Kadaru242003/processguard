@@ -95,6 +95,13 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
             v = (c.get("rendered_values") or {}).get(s, "missing")
             cid = (refs.get("values") or {}).get(s)
             L.append(f"- {s}: {v}" + (f" [{cid}]" if cid else ""))
+        if c.get("order") and c["status"] in ("WINNER", "TIE"):
+            hi_first = getattr(req, "display_order", "") == "highest_first"
+            order = list(reversed(c["order"])) if hi_first else c["order"]
+            ref = f" [{refs['ranking']}]" if refs.get("ranking") else ""
+            L.append(f"- Order, {'highest' if hi_first else 'lowest'} first (lower is better): {', '.join(order)}{ref}")
+            if getattr(req, "display_order", "") in ("highest", "both", "highest_first"):
+                L.append(f"- Highest: {c['highest']}; lowest: {c['order'][0]}")
         if c["status"] == "WINNER":
             L.append(f"- Result: **{c['winner']}** ranks first; difference to {c['runner_up']}: "
                      f"{c.get('rendered_difference')} [{refs.get('difference')}]"
@@ -105,6 +112,19 @@ def render_report(cat: Catalog, a: AnalysisResult) -> str:
             L.append(f"- Result: no ranking; value missing for {', '.join(c['missing'])}")
         else:
             L.append("- Result: no ranking; a comparison needs at least two scenarios")
+
+    shown = ([c["metric"]] if c is not None else []) + list(req.extra_metrics)
+    if "OCI" in shown and not req.only_unsupported:
+        L += ["", "OCI is a dimensionless index, not money: OCI values and differences are never currency or savings."]
+    if req.extra_metrics and a.claims and not req.only_unsupported:
+        # Sprint Dec 21: every metric the question named, with its value for each scenario and the claim behind it
+        mv = a.claims_of("metric_value")
+        L += ["", "## Requested values", ""]
+        for m in req.extra_metrics:
+            for s in req.scenario_ids:
+                x = next((v for v in mv if v.scenario_id == s and v.metric_id == m), None)
+                if x is not None:
+                    L.append(f"- {s}, {METRICS[m].label} (`{m}`): {_cell(x)}")
 
     if req.unsupported and not req.only_unsupported and all(u.code in SIDE_CODES for u in req.unsupported):
         # Milestone 2: the one permitted partial answer, a complete answer beside side questions

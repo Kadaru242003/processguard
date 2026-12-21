@@ -41,6 +41,7 @@ class Unsupported:
 
 
 CONFIG_ORIGINS = ("default", "request_text", "form", "unrecorded")
+DISPLAY_ORDERS = ("", "lowest_first", "highest_first", "both", "highest")
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,9 @@ class AnalysisRequest:
     # did not specify one; "request_text" = written in the request; "form" = chosen in the structured builder;
     # "unrecorded" = constructed directly (tests, stored requests from before this field existed).
     config_origin: str = "unrecorded"
+    # Sprint Dec 21: how the question asked for a ranking to be listed. Rankings are always lower-is-better; this only
+    # sets the order the report states ("lowest_first", "highest_first", "both", "highest"; "" = not stated)
+    display_order: str = ""
 
     def validated(self, cat: Catalog) -> "AnalysisRequest":
         cat.config(self.config_id)
@@ -110,9 +114,12 @@ class AnalysisRequest:
         for x in self.extra_metrics:
             if x not in METRICS:
                 raise UnsupportedMetricError(x)
+        if self.display_order not in DISPLAY_ORDERS:
+            raise RequestValidationError(f"display_order {self.display_order!r}")
         return AnalysisRequest(tuple(self.constraints), self.objective, sids, self.config_id,
                                tuple(self.priority_order), tuple(self.unsupported), self.text,
-                               tuple(self.extra_metrics), self.comparison_requested, self.config_origin)
+                               tuple(self.extra_metrics), self.comparison_requested, self.config_origin,
+                               self.display_order)
 
     @property
     def only_unsupported(self) -> bool:

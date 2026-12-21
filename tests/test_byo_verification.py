@@ -308,7 +308,9 @@ class Units(unittest.TestCase):
         self.assertEqual(f, [])
 
     def test_clarification_options_are_limited_to_the_files_metrics(self):
-        store, orch, aid = run_upload(FOUR, "Rank R080, R095 and R110 on aeration energy.")
+        # Sprint Dec 21: "rank ... on aeration energy" is now answered (ranked lower-is-better), so the question
+        # that still needs a clarification names no quantity
+        store, orch, aid = run_upload(FOUR, "Rank R080, R095 and R110.")
         clar = json.loads(store.get(aid)["interpreted_json"])["clarifications"]
         opts = {o for c in clar for o in c.get("options", [])}
         self.assertTrue(opts)
