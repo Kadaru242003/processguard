@@ -25,13 +25,19 @@ export interface Interpreted {
   clarifications: Clarification[]; unsupported: Unsupported[]; assumptions: string[]; interpretation_notes: string
   comparison_requested: boolean
   selection_origin?: Record<string, string>
+  clause_ledger?: OpenClause[]
 }
+/** One part of the question that was not read cleanly. Written by the server only; it never leaves the list. */
+export interface OpenClause { id: string; kind: string; text: string; question: string; status: 'open' | 'settled' | 'excluded'; how: string }
+export interface ClauseNote { text: string; status: 'settled' | 'excluded'; how: string; detail: string }
 export interface Check { rule: string; status: string; failures: unknown[] | number }
 export interface RequestDict {
   constraints: { metric: string; operator: string; value: number }[]
   objective: { metric: string; direction: string } | null
   scenario_ids: string[]; config_id: string; priority_order: string[]; unsupported: Unsupported[]
   config_origin?: string
+  /** Parts of the question settled or left out by the user (absent when the question was read as written). */
+  clauses?: ClauseNote[]
 }
 export interface Flag { code: string; scenario_id: string; constraint_index?: number }
 export interface Outcome {

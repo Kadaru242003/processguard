@@ -132,12 +132,18 @@ class Direct(unittest.TestCase):
 
     # ------------------------------------------------------------------ Pareto and citations
     def test_pareto_section_is_kept_and_labelled_as_not_a_ranking(self):
-        for kw in ({"scenario_ids": ("S075", "S125"), "extra_metrics": ("MP",), "comparison_requested": True},
-                   {"objective": Objective("EQI"), "comparison_requested": True}):
+        for kw in ({"comparison_requested": True}, {"objective": Objective("EQI"), "comparison_requested": True}):
             a, md = self.analyse(**kw)
             p = a.claims_of("pareto")[0]
             self.assertIn(f"- Non-dominated: {p.rendered} [{p.claim_id}]", md)
             self.assertIn("This is not a ranking.", md)
+
+    def test_a_values_question_gets_no_pareto_set(self):
+        # Dec 21 (intent): which scenario dominates which is a comparison that a values question did not ask for
+        a, md = self.analyse(scenario_ids=("S075", "S125"), extra_metrics=("MP",), comparison_requested=True)
+        p = a.claims_of("pareto")[0]        # still computed, and still in the evidence
+        self.assertNotRegex(md, r"Pareto|[Dd]ominated| minus S")
+        self.assertNotIn(f"| {p.claim_id} |", md)
 
     def test_every_claim_the_report_cites_is_in_its_appendix(self):
         for kw in ({"scenario_ids": ("S075", "S125"), "extra_metrics": ("fw_mean_SNH", "MP"), "comparison_requested": True},

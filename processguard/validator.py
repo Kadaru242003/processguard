@@ -10,9 +10,9 @@ builder is the user's explicit choice and is not overridden."""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-from . import completeness, dataset_context, question
+from . import clauses, completeness, dataset_context, question
 from .catalog import DEFAULT_CONFIG, Catalog, UnsupportedConfigError, UnsupportedScenarioError
 from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instruction_spans, named_scenarios,
                         operative_scenarios, selected_scenarios, trusted_unsupported_spans)
@@ -111,7 +111,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
             f1.append({"code": "SCHEMA", "message": f"unsupported code {u!r}"})
     extra = set(interp) - {"objective", "constraints", "scenario_ids", "config_id", "priority_order", "clarifications",
                            "unsupported", "assumptions", "interpretation_notes", "comparison_requested",
-                           "provenance", "selection_origin", "extra_metrics", "display_order"}
+                           "provenance", "selection_origin", "extra_metrics", "display_order", clauses.KEY}
     if extra:
         f1.append({"code": "SCHEMA", "message": f"unexpected fields {sorted(extra)} (no result values allowed)"})
     checks.append(_check("R1", f1))
@@ -122,6 +122,20 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     if not isinstance(sel, dict) or any(v not in ("form",) for v in sel.values()):
         checks.append(_check("R1b", [{"code": "SCHEMA", "message": "selection_origin malformed"}]))
         return ValidatorReport("invalid", checks)
+
+    # Dec 21 (intent): a limit whose number belongs to a part of the question that names no quantity here is not applied
+    # to a quantity from another part; the part is asked about, on every interpretation path
+    cons, misread = clauses.split_misread(cons, text)
+    goal = clauses.misread_goal(obj, text)
+    if goal:
+        interp["objective"] = obj = None
+        misread.append(goal)
+    if misread:
+        interp["constraints"] = cons
+        for a, b in misread:
+            clar.append({"field": "form", "options": [], "source_span": text[a:b],
+                         "question": f'The part "{text[a:b]}" names no quantity this data holds, so it was not applied. '
+                                     "Please settle it in the structured builder.", "pending": {"kind": "misread"}})
 
     # R2 spans are exact substrings (or form / clarification origin)
     f2 = []
@@ -382,14 +396,10 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     trusted_spans = [u.get("source_span", "") for u in pol["compute"] + pol["side"]]
     # fail-closed guard 3: a number that no limit, flagged part, scenario id or statistic uses ("cap the return
     # sludge pumping at 400 m3/d") means part of the question was not read; ask instead of answering without it
-    # (Dec 21) Guards 3 and 4 ask the user to state the unread part in the structured builder. Once the user has done
-    # that (a limit, a goal or a selection set in the builder, which only the server records, as origin or
-    # selection_origin "form"), the builder answer is their statement of the request, and the words of the question
-    # are not asked about again: before this, the same question came back after every answer and the run never started.
-    stated_in_builder = bool(sel) or any(c.get("origin") == "form" for c in cons) or \
-        (isinstance(obj, dict) and obj.get("origin") == "form")
-    would_ask_back = would_compute and not stated_in_builder
-    loose = completeness.unaccounted_numbers(text, interp, trusted_spans) if would_ask_back else []
+    # (Dec 21, intent) An answer in the structured builder never switches these guards off. What the user settled is
+    # recorded part by part in the clause ledger (processguard/clauses.py), and only a settled part is not asked about
+    # again: a builder answer about something else, a configuration for example, leaves the rest open.
+    loose = completeness.unaccounted_numbers(text, interp, trusted_spans) if would_compute else []
     if loose:
         guard_ask.append({"field": "form", "options": [], "source_span": loose[0],
                           "question": f"The question mentions {', '.join(loose)}, which I could not match to a limit "
@@ -397,7 +407,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                           "pending": {"kind": "number"}})
     # fail-closed guard 4: a condition or goal clause no reader matched ("provided the effluent colour stays clear",
     # "but rank by microplastics removal") is asked about rather than dropped from the answer
-    unread = completeness.unaccounted_clauses(text, interp, trusted_spans) if would_ask_back else []
+    unread = completeness.unaccounted_clauses(text, interp, trusted_spans) if would_compute else []
     if unread:
         guard_ask.append({"field": "form", "options": [], "source_span": unread[0],
                           "question": "I could not match this part of the question to anything in this data: "
@@ -450,9 +460,39 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
         elif not clar:
             clar.append(c)
             f12.append({"code": "ASK_UNMAPPED_CRITERION", "message": "no quantity named"})
+    # the clause ledger: every part found now or on an earlier turn, with what the user decided about it. While one is
+    # open the user is asked and nothing is computed.
+    earlier = clauses.ledger(interp)
+    if would_compute or earlier or any(c.get("field") == "form" for c in clar):
+        items = clauses.collect(interp, text, clar, trusted_spans, described)
+        for it in items:    # a limit the user set for a part must be in the request; otherwise the part is still open
+            for lim in (it.get("answer") or {}).get("limits") or ():
+                if req is not None and not any((c.metric, c.operator, c.value) ==
+                                               (lim["metric"], lim["operator"], float(lim["value"]))
+                                               for c in req.constraints):
+                    it.update(status=clauses.OPEN, how="", answer=None)
+        if items:
+            interp[clauses.KEY] = items
+        still = [i for i in items if i["status"] == clauses.OPEN]
+        if earlier:
+            clar = [c for c in clar if c.get("field") != "form"] + clauses.question_for(still)
+        else:       # first time: the questions above, plus one for any open part none of them names
+            asked = " ".join(c.get("question", "") + " " + (c.get("source_span") or "") for c in clar)
+            clar += clauses.question_for([i for i in still if i["text"] and i["text"] not in asked
+                                          and not any(c.get("source_span") and c["source_span"] in i["text"]
+                                                      for c in clar if c.get("field") == "form")], again=False)
+        if still:
+            f12.append({"code": "OPEN_CLAUSES", "message": "; ".join(i["text"] or i["kind"] for i in still)})
+        elif not any(c.get("field") == "form" for c in clar):
+            f12 = [f for f in f12 if not f["code"].startswith("ASK_")]
+        if req is not None:
+            req = replace(req, clauses=clauses.notes(interp))
     checks.append(_check("R12", f12))
 
-    # R7 pending clarifications: never a default threshold
+    # R7 pending clarifications: never a default threshold. A question kept from an earlier turn is asked once.
+    clar = [c for i, c in enumerate(clar) if not any(
+        (c.get("field"), c.get("question"), c.get("source_span")) == (x.get("field"), x.get("question"), x.get("source_span"))
+        for x in clar[:i])]
     checks.append(_check("R7", [{"code": "CLARIFICATION_REQUIRED", "message": c["field"]} for c in clar]))
     checks.sort(key=lambda c: c["rule"])
 
@@ -464,7 +504,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     return ValidatorReport("valid", checks, req, [])
 
 
-def apply_clarifications(interp: dict, answers: dict) -> dict:
+def apply_clarifications(interp: dict, answers: dict, text: str = "") -> dict:
     """Resolve clarifications with the user's answers.
 
     `answers` maps a clarification index (as str or int) to a metric option (energy) or a number (threshold).
@@ -472,7 +512,7 @@ def apply_clarifications(interp: dict, answers: dict) -> dict:
     """
     new = {k: v for k, v in interp.items()}
     new["constraints"] = [dict(c) for c in interp.get("constraints") or []]
-    remaining = []
+    remaining, forms = [], []
     for i, c in enumerate(interp.get("clarifications") or []):
         ans = answers.get(str(i), answers.get(i))
         if ans is None:
@@ -494,6 +534,7 @@ def apply_clarifications(interp: dict, answers: dict) -> dict:
                 raise RequestValidationError(f"answer must be one of {c.get('options')}")
             new["objective"] = {"metric": ans, "direction": "minimize", "source_span": c["source_span"],
                                 "origin": "clarification"}
+            clauses.goal_note(new, c["source_span"], ans, text)
         elif c["field"].startswith("threshold:"):
             if not isinstance(ans, (int, float)) or isinstance(ans, bool):
                 raise RequestValidationError("threshold answer must be a number")
@@ -502,13 +543,14 @@ def apply_clarifications(interp: dict, answers: dict) -> dict:
         elif c["field"] == "form":
             if not isinstance(ans, dict):
                 raise RequestValidationError("form answer must be an object")
-            for fc in ans.get("constraints", []):
-                new["constraints"].append({**fc, "origin": "form", "source_span": fc.get("source_span", "form")})
-            if ans.get("objective"):
-                new["objective"] = {**ans["objective"], "origin": "form", "source_span": "form"}
+            goal = ans.get("objective")
+            forms.append({**ans, "objective": goal.get("metric") if isinstance(goal, dict) else goal})
+            remaining.append(c)
         else:
             remaining.append(c)
     new["clarifications"] = remaining
+    for form in forms:  # one path for every builder answer, so each settles only the parts it addresses
+        new = clauses.apply_form(new, form, text)
     return new
 
 

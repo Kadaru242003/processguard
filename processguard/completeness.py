@@ -177,9 +177,17 @@ def _covered_ranges(text: str, interp: dict, extra_spans=()) -> list[tuple[int, 
     for rx in _ALSO_COVERED:
         rng += [(m.start(), m.end()) for m in rx.finditer(t)]
     spans = list(extra_spans)
+    # Dec 21 (clause ledger): a limit accounts for one place in the question, not for every place that repeats its words
+    # ("ammonia under 10 days and sludge age under 10 days"), and a builder answer accounts for none
+    once: dict[str, int] = {}
     for c in interp.get("constraints") or []:
-        spans.append(c.get("source_span", ""))
-    spans.append((interp.get("objective") or {}).get("source_span", ""))
+        sp = (c.get("source_span") or "").strip()
+        if c.get("origin") != "form" and len(sp) >= 2:
+            once[sp] = once.get(sp, 0) + 1
+    for sp, n in once.items():
+        rng += [(m.start(), m.end()) for m in list(re.finditer(re.escape(sp), t))[:n]]
+    if (interp.get("objective") or {}).get("origin") != "form":
+        spans.append((interp.get("objective") or {}).get("source_span", ""))
     for key in ("clarifications", "assumptions"):  # unsupported spans come only from the caller, trusted ones
         for u in interp.get(key) or []:
             if isinstance(u, dict):
@@ -193,17 +201,21 @@ def _covered_ranges(text: str, interp: dict, extra_spans=()) -> list[tuple[int, 
     return rng
 
 
-def unaccounted_numbers(text: str, interp: dict, extra_spans=()) -> list[str]:
-    """Numbers in the question that no limit, flagged part, scenario id, statistic or quoted text uses. A limit the
-    readers could not place ("cap the return sludge pumping at 400 m3/d") must not vanish from the answer."""
+def unaccounted_number_spans(text: str, interp: dict, extra_spans=()) -> list[tuple[int, int, str]]:
+    """(start, end, text) of numbers in the question that no limit, flagged part, scenario id, statistic or quoted text
+    uses. A limit the readers could not place ("cap the return sludge pumping at 400 m3/d") must not vanish from the answer."""
     from .numbers import find_numbers
     rng = _covered_ranges(text, interp, extra_spans)
     out = []
     for f in find_numbers(text or ""):
         if any(a <= f.start and f.end <= b for a, b in rng):
             continue
-        out.append(f.text)
+        out.append((f.start, f.end, f.text))
     return out
+
+
+def unaccounted_numbers(text: str, interp: dict, extra_spans=()) -> list[str]:
+    return [x for _, _, x in unaccounted_number_spans(text, interp, extra_spans)]
 
 
 _CLAUSE_SPLIT = re.compile(r"[.;:?!,\n]|\b(?:but|provided(?: that)?|as long as|so long as|while|whilst|unless|if|plus|"
@@ -233,9 +245,16 @@ _GOAL_CUE = re.compile(r"\b(?:must|should|need|needs|has to|have to|stays?|remai
                        r"sort\w*|prefer\w*|prioriti[sz]\w*|reduc\w*|avoid\w*|best|worst|better|worse|\w{3,}est)\b", re.I)
 
 
-def unaccounted_clauses(text: str, interp: dict, extra_spans=()) -> list[str]:
-    """Clauses that hold words no reader matched and that are not plain wording ("provided the effluent colour stays
-    clear", "but rank by microplastics removal"). Such a clause may be a condition or a goal the answer would drop, so
+_JOINED = re.compile(r"\s(?:and|or)\s", re.I)
+
+
+def _words(piece: str) -> list[str]:
+    return [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'-]+", piece)]
+
+
+def unaccounted_clause_spans(text: str, interp: dict, extra_spans=()) -> list[tuple[int, int, str]]:
+    """(start, end, text) of clauses that hold words no reader matched and that are not plain wording ("provided the
+    effluent colour stays clear", "but rank by microplastics removal"). Such a clause may be a condition or a goal the answer would drop, so
     the question is asked about, not answered without it. Clauses that touch anything a reader or check matched are
     left to those checks."""
     t = text or ""
@@ -247,16 +266,31 @@ def unaccounted_clauses(text: str, interp: dict, extra_spans=()) -> list[str]:
         pos = m.end() if m else len(t)
         piece, lead = t[a:b], intro
         intro = m.group(0).lower() if m else ""
-        if not piece.strip() or any(x < b and a < y for x, y in rng):
+        if not piece.strip():
+            continue
+        if any(x < b and a < y for x, y in rng):
+            # Dec 21 (intent): a condition joined by "and" or "or" to one that was read ("ammonia under 10 days and the
+            # effluent colour must stay clear") is a part of its own
+            cut = [a] + [y for m2 in _JOINED.finditer(piece) for y in (a + m2.start(), a + m2.end())] + [b]
+            for lo, hi in zip(cut[::2], cut[1::2]):
+                part = t[lo:hi]
+                if not any(x < hi and lo < y for x, y in rng) and _GOAL_CUE.search(part) and \
+                        any(w not in _PLAIN for w in _words(part)):
+                    lo += len(part) - len(part.lstrip())
+                    out.append((lo, lo + len(part.strip()), " ".join(part.split())))
             continue
         # only a clause that reads like a condition or a goal can change the answer; an aside ("for the board
         # summary I'm drafting") cannot
         if lead not in _CONDITION_LEADS and not _GOAL_CUE.search(piece):
             continue
-        words = [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'-]+", piece)]
-        if any(w not in _PLAIN for w in words):
-            out.append(" ".join(piece.split()))
+        if any(w not in _PLAIN for w in _words(piece)):
+            a += len(piece) - len(piece.lstrip())
+            out.append((a, a + len(piece.strip()), " ".join(piece.split())))
     return out
+
+
+def unaccounted_clauses(text: str, interp: dict, extra_spans=()) -> list[str]:
+    return [x for _, _, x in unaccounted_clause_spans(text, interp, extra_spans)]
 
 
 def is_id_token(span: str) -> bool:

@@ -13,6 +13,7 @@ from .claims import Claim, provenance_problems
 from .metrics import METRICS
 from .outcome import Outcome
 from .request import AnalysisRequest
+from . import scope as sc
 from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
 
 SECTION_IDS = ("summary", "constraints", "tradeoffs", "robustness", "next_steps")
@@ -50,6 +51,20 @@ RANK_VERDICT = re.compile(
     r"\bthe\s+best\s+(?:scenario|option|performer|choice|run|level|one)\b|\bbest[- ]performing\b|"
     r"\b(?:the\s+)?winner\b|\bwins\b|\boutperforms?\b", re.I)
 RANK_DENIED = re.compile(r"\b(?:no|none|nothing|neither|not|never)\b|n't\b", re.I)
+#: Words that put a scenario in front, for the check against the computed winner (with a goal; without one the closed
+#: vocabulary in scope.py decides)
+LEADS = re.compile(r"\b(?:lead(?:s|ing)?|best|first|ahead|top|winn\w+|superior|preferable|strong(?:er|est)|better|beats?|"
+                   r"excels?|favou?r\w*|surpass\w*|ideal|standout|lowest|least|fewest|smallest|minimal)\b", re.I)
+BEHIND = re.compile(r"\b(?:last|worst|highest)\b", re.I)
+BEYOND_GOAL = re.compile(r"\boverall\b|\bacross the board\b|\bin general\b|\b(?:on|in) (?:all|every) (?:metrics?|counts?|"
+                         r"quantit\w+|respects?)\b", re.I)
+# A partial answer: wording that covers the whole request or every limit
+WHOLE_REQUEST = re.compile(
+    r"\byour\b[^.;]{0,30}\b(?:constraints?|limits?|requirements?|conditions?|criteria|requests?|questions?)\b|"
+    r"\b(?:all|every|each)\b(?:\s+(?:of|the|your|its|selected|requested|stated|given|specified|two|three))*\s+"
+    r"(?:constraints?|limits?|requirements?|conditions?|criteria|requests?)\b(?! results?)|"
+    r"\b(?:full|whole|entire)\s+(?:request|question)\b|\bfully\s+(?:satisf\w+|meets?|answers?)\b", re.I)
+PART_LEFT_OUT = re.compile(r"\bpart(?:s|ial\w*)?\b|\bleft out\b|\bnot (?:all|every|checked|answered)\b", re.I)
 RANK_OPEN_QUESTION = re.compile(r"\b(?:which|whether|what)\b", re.I)
 
 # V6
@@ -57,7 +72,7 @@ POS = re.compile(r"\b(?:meets?|meeting|satisf(?:y|ies|ying)|pass(?:es|ing)?|with
 NEG = re.compile(r"\b(?:fails?|failing|exceeds?|exceeding|violates?|violating)\b", re.I)
 WITHIN_EXEMPT = re.compile(r"within (?:the )?(?:materiality|evaluation window|tested|catalog|scope)|"
                            r"\b(?:scenarios?|ones|those) that (?:satisf\w*|meet\w*|pass\w*) (?:all )?(?:of )?"
-                           r"(?:your|the) (?:selected )?constraints?", re.I)
+                           r"(?:your|the) (?:(?:selected )?constraints?|limits that were checked)", re.I)
 CLAUSE_SPLIT = re.compile(r";|:|,\s*(?:and|but|while|whereas|although|however)\b|\b(?:but|while|whereas|although|"
                           r"however|unlike|except|compared with|compared to|than)\b", re.I)
 ALL_CONFIGS = re.compile(r"\b(?:every|all|each)\b[^.]*\bconfigurations?\b", re.I)
@@ -180,7 +195,9 @@ def _schema(expl) -> list[dict]:
 
 
 class Verifier:
-    def __init__(self, claims: list[Claim], outcome: Outcome, req: AnalysisRequest, catalog=None):
+    def __init__(self, claims: list[Claim], outcome: Outcome, req: AnalysisRequest, catalog=None,
+                 earlier_format: bool = False):
+        self.earlier_format = earlier_format
         self.claims = {c.claim_id: c for c in claims}
         self.out, self.req, self.cat = outcome, req, catalog
         self.cfg_key = CONFIG_KEYS[req.config_id]
@@ -375,10 +392,124 @@ class Verifier:
                 if bad:
                     f.append(_fail("RECOMMENDATION_NOT_ALLOWED", f"{self.out.cls}: {sent[:120]}"))
                 break
-        return f + self._unrequested_ranking(expl, units)
+        if self.earlier_format:
+            return f + self._earlier_ranking_rule(expl, units)
+        return f + self._unrequested_ranking(expl, units) + self._partial_overstated(units)
 
     def _unrequested_ranking(self, expl, units):
-        """Phase 2A backstop: no ranking verdict on a quantity the request did not ask to rank."""
+        """No ranking or comparison the request did not ask for (scope.py), and no ranking the results contradict."""
+        obj = self.req.objective.metric if self.req.objective else None
+        scope, goal = sc.scope_of(self.req), f"goal: {obj or 'none'}"
+        f = []
+        for sid_, i, sent, ids, refs, toks in units:
+            if obj is None:
+                word = sc.violation(sent, scope, _scen(), self._checkable_comparison)
+                if word:
+                    f.append(_fail("RANKING_NOT_REQUESTED", f"{word!r} is outside what a {scope} request allows ({goal}): "
+                                                            f"{sent[:120]}", goal="", word=word))
+            else:
+                f += self._goal_sentence(sent, obj, goal)
+            f += self._dominance(sent)
+        # a claim the explainer was not given is not cited either, in a placeholder or a claim reference (the report and
+        # its provenance appendix leave those rows out)
+        for cid in sorted(self.referenced(expl, " ".join(seg["text"] for s in expl["sections"] for seg in s["segments"]))):
+            c = self.claims.get(cid)
+            if c is not None and not sc.permitted(c, self.req):
+                what = f"ranks {c.metric_id}" if c.type == "ranking" else f"is a {c.type} row"
+                f.append(_fail("RANKING_NOT_REQUESTED", f"{cid} {what}, which the request did not ask for "
+                                                        f"({goal})", claim_id=cid, goal=obj or ""))
+        for a in expl.get("assertions", []):
+            c = self.claims.get(a.get("claim_ref"))
+            if a.get("kind") == "ranks_best" and c is not None and c.type == "ranking" and c.metric_id != obj:
+                f.append(_fail("RANKING_NOT_REQUESTED", f"ranks_best assertion on {c.metric_id}, which the request did "
+                                                        f"not ask to rank ({goal})", claim_id=c.claim_id, goal=obj or ""))
+        return f
+
+    def _checkable_comparison(self, sent) -> bool:
+        """"S100 has a lower EQI than S075": two named scenarios, "than" and one quantity, so rule V6 checks it."""
+        t = PH.sub(" ", sent)
+        return all(len(set(_scen().findall(t[:m.start()]))) >= 1 and
+                   bool(re.search(rf"\bthan\b[^.;]*?{_scen().pattern}", t[m.end():], re.I))
+                   for m in COMPARATIVE.finditer(t)) and bool(COMPARATIVE.search(t)) and \
+            self._metric_from_words(t) is not None
+
+    def _goal_sentence(self, sent, obj, goal):
+        """With a goal: a clause about another quantity keeps to the closed vocabulary, and a clause that puts a scenario in
+        front names the computed winner and claims nothing beyond the goal."""
+        own = {obj, self._metric_from_words(obj), self._metric_from_words(METRICS[obj].label)} - {None}
+        rk = next((c for c in self.claims.values() if c.type == "ranking" and c.metric_id == obj), None)
+        winners = {self.out.best} - {None}
+        if rk is not None and rk.detail["best_is_material"]:
+            winners.add(rk.value)
+        limited = {c.metric for c in self.req.constraints}
+        t = PH.sub(" ", sent)
+        for clause in sc.clauses_of(t):
+            if sc.is_denial(clause, _scen()) and not RANK_OPEN_QUESTION.search(clause):
+                continue
+            named = {m for m, rx in METRIC_WORDS if re.search(rx, clause, re.I)}
+            if "energy_subtotal_AE_PE_ME" in named:
+                named -= {"AE", "PE", "ME"}
+            verdict = RANK_VERDICT.search(clause)
+            others = named - own - limited
+            if named and not named & own:
+                bad = [w for w in sc.unknown_words(clause, sc.LIMITS, _scen()) if w not in sc.TOPIC or _scen().search(t)]
+                # "S075 has the lowest operating cost index" is a statement of a stored value that rule V6 checks
+                if bad and not (all(sc.CHECKED.fullmatch(w) for w in bad) and len(named) == 1
+                                and _scen().search(t) and not verdict):
+                    return [_fail("RANKING_NOT_REQUESTED", f"{bad[0]!r} about a quantity the request did not ask to rank "
+                                                           f"({goal}): {sent[:120]}", goal=obj, word=bad[0])]
+                continue
+            lead = verdict or LEADS.search(clause)
+            if lead is None and not named:
+                # no quantity named: a scenario that does not rank first is described only in the closed vocabulary, or
+                # as last when it is ("S075 tops the table", "S075 costs less to operate than S125" are not)
+                ids_, bad = _scen().findall(clause), sc.unknown_words(clause, sc.LIMITS, _scen())
+                last = rk is not None and ids_ and ids_[0] == rk.detail["order"][-1] and BEHIND.search(clause)
+                if ids_ and bad and ids_[0] not in winners and not last:
+                    return [_fail("RANKING_NOT_REQUESTED", f"{bad[0]!r} is said of {ids_[0]}, which does not rank first "
+                                                           f"({goal}): {sent[:120]}", goal=obj, word=bad[0])]
+            if lead is None or (others and sc.CHECKED.fullmatch(lead.group(0)) and not verdict):
+                continue
+            if others:
+                return [_fail("RANKING_NOT_REQUESTED", f"ranking verdict {lead.group(0)!r} on another quantity ({goal}): "
+                                                       f"{sent[:120]}", goal=obj)]
+            if BEYOND_GOAL.search(clause):
+                return [_fail("RANKING_NOT_REQUESTED", f"{BEYOND_GOAL.search(clause).group(0)!r} goes beyond the goal "
+                                                       f"({goal}): {sent[:120]}", goal=obj)]
+            if BEHIND.search(lead.group(0)) or RANK_DENIED.search(" ".join(clause[:lead.start()].split(",")[-1].split()[-5:])):
+                continue
+            before = _scen().findall(clause[:lead.start()])
+            if before and not set(before) & winners:
+                return [_fail("RANKING_CONTRADICTS_RESULT", f"{lead.group(0)!r} is said of {before[-1]}, which does not rank "
+                                                            f"first ({goal}): {sent[:120]}", goal=obj)]
+        return []
+
+    def _dominance(self, sent):
+        """"X dominates Y" and "Y is dominated by X" must be a pair in the computed Pareto result."""
+        f, ids_ = [], _scen().pattern
+        pairs = {(d["by"], d["dominated"]) for c in self.claims.values() if c.type == "pareto" for d in c.detail["dominance"]}
+        for m in re.finditer(r"\bdominat(?:es?|ing|ed)\b", sent, re.I):
+            pre, post = _scen().findall(sent[:m.start()]), _scen().findall(sent[m.end():])
+            if NEGATION.search(sent[:m.start()]) or re.search(r"\bnon-$", sent[:m.start()], re.I) or not (pre or post):
+                continue
+            passive = m.group(0).lower().endswith("ed")
+            said = (post[0] if post else None, pre[-1] if pre else None) if passive else \
+                (pre[-1] if pre else None, post[0] if post else None)
+            if not any(all(a is None or a == b for a, b in zip(said, p)) for p in pairs):
+                f.append(_fail("CONTRADICTS_COMPUTED_RESULT", f"dominance not in the computed Pareto result: {sent[:120]}"))
+        return f
+
+    def _partial_overstated(self, units):
+        """A partial answer (the user left a part out) never says that all limits, or the whole request, are met."""
+        if not self.req.excluded_clauses:
+            return []
+        return [_fail("SCOPE_OVERSTATED", f"{m.group(0)!r} covers more than was checked: {sent[:120]}")
+                for _, _, sent, *_ in units for m in [WHOLE_REQUEST.search(sent)]
+                if m and not PART_LEFT_OUT.search(sent)]
+
+    def _earlier_ranking_rule(self, expl, units):
+        """The ranking rule of the report formats before "requested-scope", kept to check bundles made then
+        (tools/verify_bundle.py): a ranking verdict in a list of phrases, on a quantity that was not asked for."""
         obj = self.req.objective.metric if self.req.objective else None
         goal = f"goal: {obj or 'none'}"
         f = []
@@ -651,5 +782,6 @@ class Verifier:
         return f
 
 
-def verify(expl, claims, outcome, req, catalog=None, attempt: int = 1) -> VerificationReport:
-    return Verifier(claims, outcome, req, catalog).verify(expl, attempt)
+def verify(expl, claims, outcome, req, catalog=None, attempt: int = 1, earlier_format: bool = False) -> VerificationReport:
+    """`earlier_format`: only for checking a stored bundle whose report is in a format before "requested-scope"."""
+    return Verifier(claims, outcome, req, catalog, earlier_format).verify(expl, attempt)

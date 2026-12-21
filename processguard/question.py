@@ -244,6 +244,7 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
     (for the validator's report). Never removes a constraint, an unsupported item or a specific question; it can add
     a question, an unsupported item, an objective that the question names, looked-up metrics and the display order,
     and it can withdraw only the generic "which quantity should be ranked" question once the question names one."""
+    from .completeness import _PLAIN
     from .interpret import instruction_spans, quoted_spans
     if not isinstance(interp, dict):
         return interp, []
@@ -330,7 +331,13 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
                 and near_before:   # "keep TN violations lower": the comparative goes with what precedes it
             f = max(near_before, key=lambda x: x.end)
         else:
-            f = min(after, key=lambda x: x.start) if after else (max(before, key=lambda x: x.end) if before else None)
+            # "rank by microplastics removal" names its own quantity: when that is nothing in the data, the metric of the
+            # words before it ("pumping energy no more than twelve or ...") is not the goal, and the part is asked about
+            own = re.match(r"(?:rank|order|sort)", m.group(0), re.I) and re.match(r"(?:\s+\w+){0,3}?\s+by\b", blank[m.end():], re.I)
+            if own and after:
+                gap = blank[m.end():min(x.start for x in after)]
+                after = after if all(w.lower() in _PLAIN for w in re.findall(r"[A-Za-z][A-Za-z'-]+", gap)) else []
+            f = min(after, key=lambda x: x.start) if after else (max(before, key=lambda x: x.end) if before and not own else None)
         pairs.append((m, f))
         if re.match(r"rank|order|sort", m.group(0), re.I):
             # "rank them by EQI and by OCI": every quantity after a ranking verb, up to any lookup wording, is a goal

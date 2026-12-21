@@ -1,7 +1,7 @@
 import { CheckCircle, Prohibit, SealCheck, ShieldWarning, Trophy, Warning, WarningOctagon, X, XCircle } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import type { BoundedComparison, Claim, Report, StageModelUsage, TokenSection } from '../api'
-import { CONFIG_INFO, configInfo, CONFIG_ORIGIN_LABEL, FLAG_LABEL, METRIC_SHORT, OP_LABEL, OUTCOME_INFO, SCENARIO_INFO, STABILITY_LABEL, UNSUPPORTED_LABEL, metricLabel } from '../labels'
+import { CONFIG_INFO, configInfo, CONFIG_ORIGIN_LABEL, FLAG_LABEL, METRIC_SHORT, OP_LABEL, OUTCOME_INFO, SCENARIO_INFO, STABILITY_LABEL, UNSUPPORTED_LABEL, metricLabel, outcomeTitle } from '../labels'
 import { Mono, Panel, SensTag, Tag, Verdict, cx, shortHash } from '../ui'
 
 export type OpenClaim = (id: string) => void
@@ -30,6 +30,7 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
   // Parts of the question the stored runs cannot answer (for example a phosphorus limit). The outcome above is
   // computed without them; say so here instead of leaving it to the deterministic report.
   const unsupported = report.request?.unsupported || []
+  const left = (report.request?.clauses || []).filter((c) => c.status === 'excluded')
   const Icon = info.tone === 'fail' ? WarningOctagon : info.tone === 'pass' ? CheckCircle : SealCheck
   return (
     <section
@@ -42,6 +43,15 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
         info.tone === 'neutral' && 'border-line bg-surface',
       )}
     >
+      {left.length > 0 && (
+        <div className="grid gap-1.5 border-b-2 border-sens-line bg-sens-soft px-6 py-4 text-sens" data-testid="partial-answer">
+          <span className="flex items-center gap-2 text-[17px] font-semibold"><Warning size={22} weight="fill" className="shrink-0" /> Partial answer: this does not answer your whole question</span>
+          <p className="text-[15px]">You chose to leave {left.length === 1 ? 'this part' : 'these parts'} out. Nothing below was checked against {left.length === 1 ? 'it' : 'them'}:</p>
+          <ul className="grid gap-1 text-[15px] font-medium">
+            {left.map((c, i) => <li key={i} data-testid="left-out"><q>{c.text}</q></li>)}
+          </ul>
+        </div>
+      )}
       <div className="grid items-start gap-4 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-6">
         <Icon size={40} weight="fill" aria-hidden className={cx('hidden sm:block', info.tone === 'fail' ? 'text-fail' : info.tone === 'pass' ? 'text-pass' : 'text-accent')} />
         <div className="grid gap-2">
@@ -53,7 +63,7 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
               </button>
             )}
           </div>
-          <h2 className={cx('text-balance text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px]', info.tone === 'fail' ? 'text-fail' : 'text-ink')}>{info.title}</h2>
+          <h2 className={cx('text-balance text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px]', info.tone === 'fail' ? 'text-fail' : 'text-ink')}>{outcomeTitle(o.cls, left.length > 0)}</h2>
           <p className="text-[17px] text-ink-2" data-testid="outcome-headline">{o.headline}</p>
           {o.comparison && <BoundedComparisonPanel c={o.comparison} claims={claims} openClaim={openClaim} />}
           {!o.comparison && (o.best || o.closest_under_priority) && (

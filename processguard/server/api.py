@@ -29,7 +29,7 @@ from ..explain import tokenize_explanation
 from ..providers import PROMPT_VERSIONS, FaultInjectingProvider, MockProvider, prompt_sha256
 from ..request import RequestValidationError
 from ..interpret import grammar_interpret
-from ..validator import apply_clarifications, validate
+from ..validator import validate
 from .orchestrator import CircuitBreaker, ConflictError, Orchestrator, req_to_dict, sha
 from .ratelimit import RateLimiter, retry_after_header
 from .visitor import (PUBLIC_EXAMPLES, PublicDemo, csrf_ok, forwarded_proto, public_demo_from_env,
@@ -736,9 +736,8 @@ def make_handler(app: App):
                     scope = dataset_context.use(orch.info, orch.ids) if a.get("dataset_id") else contextlib.nullcontext()
                     try:
                         interp = json.loads(a["interpreted_json"])
-                        if "form" not in answers:
-                            with scope:
-                                apply_clarifications(interp, answers)  # validate answers synchronously
+                        with scope:
+                            orch.answered(interp, answers, a["text"])  # validate answers synchronously
                     except RequestValidationError as e:
                         return self._err(400, "VALIDATION_FAILED", str(e))
                     app.submit(self._safe, orch.clarify, aid, answers)

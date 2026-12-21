@@ -32,9 +32,9 @@ export function SweepScreenCard({ id }: { id: string }) {
   const objLabel = s.metrics.find((m) => m.id === s.objective)?.label
 
   let headline: string
-  if (s.constraints.length && !s.passing?.length) headline = `None of the ${s.levels} sweep levels meets every limit.`
-  else if (best) headline = `In the sweep, ${best.rendered_level} is the best level that meets every limit on ${objLabel?.toLowerCase()}.`
-  else if (lowest) headline = `In the sweep, ${lowest.rendered_level} is the lowest aeration that meets every limit.`
+  if (s.constraints.length && !s.passing?.length) headline = `None of the ${s.levels} sweep levels meets every checked limit.`
+  else if (best) headline = `In the sweep, ${best.rendered_level} is the best level that meets every checked limit on ${objLabel?.toLowerCase()}.`
+  else if (lowest) headline = `In the sweep, ${lowest.rendered_level} is the lowest aeration that meets every checked limit.`
   else headline = `The sweep has ${s.levels} simulated levels at this configuration.`
 
   return (
@@ -52,10 +52,10 @@ export function SweepScreenCard({ id }: { id: string }) {
           </p>
         ))}
         {s.stored_feasible && s.stored_feasible.length === 0 && s.passing && s.passing.length > 0 && (
-          <p className="text-[15px] text-ink-2" data-testid="sweep-screen-none-stored">None of the three stored runs meets every limit, but levels between them in the sweep do.</p>
+          <p className="text-[15px] text-ink-2" data-testid="sweep-screen-none-stored">None of the three stored runs meets every checked limit, but levels between them in the sweep do.</p>
         )}
         {s.rendered_passing !== null && s.passing && s.passing.length > 0 && (
-          <p className="text-[15px] text-ink-2">Levels meeting every limit: <span className="num font-medium text-ink">{s.rendered_passing}</span>.</p>
+          <p className="text-[15px] text-ink-2">Levels meeting every checked limit: <span className="num font-medium text-ink">{s.rendered_passing}</span>.</p>
         )}
         {s.compared_with_stored && (
           <p className="text-[15px] text-ink-2" data-testid="sweep-screen-compare">
@@ -70,7 +70,7 @@ export function SweepScreenCard({ id }: { id: string }) {
         {s.other_step && (
           <p className="text-[15px] text-ink-2" data-testid="sweep-screen-other-step">
             At the other timestep ({s.other_step.config_label}), {s.other_step.rendered_level}{' '}
-            {s.other_step.meets_all ? 'still meets every limit' : 'does not meet every limit'}
+            {s.other_step.meets_all ? 'still meets every checked limit' : 'does not meet every checked limit'}
             {s.other_step.checks.length ? ': ' + s.other_step.checks.map((c) => `${c.observed} against ${c.threshold}`).join(', ') : ''}.
           </p>
         )}
@@ -86,7 +86,7 @@ export function SweepScreenCard({ id }: { id: string }) {
                   {m.id === s.objective && <span className="ml-1.5 rounded-full border border-accent/25 bg-accent-soft px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-accent-ink">goal</span>}
                 </th>
               ))}
-              {s.constraints.length > 0 && <th className="py-2 text-right font-semibold">Meets every limit</th>}
+              {s.constraints.length > 0 && <th className="py-2 text-right font-semibold">Meets every checked limit</th>}
             </tr>
           </thead>
           <tbody>

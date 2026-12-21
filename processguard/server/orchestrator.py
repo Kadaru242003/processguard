@@ -16,7 +16,7 @@ import time
 import uuid
 from dataclasses import asdict
 
-from .. import dataset_context
+from .. import clauses, dataset_context
 from ..analysis import AnalysisResult, run_analysis
 from ..catalog import Catalog, canonical_json
 from ..explain import explain_payload, render_explanation
@@ -24,7 +24,7 @@ from ..interpret import empty_interpretation, grammar_interpret
 from ..metrics import METRICS
 from ..providers import (PROMPT_VERSIONS, RETRYABLE, LLMError, MockProvider, prompt_sha256, prompt_text)
 from ..report import render_report
-from ..request import AnalysisRequest, Constraint, Objective, RequestValidationError, Unsupported
+from ..request import AnalysisRequest, ClauseNote, Constraint, Objective, RequestValidationError, Unsupported
 from ..validator import apply_clarifications, validate
 from ..verifier import verify
 from .store import TERMINAL, Store
@@ -90,7 +90,8 @@ def req_to_dict(r: AnalysisRequest) -> dict:
             "scenario_ids": list(r.scenario_ids) if r.scenario_ids else None, "config_id": r.config_id,
             "priority_order": list(r.priority_order), "unsupported": [asdict(u) for u in r.unsupported],
             "text": r.text, "extra_metrics": list(r.extra_metrics), "comparison_requested": r.comparison_requested,
-            "config_origin": r.config_origin, **({"display_order": r.display_order} if r.display_order else {})}
+            "config_origin": r.config_origin, **({"display_order": r.display_order} if r.display_order else {}),
+            **({"clauses": [asdict(c) for c in r.clauses]} if r.clauses else {})}
 
 
 def req_from_dict(d: dict) -> AnalysisRequest:
@@ -100,7 +101,8 @@ def req_from_dict(d: dict) -> AnalysisRequest:
         scenario_ids=tuple(d["scenario_ids"]) if d["scenario_ids"] else None, config_id=d["config_id"],
         priority_order=tuple(d["priority_order"]), unsupported=tuple(Unsupported(**u) for u in d["unsupported"]),
         text=d["text"], extra_metrics=tuple(d["extra_metrics"]), comparison_requested=d["comparison_requested"],
-        config_origin=d.get("config_origin", "unrecorded"), display_order=d.get("display_order", ""))
+        config_origin=d.get("config_origin", "unrecorded"), display_order=d.get("display_order", ""),
+        clauses=tuple(ClauseNote(**c) for c in d.get("clauses") or ()))
 
 
 def sha(obj) -> str:
@@ -205,7 +207,7 @@ class Orchestrator:
         if a["state"] != "VALIDATED" or a["confirmed"]:
             raise ConflictError(f"cannot confirm in state {a['state']}")
         if patch:
-            interp = self._apply_form(json.loads(a["interpreted_json"]), patch)
+            interp = clauses.apply_form(json.loads(a["interpreted_json"]), patch, a["text"])
             rep = validate(self.cat, interp, a["text"])
             if rep.status != "valid":
                 raise RequestValidationError(json.dumps(rep.to_dict())[:500])
@@ -223,37 +225,38 @@ class Orchestrator:
         if a["state"] != "AWAITING_CLARIFICATION":
             raise ConflictError(f"cannot clarify in state {a['state']}")
         interp = json.loads(a["interpreted_json"])
-        if any(c["field"] == "form" for c in interp.get("clarifications", [])) and "form" in answers:
-            interp = {**interp, "clarifications": [c for c in interp["clarifications"] if c["field"] != "form"]}
-            interp = self._apply_form(interp, answers["form"])
-        else:
-            interp = apply_clarifications(interp, answers)
+        interp = self.answered(interp, answers, a["text"])
         self._event(aid, "clarification.answered", "interpreter", {"answers": answers})
         self._after_validation(aid, interp, validate(self.cat, interp, a["text"]))
         return self.run(aid)
 
-    def _apply_form(self, interp: dict, form: dict) -> dict:
-        new = {**interp, "constraints": [dict(c) for c in interp.get("constraints", [])]}
-        for fc in form.get("constraints", []) or []:
-            new["constraints"].append({"metric": fc["metric"], "operator": fc["operator"], "value": fc["value"],
-                                       "unit": fc.get("unit", ""), "source_span": "form", "origin": "form"})
-        if form.get("objective"):
-            new["objective"] = {"metric": form["objective"], "direction": "minimize", "source_span": "form",
-                                "origin": "form"}
-        for k in ("scenario_ids", "config_id", "priority_order"):
-            if form.get(k):
-                new[k] = form[k]
-                if k != "priority_order":   # the user's explicit choice in the structured builder (M4 review)
-                    new["selection_origin"] = {**(new.get("selection_origin") or {}), k: "form"}
-        prov = new.get("provenance")
-        if form.get("scenario_ids") and isinstance(prov, dict) and prov.get("failures"):
-            # Dec 21 (id fix): the ids the user chose replace the model's scenario reading, so a grounding failure of
-            # that reading (a model that read "Q0115" as Q115) no longer applies. It is kept in the record, not dropped.
-            gone = [f for f in prov["failures"] if f.get("item") == "scenarios"]
-            if gone:
-                new["provenance"] = {**prov, "failures": [f for f in prov["failures"] if f not in gone],
-                                     "superseded_by_form": gone}
-        return new
+    def answered(self, interp: dict, answers: dict, text: str) -> dict:
+        """The reading after one set of answers. Raises RequestValidationError when an answer cannot be used (the API
+        checks this before it accepts the answer)."""
+        clar = interp.get("clarifications") or []
+        if "form" in answers and any(c.get("failures") for c in clar):
+            # the reader's output could not be validated, so there is no reading to add the answer to: the fixed grammar
+            # reads the question again and every part it cannot read is asked about, never dropped
+            interp = self._with_ledger(grammar_interpret(text), text)
+        rest = {k: v for k, v in answers.items() if k != "form"}
+        if rest:
+            interp = apply_clarifications(interp, rest, text)
+        if "form" in answers:
+            interp = clauses.apply_form(interp, answers["form"], text)
+            # a value the data cannot take (out of range, two limits that contradict each other, an unknown scenario) is
+            # refused here, so the reading and what was settled earlier stay as they were
+            rep = validate(self.cat, interp, text)
+            bad = [f["message"] for c in rep.checks if c["rule"] in ("R4", "R5") for f in c["failures"]]
+            if rep.status == "invalid" and bad:
+                raise RequestValidationError("; ".join(bad))
+        return interp
+
+    def _with_ledger(self, interp: dict, text: str) -> dict:
+        """The reading with the parts it left unread, so a builder answer is matched to them."""
+        rep = validate(self.cat, interp, text)
+        items = clauses.ledger(rep.interp)
+        out = {**interp, "clarifications": list(rep.clarifications)} if rep.status == "needs_clarification" else interp
+        return {**out, clauses.KEY: items} if items else out
 
     # ------------------------------------------------------------------------------- stages
     def _catalog_meta(self) -> dict:
@@ -273,7 +276,7 @@ class Orchestrator:
         payload = {"text": text, "catalog": self._catalog_meta()}
         if form and not text.strip():
             # Structured builder request: no free text, so no interpretation call. Every field comes from the form.
-            interp = self._apply_form(empty_interpretation(), form)
+            interp = clauses.apply_form(empty_interpretation(), form, "")
             interp["comparison_requested"] = True
             interp["interpretation_notes"] = "structured builder (no free text)"
             self._event(aid, "request.structured", "interpreter", {"form": form})
@@ -283,25 +286,29 @@ class Orchestrator:
             return
         interp = self._interpret_call(aid, payload, 1)
         if form:
-            interp = self._apply_form(interp, form)
+            interp = clauses.apply_form(self._with_ledger(interp, text), form, text)
         rep = validate(self.cat, interp, text)
         if rep.status == "invalid":
             self._event(aid, "request.validated", "validator", {"status": "invalid", "failures": rep.failures()})
             interp = self._interpret_call(aid, {**payload, "validator_errors": rep.failures()}, 2)
             if form:
-                interp = self._apply_form(interp, form)
+                interp = clauses.apply_form(self._with_ledger(interp, text), form, text)
             rep = validate(self.cat, interp, text)
         self._event(aid, "request.interpreted", "interpreter", {"interpreted": interp})
         self._after_validation(aid, interp, rep)
 
     def _interpret_call(self, aid, payload, attempt) -> dict:
         try:
-            return self._llm(aid, "interpret", payload, attempt)
+            return clauses.strip(self._llm(aid, "interpret", payload, attempt))
         except LLMError as e:
             self._event(aid, "fallback.used", "interpreter", {"reason": e.code, "fallback": "mock grammar"})
             return grammar_interpret(payload["text"])
 
     def _after_validation(self, aid, interp, rep):
+        if clauses.ledger(rep.interp):      # every turn stores the ledger with the reading, whatever the status
+            interp = {**interp, clauses.KEY: clauses.ledger(rep.interp)}
+        if rep.status == "valid" and clauses.open_items(interp) and not rep.request.only_unsupported:
+            raise IntegrityError("a part of the question is still open")     # never computed around (see R12)
         cur = self.store.get(aid)["state"]
         if rep.status == "invalid":
             clar = [{"field": "form", "question": "The request could not be validated. Please use the structured form.",

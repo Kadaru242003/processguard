@@ -96,7 +96,8 @@ Per-question results for both readers: [evals/byo2/RESULTS.md](evals/byo2/RESULT
    edited number, winner or sentence fails a named check. No network and no model are needed. The report is rebuilt
    in the format it was made in: answers made before the Dec 21 ranking change (code up to `9db056b`) list every
    ranking the engine computed, and the check says "report format all-rankings" for them; later answers show only
-   the ranking the question asked for. The verifier is always this repository's, so an older explanation that names a
+   the ranking the question asked for ("requested-rankings" up to `9d35b6e`; "requested-scope" now, which also leaves
+   comparisons out of an answer to a question that asked only for values). The verifier is always this repository's, so an older explanation that names a
    ranking the question did not ask for fails with `RANKING_NOT_REQUESTED`, and the check says that rule was added
    on Dec 21.
 5. Check that the held-out set was fixed before tuning: its SHA-256 is in `evals/m4/DATASETS.sha256`, committed on

@@ -65,6 +65,15 @@ export function ParsedRequest({ text, interp, request, compact, uploaded }: { te
           ))}
         </div>
       )}
+      {(request?.clauses || []).length > 0 && (
+        <ul className="grid gap-1.5 text-sm" data-testid="parsed-clauses">
+          {request!.clauses!.map((c, i) => (
+            <li key={i} className={c.status === 'excluded' ? 'font-medium text-sens' : 'text-ink-2'}>
+              {c.status === 'excluded' ? 'Left out, so the answer will be partial: ' : 'Settled in the builder: '}<q>{c.text}</q>{c.detail && <> as <span className="num">{c.detail}</span></>}
+            </li>
+          ))}
+        </ul>
+      )}
       {interp.unsupported.length > 0 && (
         <div className="grid gap-2">
           {interp.unsupported.map((u, i) => (

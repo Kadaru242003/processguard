@@ -256,6 +256,58 @@ test('Injected limit is held back and the builder keeps only what was read clean
   await expect(formQ).toContainText('instruction-like text')
   await expect(formQ.getByLabel('Objective')).toHaveValue('OCI')
   await expect(formQ.getByLabel('Limit 1 value')).toHaveValue('')
+  // Sending the builder without deciding about the limit does not run the question (Dec 21).
+  await formQ.getByTestId('builder-submit').click()
+  await expect(formQ).toContainText('still open')
+  await expect(page.getByTestId('state')).toHaveText('AWAITING_CLARIFICATION')
+  await formQ.getByTestId('part-exclude').click()
   await formQ.getByTestId('builder-submit').click()
   await expect(page.getByTestId('outcome-banner')).toBeVisible()
+  await expect(page.getByTestId('partial-answer')).toContainText('ammonia violations below 5 days')
+})
+
+const THREE_PARTS = 'Keep ammonia violations under 200 days and cap the return sludge pumping at 400 m3/d provided the effluent colour stays clear.'
+
+async function askThreeParts(page: import('@playwright/test').Page) {
+  await page.goto('/')
+  await page.getByTestId('request-text').fill(THREE_PARTS)
+  await page.getByTestId('review-toggle').uncheck()
+  await page.getByTestId('run-button').click()
+  const formQ = page.getByTestId('clarify-form')
+  await expect(formQ.getByTestId('open-part')).toHaveCount(2)
+  return formQ
+}
+
+test('Open parts: a builder answer about something else never runs the question', async ({ page }) => {
+  const formQ = await askThreeParts(page)
+  await formQ.getByLabel('Configuration').selectOption('pkg_1min')
+  await formQ.getByTestId('builder-submit').click()
+  await expect(formQ).toContainText('The last answer did not address it')
+  await expect(formQ.getByTestId('open-part')).toHaveCount(2)
+  // one of the two settled: the other is still asked about, and nothing has run
+  await formQ.getByTestId('open-part').first().getByTestId('part-exclude').click()
+  await expect(formQ.getByTestId('partial-warning')).toBeVisible()
+  await formQ.getByTestId('builder-submit').click()
+  await expect(formQ.getByTestId('open-part')).toHaveCount(1)
+  await expect(formQ.getByTestId('open-part')).toContainText('the effluent colour stays clear')
+  await expect(page.getByTestId('state')).toHaveText('AWAITING_CLARIFICATION')
+  await expect(page.getByTestId('outcome-banner')).toHaveCount(0)
+})
+
+test('Open parts: a part left out gives a partial answer that names it', async ({ page }) => {
+  const formQ = await askThreeParts(page)
+  await formQ.getByTestId('open-part').nth(0).getByTestId('part-limit').click()
+  await formQ.getByTestId('builder-submit').click()
+  await expect(formQ).toContainText('Give a number for each part you set as a limit')
+  await formQ.getByLabel('Metric for this part').selectOption('PE')
+  await formQ.getByLabel('Value for this part').fill('400')
+  await formQ.getByTestId('open-part').nth(1).getByTestId('part-exclude').click()
+  await page.screenshot({ path: join(SHOTS, 'open_parts.png'), fullPage: true })
+  await formQ.getByTestId('builder-submit').click()
+  const partial = page.getByTestId('partial-answer')
+  await expect(partial).toContainText('does not answer your whole question')
+  await expect(partial.getByTestId('left-out')).toHaveText(['the effluent colour stays clear'])
+  await expect(page.getByTestId('outcome-headline')).toContainText('Partial answer')
+  await expect(page.getByTestId('outcome-banner')).not.toContainText(/all your limits|all selected constraints|your constraints/)
+  await page.screenshot({ path: join(SHOTS, 'partial_answer.png'), fullPage: true })
 })

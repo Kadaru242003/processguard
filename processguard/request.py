@@ -40,6 +40,17 @@ class Unsupported:
     source_span: str
 
 
+@dataclass(frozen=True)
+class ClauseNote:
+    """One part of the question that was settled with the user instead of being read straight from the words
+    (processguard/clauses.py). status "excluded": left out by the user's decision, so the answer is partial."""
+    text: str
+    status: str          # settled | excluded
+    how: str
+    detail: str = ""
+
+
+CLAUSE_STATUSES = ("settled", "excluded")
 CONFIG_ORIGINS = ("default", "request_text", "form", "unrecorded")
 DISPLAY_ORDERS = ("", "lowest_first", "highest_first", "both", "highest")
 
@@ -62,6 +73,8 @@ class AnalysisRequest:
     # Sprint Dec 21: how the question asked for a ranking to be listed. Rankings are always lower-is-better; this only
     # sets the order the report states ("lowest_first", "highest_first", "both", "highest"; "" = not stated)
     display_order: str = ""
+    # Dec 21 (clause ledger): the parts settled with the user, in question order; empty for a question read as written
+    clauses: tuple[ClauseNote, ...] = ()
 
     def validated(self, cat: Catalog) -> "AnalysisRequest":
         cat.config(self.config_id)
@@ -116,10 +129,18 @@ class AnalysisRequest:
                 raise UnsupportedMetricError(x)
         if self.display_order not in DISPLAY_ORDERS:
             raise RequestValidationError(f"display_order {self.display_order!r}")
+        for n in self.clauses:
+            if n.status not in CLAUSE_STATUSES:
+                raise RequestValidationError(f"clause status {n.status!r}")
         return AnalysisRequest(tuple(self.constraints), self.objective, sids, self.config_id,
                                tuple(self.priority_order), tuple(self.unsupported), self.text,
                                tuple(self.extra_metrics), self.comparison_requested, self.config_origin,
-                               self.display_order)
+                               self.display_order, tuple(self.clauses))
+
+    @property
+    def excluded_clauses(self) -> tuple[ClauseNote, ...]:
+        """Parts of the question the user chose to leave out: when there are any, the answer is partial."""
+        return tuple(n for n in self.clauses if n.status == "excluded")
 
     @property
     def only_unsupported(self) -> bool:

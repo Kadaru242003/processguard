@@ -79,6 +79,12 @@ export const OUTCOME_INFO: Record<string, { label: string; title: string; tone: 
   NOT_ANSWERABLE: { label: 'Not answerable', title: 'Not answerable from the tested scenarios.', tone: 'neutral' },
 }
 
+/** A partial answer (the user left a part of the question out) never speaks of all the limits. */
+export function outcomeTitle(cls: string, partial: boolean): string {
+  const t = OUTCOME_INFO[cls].title
+  return partial ? t.replace('all your limits', 'the limits that were checked').replace('your limits', 'the limits that were checked') : t
+}
+
 export const STABILITY_LABEL: Record<string, string> = {
   STABLE_ACROSS_TESTED_CONFIGS: 'Stable across all four configurations',
   SENSITIVE_TO_TIMESTEP: 'Changes with the simulation timestep',

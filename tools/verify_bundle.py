@@ -17,8 +17,10 @@ The checks use only this repository and the Python standard library. Nothing is 
   5. Report           the deterministic report is the one this code renders from those claims, in the report format
                       the bundle's report was made in. Reports made up to commit 9db056b (Dec 21) list every
                       ranking the engine computed ("all-rankings"); later reports carry the marker
-                      <!-- report-format: requested-rankings --> and show only the ranking the question asked for.
-                      Both are rendered by this code and must match byte for byte; the check names the format it used.
+                      <!-- report-format: ... -->. requested-rankings (up to 9d35b6e) shows only the ranking the
+                      question asked for; requested-scope (now) also leaves the Pareto set out of a question that asked
+                      only for values, and names every part of the question the user left out. All three are rendered
+                      by this code and must match byte for byte; the check names an older format.
   6. Explanation      a shown explanation passes this repo's verifier (V1 to V12) against the recomputed claims, and
                       the final report is exactly the deterministic report plus that explanation. A withheld one is
                       reported as withheld. The verifier is this repo's, so an explanation accepted by older code can
@@ -48,7 +50,7 @@ from processguard import dataset_context, upload  # noqa: E402
 from processguard.analysis import run_analysis  # noqa: E402
 from processguard.catalog import VENDORED_RESULTS, Catalog, canonical_json, sha256_file  # noqa: E402
 from processguard.explain import render_explanation  # noqa: E402
-from processguard.report import LEGACY_FORMAT, render_report, report_format_of  # noqa: E402
+from processguard.report import LEGACY_FORMAT, RANKINGS_FORMAT, REPORT_FORMAT, render_report, report_format_of  # noqa: E402
 from processguard.server.orchestrator import req_from_dict  # noqa: E402
 from processguard.verifier import verify  # noqa: E402
 
@@ -172,14 +174,16 @@ def _rest(bundle: dict, cat: Catalog, rows: list, add, uploaded: dict | None) ->
     fmt = report_format_of(bundle["deterministic_report_md"])
     det = render_report(cat, res, fmt)
     legacy = (" (report format all-rankings, made by code up to 9db056b, Dec 21: it lists every ranking the engine "
-              "computed; current reports show only the requested one)") if fmt == LEGACY_FORMAT else ""
+              "computed; current reports show only the requested one)") if fmt == LEGACY_FORMAT else \
+        (" (report format requested-rankings, made by code up to 9d35b6e, Dec 21: a question that asked only for values "
+         "also shows the Pareto set)") if fmt == RANKINGS_FORMAT else ""
     add("Report", det == bundle["deterministic_report_md"],
         ("deterministic report matches" if det == bundle["deterministic_report_md"] else "deterministic report differs")
         + legacy)
 
     state, expl, final = bundle["state"], bundle.get("explanation"), bundle["final_report_md"] or ""
     if state == "COMPLETED" and expl:
-        rep = verify(expl, res.claims, res.outcome, res.request, cat)
+        rep = verify(expl, res.claims, res.outcome, res.request, cat, earlier_format=fmt != REPORT_FORMAT)
         rendered = det + "\n" + render_explanation(expl, {c.claim_id: c for c in res.claims}, res.outcome.headline,
                                                    cat.raw["catalog_version"])
         ok = rep.status == "pass" and rendered == final

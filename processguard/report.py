@@ -12,6 +12,7 @@ from . import dataset_context
 from .analysis import AnalysisResult
 from .catalog import Catalog
 from .metrics import METRICS
+from .scope import permitted
 from .statistics import disclosure, find_mentions
 from .completeness import SIDE_CODES, side_lines
 
@@ -48,16 +49,31 @@ UPLOAD_NOTICE = ("Uploaded simulation results, not checked by ProcessGuard: ever
 # did. "all-rankings": every ranking the engine computed was listed (code up to 9db056b, Dec 21). "requested-rankings":
 # only the requested ranking is shown, ties read as ties, and the Pareto section says it is not a ranking (Phase 2A,
 # Dec 21). A report in the newer format carries FORMAT_MARKER, an HTML comment that markdown does not display; a stored
-# report without it is in the older format. Values, outcomes and claims are identical in both formats.
+# report without it is in the older format. "requested-scope" (Dec 21): as "requested-rankings", and a question that asked
+# only for values gets no Pareto set and no differences between scenarios either (processguard/scope.py). Values, outcomes
+# and claims are identical in every format.
 LEGACY_FORMAT = "all-rankings"
-REPORT_FORMAT = "requested-rankings"
-REPORT_FORMATS = (LEGACY_FORMAT, REPORT_FORMAT)
+RANKINGS_FORMAT = "requested-rankings"
+REPORT_FORMAT = "requested-scope"
+REPORT_FORMATS = (LEGACY_FORMAT, RANKINGS_FORMAT, REPORT_FORMAT)
 FORMAT_MARKER = f"<!-- report-format: {REPORT_FORMAT} -->"
+
+
+_HOW = {"stated": "set as", "restated": "could not be matched to the data as written; you restated it as",
+        "or_choice": "you chose", "goal": "you set the goal to", "scenarios": "you chose the scenarios",
+        "changed_scenarios": "you changed the scenarios to", "changed_goal": "you changed the goal to",
+        "changed_configuration": "you changed the configuration to"}
+
+
+def _settled_line(n) -> str:
+    return f'- "{_quote(n.text)}": ' + f"{_HOW.get(n.how, n.how)} `{n.detail}`" if n.text else \
+        f"- {_HOW.get(n.how, n.how)[0].upper()}{_HOW.get(n.how, n.how)[1:]} `{n.detail}`"
 
 
 def report_format_of(md: str) -> str:
     """The format a stored deterministic report was rendered in."""
-    return REPORT_FORMAT if FORMAT_MARKER in (md or "") else LEGACY_FORMAT
+    m = re.search(r"^<!-- report-format: ([\w-]+) -->$", md or "", re.M)
+    return m.group(1) if m else LEGACY_FORMAT
 
 
 def requested_rankings(req) -> frozenset[str]:
@@ -74,6 +90,8 @@ def shown_claims(a: AnalysisResult, report_format: str = REPORT_FORMAT) -> list:
     rank (the older format: every claim). Used for the provenance appendix."""
     if report_format == LEGACY_FORMAT:
         return list(a.claims)
+    if report_format == REPORT_FORMAT:
+        return [c for c in a.claims if permitted(c, a.request)]
     keep = requested_rankings(a.request)
     return [c for c in a.claims if c.type != "ranking" or c.metric_id in keep]
 
@@ -90,6 +108,11 @@ def render_report(cat: Catalog, a: AnalysisResult, report_format: str = REPORT_F
         L.append("")
     L.append("# ProcessGuard decision report (deterministic)")
     L.append("")
+    if req.excluded_clauses and not req.only_unsupported:   # first, before any result
+        L += ["## Partial answer: parts of your question that were left out", "",
+              "You chose to leave these parts out. They were not checked, and nothing below says whether they hold:", ""]
+        L += [f'- "{_quote(n.text)}"' + ("" if n.how == "your decision" else f" ({n.how})") for n in req.excluded_clauses]
+        L.append("")
     L.append("Research prototype. Simulation only. Screening of previously simulated operating scenarios; "
              "the simulator was not run for this request.")
     L.append("")
@@ -114,9 +137,13 @@ def render_report(cat: Catalog, a: AnalysisResult, report_format: str = REPORT_F
         L.append("- Scenarios: " + "; ".join(
             f"{s} = {cat.scenario(s)['label']}" + (f" (KLa {cat.scenario(s)['kla']})" if "kla" in cat.scenario(s) else "")
             for s in req.scenario_ids))
+        settled = [n for n in req.clauses if n.status == "settled"]
+        if settled:
+            L += ["", "## Parts of your question settled in the structured builder", ""]
+            L += [_settled_line(n) for n in settled]
     L.append("")
     if report_format != LEGACY_FORMAT:
-        L.append(FORMAT_MARKER)
+        L.append(f"<!-- report-format: {report_format} -->")
     L.append(DYNAMIC_START)
     L.append("## Outcome")
     L.append("")
@@ -261,7 +288,7 @@ def render_report(cat: Catalog, a: AnalysisResult, report_format: str = REPORT_F
                          f"robustness: {c.sensitivity['robustness']}{scope}")
 
         pc = a.claims_of("pareto")
-        if pc:
+        if pc and (report_format != REPORT_FORMAT or permitted(pc[0], req)):
             p = pc[0]
             L += ["", "## Pareto set (EQI, OCI)", "", f"- Non-dominated: {p.rendered} [{p.claim_id}]"]
             if report_format != LEGACY_FORMAT:
@@ -275,7 +302,8 @@ def render_report(cat: Catalog, a: AnalysisResult, report_format: str = REPORT_F
 
         uc = a.claims_of("unconstrained_concern")
         if uc:
-            L += ["", "## Unconstrained concerns (modeled threshold exceedance you did not constrain)", ""]
+            L += ["", "## Unconstrained concerns (modeled threshold exceedance " +
+                  ("that no limit was checked for)" if req.excluded_clauses else "you did not constrain)"), ""]
             for c in sorted(uc, key=lambda c: -c.value):
                 L.append(f"- {c.scenario_id}: {METRICS[c.metric_id].label} {c.rendered} [{c.claim_id}]")
 

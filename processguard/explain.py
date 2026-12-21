@@ -13,6 +13,7 @@ from .claims import Claim
 from .metrics import METRICS
 from .outcome import Outcome
 from .request import AnalysisRequest
+from .scope import COMPARISON, LIMITS, RANKING, VALUES, permitted, scope_of
 
 SECTION_IDS = ("summary", "constraints", "tradeoffs", "robustness", "next_steps")
 ASSERTION_KINDS = ("passes", "fails", "ranks_best", "dominated_by", "in_pareto_set", "sensitive")
@@ -92,7 +93,20 @@ def ranking_requested(req: AnalysisRequest) -> frozenset[str]:
     return frozenset({req.objective.metric}) if req.objective is not None else frozenset()
 
 
-def claim_table(claims: list[Claim], ranked_metrics: frozenset[str] | None = None) -> list[dict]:
+# Dec 21 (intent): what the answer may cover, told to the explainer in words; the verifier enforces it (scope.py)
+SCOPE_NOTES = {
+    VALUES: "The request asked only for values. State the values. Do not compare, rank or judge the scenarios.",
+    LIMITS: "The request set limits and no goal. Say what passes and fails. Do not rank the scenarios or name a best one.",
+    COMPARISON: "The request set no goal. Report the values side by side. Do not rank the scenarios or name a best one.",
+    RANKING: "The request ranked the scenarios on one quantity, the objective. Do not rank them on any other quantity.",
+}
+PARTIAL_NOTE = ("The user left a part of the question out, so this is a partial answer. Speak of the limits that were "
+                "checked. Never say or suggest that the whole request, all of its limits or your constraints are met.")
+PARTIAL_WATCH = ("no limit on this metric was checked, but this scenario still has some modeled violation time on it; "
+                 "describe it in plain words as something to watch")
+
+
+def claim_table(claims: list[Claim], ranked_metrics: frozenset[str] | None = None, partial: bool = False) -> list[dict]:
     """Non-numeric descriptors only. No value, rendered string, threshold or margin is included.
 
     `ranked_metrics`: when given, ranking rows (and their robustness notes) are kept only for these metrics."""
@@ -128,7 +142,7 @@ def claim_table(claims: list[Claim], ranked_metrics: frozenset[str] | None = Non
         elif c.type == "difference":
             r.update(minus=c.detail["minus"])
         elif c.type == "unconstrained_concern":
-            r["note"] = _unconstrained_note()
+            r["note"] = PARTIAL_WATCH if partial else _unconstrained_note()
         rows.append(r)
     return rows
 
@@ -154,7 +168,9 @@ def explain_payload(cat: Catalog, req: AnalysisRequest, out: Outcome, claims: li
                     "config_phrase": config_phrase(req.config_id),
                     "unsupported": [u.code for u in req.unsupported],
                     "priority_order": list(req.priority_order)},
-        "claims": claim_table(claims, ranking_requested(req)),
+        "scope": {"kind": scope_of(req), "note": SCOPE_NOTES[scope_of(req)],
+                  **({"partial": PARTIAL_NOTE} if req.excluded_clauses else {})},
+        "claims": claim_table([c for c in claims if permitted(c, req)], ranking_requested(req), bool(req.excluded_clauses)),
         "attempt": attempt,
         "verifier_errors": [dict(e, fix=(EARLIER_PREFIX if e.get("earlier_attempt") else "") + repair_hint(e, claims))
                             for e in (errors or [])],
@@ -216,6 +232,18 @@ def repair_hint(err: dict, claims: list[Claim]) -> str:
         return ("Some configuration values you listed under one word are a pass and some are a fail. Name the passing "
                 "configurations and the failing ones separately, for example: passes in A and C ({{Cn.A}}, {{Cn.C}}) "
                 "but fails in B and D ({{Cn.B}}, {{Cn.D}}).")
+    if code == "SCOPE_OVERSTATED":
+        return ("The user left a part of the question out. Write \"the limits that were checked\" instead of your "
+                "constraints, all limits or your request, and do not suggest that the whole question was answered.")
+    if code == "RANKING_NOT_REQUESTED" and err.get("word"):
+        return (f"The word \"{err['word']}\" is outside what this request allows. " +
+                (f"Only {err['goal']} was asked to be ranked. " if err.get("goal") else
+                 "The request did not ask to rank the scenarios, so nothing was ranked. ") +
+                "Rewrite the sentence in plain words that state values, limits and results, with no judgement of which "
+                "scenario does better, or delete it, and remove any ranks_best assertion about it.")
+    if code == "RANKING_CONTRADICTS_RESULT":
+        return ("This sentence puts the wrong scenario in front. Use the order and the best scenario in the ranking row "
+                "or the outcome row, and claim nothing beyond the objective.")
     if code == "RANKING_NOT_REQUESTED":
         obj = err.get("goal") or None
         if obj is None:
@@ -255,6 +283,8 @@ def repair_hint(err: dict, claims: list[Claim]) -> str:
 def template_explanation(p: dict) -> dict:
     """Deterministic explanation built only from the claim table (used by MockProvider)."""
     out, rq, rows = p["outcome"], p["request"], p["claims"]
+    partial = bool((p.get("scope") or {}).get("partial"))
+    passing = "pass the limits that were checked" if partial else "satisfy your constraints"
     by = lambda **kw: [r for r in rows if all(r.get(k) == v for k, v in kw.items())]  # noqa: E731
     sec = {k: [] for k in SECTION_IDS}
     asserts = []
@@ -288,10 +318,10 @@ def template_explanation(p: dict) -> dict:
     obj = rq["objective"]
     if out["class"] == "FEASIBLE_BEST" and oc:
         sec["tradeoffs"].append({"text": f"{out['best']} ranks best on the {rq['objective_label']} among the scenarios "
-                                         "that satisfy your constraints.", "claim_refs": [oc[0]["id"]]})
+                                         f"that {passing}.", "claim_refs": [oc[0]["id"]]})
         asserts.append({"kind": "ranks_best", "scenario_id": out["best"], "claim_ref": oc[0]["id"]})
     elif out["class"] == "FEASIBLE_TIE":
-        sec["tradeoffs"].append({"text": f"The scenarios that satisfy your constraints are tied on the "
+        sec["tradeoffs"].append({"text": f"The scenarios that {passing} are tied on the "
                                          f"{rq['objective_label']} within the materiality threshold.",
                                  "claim_refs": [oc[0]["id"]] if oc else []})
     elif obj and (out.get("comparison") or {}).get("status") == "WINNER" \
@@ -338,7 +368,7 @@ def template_explanation(p: dict) -> dict:
             asserts.append({"kind": "dominated_by", "scenario_id": d["dominated"], "by": d["by"],
                             "claim_ref": par[0]["id"]})
     for r in by(type="unconstrained_concern"):
-        sec["robustness"].append({"text": f"Not constrained in your request: {r['scenario']} has {{{{{r['id']}}}}} "
+        sec["robustness"].append({"text": f"{'No limit was checked here' if partial else 'Not constrained in your request'}: {r['scenario']} has {{{{{r['id']}}}}} "
                                           f"of modeled {prose_label(r['metric'])}.", "claim_refs": [r["id"]]})
     if out["closest_under_priority"]:
         sec["next_steps"].append({"text": f"Under your stated priority, {out['closest_under_priority']} is the closest "

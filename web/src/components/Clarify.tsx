@@ -4,6 +4,7 @@ import type { CatalogInfo, Clarification, Interpreted } from '../api'
 import { ENERGY_OPTION_HELP, OP_LABEL, metricLabel } from '../labels'
 import { Builder, type FormRequest } from './Builder'
 import { Button, Panel, cx } from '../ui'
+import { OpenParts, clauseAnswer, type Decisions } from './OpenParts'
 
 /** One card per open question. Nothing is defaulted: the run waits until every question is answered. */
 /**
@@ -33,7 +34,17 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
   interpreted?: Interpreted | null
 }) {
   const [answers, setAnswers] = useState<Record<string, unknown>>({})
-  const formQ = clarifications.find((c) => c.field === 'form')
+  const [decisions, setDecisions] = useState<Decisions>({})
+  const [partError, setPartError] = useState('')
+  const formQs = clarifications.filter((c) => c.field === 'form')
+  const open = (interpreted?.clause_ledger || []).filter((c) => c.status === 'open')
+  const scenarioOpen = open.some((c) => c.kind === 'scenarios' || c.kind === 'scenario_id')
+  const parts = open.filter((c) => c.kind !== 'scenarios' && c.kind !== 'scenario_id')
+  const submitForm = (f: FormRequest) => {
+    const { clauses, error: e } = clauseAnswer(Object.fromEntries(Object.entries(decisions).filter(([id]) => parts.some((p) => p.id === id))))
+    setPartError(e || '')
+    if (!e) onSubmit({ form: clauses ? { ...f, clauses } : f })
+  }
   const others = clarifications.filter((c) => c.field !== 'form')
   const complete = others.every((_, i) => answers[String(clarifications.indexOf(others[i]))] !== undefined && answers[String(clarifications.indexOf(others[i]))] !== '')
 
@@ -101,14 +112,13 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
         </div>
       )}
 
-      {formQ && (
+      {formQs.length > 0 && (
         <div className="grid min-w-0 gap-4 rounded-[var(--radius-control)] border border-line p-3 sm:p-4" data-testid="clarify-form">
-          <p className="text-[15px]">
-            <b>{formQ.question}</b>
-            {formQ.source_span && <> The part not understood: <q className="font-medium">{formQ.source_span}</q>.</>}
-          </p>
-          <p className="text-sm text-muted">Set the limits explicitly below. Your original words stay attached to this analysis: <q>{text}</q></p>
-          <Builder catalog={catalog} initial={builderStart(interpreted, clarifications)} submitLabel="Use these limits" busy={busy} onSubmit={(f: FormRequest) => onSubmit({ form: f })} />
+          {formQs.map((c, i) => <p key={i} className="text-[15px] font-semibold">{c.question}</p>)}
+          <OpenParts parts={parts} value={decisions} onChange={setDecisions} catalog={catalog} />
+          <p className="text-sm text-muted">Limits, goal and scenarios for the rest of the request are below. Your original words stay attached to this analysis: <q>{text}</q></p>
+          <Builder catalog={catalog} initial={builderStart(interpreted, clarifications)} submitLabel="Use these limits" busy={busy} onSubmit={submitForm} confirmScenarios={scenarioOpen} />
+          {partError && <span role="alert" className="text-sm font-medium text-fail">{partError}</span>}
           {error && <span role="alert" className="text-sm font-medium text-fail">{error}</span>}
         </div>
       )}

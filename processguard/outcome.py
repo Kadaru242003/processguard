@@ -16,6 +16,19 @@ HEADLINES = {
     "FEASIBLE_NO_OBJECTIVE": "Several tested scenarios satisfy your constraints; no objective was selected.",
     "COMPARISON_ONLY": "Comparison of tested scenarios (no constraints selected).",
 }
+# Dec 21 (intent): the user chose to leave a part of the question out, so the answer never reads as the answer to all of it
+PARTIAL_PREFIX = ("Partial answer: part of your question was left out by your choice and was not checked, so this does not "
+                  "answer the whole question. ")
+
+
+def _checked_limits(headline: str) -> str:
+    """The headline of a partial answer: it speaks of the limits that were checked, never of all of them."""
+    for a, b in (("satisfies all selected constraints", "passes the limits that were checked"),
+                 ("satisfy your constraints", "pass the limits that were checked")):
+        headline = headline.replace(a, b)
+    return headline
+
+
 # Plain names for the configurations in headlines (the live demo showed "in the ref_1min configuration"). Spelled out
 # so the headline carries no digit that the untraced-number checks would have to explain.
 CONFIG_WORDS = {"ref_1min": "one-minute MATLAB-reference", "ref_15min": "fifteen-minute MATLAB-reference",
@@ -129,6 +142,8 @@ def decide_outcome(req: AnalysisRequest, results: dict, materiality=None) -> Out
             else:
                 o = Outcome("FEASIBLE_TIE", HEADLINES["FEASIBLE_TIE"].format(objective=m), feas,
                             tied=cmp_["tied_with_best"])
+    if req.excluded_clauses:
+        o.headline = PARTIAL_PREFIX + _checked_limits(o.headline)
     # flags
     if "evaluate_constraints" in results:
         for r in results["evaluate_constraints"].output["rows"]:

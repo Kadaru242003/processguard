@@ -113,7 +113,7 @@ function routeWords(route?: { verified?: boolean }): string {
 export function outcomeDesc(p: { class?: string; feasible_set?: string[]; best?: string | null }): Desc {
   if (p.class === 'COMPARISON_ONLY')
     return { icon: FlagCheckered, tone: 'accent', title: 'Outcome: comparison of the tested scenarios', detail: `compared ${list(p.feasible_set)}; no limits were checked${p.best ? `; ranked first on your objective: ${p.best}` : ''}` }
-  return { icon: FlagCheckered, tone: p.class === 'INFEASIBLE' ? 'fail' : p.class?.startsWith('FEASIBLE') ? 'pass' : 'accent', title: `Outcome: ${OUTCOME_INFO[p.class ?? '']?.label.toLowerCase() ?? p.class}`, detail: `meets all your limits: ${list(p.feasible_set)}${p.best ? `; best on your objective: ${p.best}` : ''}` }
+  return { icon: FlagCheckered, tone: p.class === 'INFEASIBLE' ? 'fail' : p.class?.startsWith('FEASIBLE') ? 'pass' : 'accent', title: `Outcome: ${OUTCOME_INFO[p.class ?? '']?.label.toLowerCase() ?? p.class}`, detail: `meets every checked limit: ${list(p.feasible_set)}${p.best ? `; best on your objective: ${p.best}` : ''}` }
 }
 
 const TONE: Record<Desc['tone'], string> = {

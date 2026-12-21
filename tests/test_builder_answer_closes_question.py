@@ -4,8 +4,8 @@
 structured builder. Since the fail-closed guards of Dec 20 (rule R12, guard 3: a number no limit uses is asked about),
 the builder answer was validated against the question's words again, the same "10" was still unplaced, and the same
 question came back: the run never started (browser test "Unplaced limit number falls back to the structured builder").
-The builder answer is now the user's statement of the request. Guards 3 and 4 still ask whenever no builder answer was
-given. Also checks the usage strings that the analysis page shows as given (it formats no number itself).
+A builder answer now settles exactly the parts of the question it addresses (processguard/clauses.py,
+tests/test_intent_clauses.py), so a settled part is not asked about again and every other part still is. Also checks the usage strings that the analysis page shows as given (it formats no number itself).
 """
 import json
 import unittest
@@ -13,6 +13,7 @@ import unittest
 import _m2
 from _support import catalog
 
+from processguard import clauses
 from processguard.server.api import render_usd
 from processguard.validator import validate
 
@@ -42,14 +43,15 @@ class BuilderAnswer(unittest.TestCase):
         self.assertEqual(req["config_origin"], "form")
         self.assertEqual(json.loads(a["verification_json"])["status"], "pass")
 
-    def test_an_unread_clause_answered_in_the_builder_runs(self):
+    def test_an_unread_clause_stays_open_until_it_is_settled(self):
+        # 9d35b6e ran this after a builder answer that repeats the ammonia limit and says nothing about the colour
         store, orch = _m2.mem_orch()
-        text = "Keep ammonia violations under 10 days provided the effluent colour stays clear."
-        aid = _m2.run_text(orch, text)
-        a = store.get(aid)
-        if a["state"] != "AWAITING_CLARIFICATION":
-            self.skipTest(f"this wording is now {a['state']}, not asked about")
-        self.assertEqual(orch.clarify(aid, {"form": FORM}), "COMPLETED")
+        aid = _m2.run_text(orch, "Keep ammonia violations under 10 days provided the effluent colour stays clear.")
+        self.assertEqual(orch.clarify(aid, {"form": FORM}), "AWAITING_CLARIFICATION")
+        (item,) = clauses.open_items(json.loads(store.get(aid)["interpreted_json"]))
+        self.assertEqual(item["text"], "the effluent colour stays clear")
+        self.assertEqual(orch.clarify(aid, {"form": {**FORM, "clauses": {item["id"]: {"action": "exclude"}}}}), "COMPLETED")
+        self.assertIn('"the effluent colour stays clear"', store.get(aid)["final_report_md"])
 
     def test_guards_still_ask_without_a_builder_answer(self):
         cat = catalog()

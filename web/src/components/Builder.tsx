@@ -10,19 +10,37 @@ export interface FormRequest {
   config_id?: string
   scenario_ids?: string[]
   priority_order?: string[]
+  /** Decisions about single open parts of the question, by clause id. */
+  clauses?: Record<string, unknown>
 }
 
 interface Row { metric: string; operator: string; value: string }
 
 const UNIT: Record<string, string> = { EQI: 'kg PU/d', OCI: 'index', AE: 'kWh/d', PE: 'kWh/d', ME: 'kWh/d', energy_subtotal_AE_PE_ME: 'kWh/d' }
-const unitOf = (m: string) => UNIT[m] || 'days'
+export const unitOf = (m: string) => UNIT[m] || 'days'
 
-const inputCls =
+export const inputCls =
   'h-10 w-full min-w-0 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-[15px] text-ink focus:border-accent focus:outline-none'
 
+export function MetricOptions({ catalog }: { catalog: CatalogInfo | null }) {
+  return (
+    <>
+      {METRIC_GROUPS.map((g) => (
+        <optgroup key={g.title} label={g.title}>
+          {g.ids.map((id) => (
+            <option key={id} value={id}>{metricLabel(id, catalog?.metrics)}</option>
+          ))}
+        </optgroup>
+      ))}
+    </>
+  )
+}
+
 /** Structured request builder: every field is explicit, so nothing is inferred from wording. */
-export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
+export function Builder({ catalog, initial, onSubmit, submitLabel, busy, confirmScenarios }: {
   catalog: CatalogInfo | null; initial?: Partial<FormRequest>; onSubmit: (f: FormRequest) => void; submitLabel: string; busy?: boolean
+  /** The question about which scenarios to use is open, so the choice is sent even when it is all of them. */
+  confirmScenarios?: boolean
 }) {
   const [rows, setRows] = useState<Row[]>(
     initial?.constraints?.length
@@ -50,22 +68,12 @@ export function Builder({ catalog, initial, onSubmit, submitLabel, busy }: {
       constraints: cs.map((r) => ({ metric: r.metric, operator: r.operator, value: Number(r.value) })),
       objective: objective || undefined,
       config_id: config,
-      scenario_ids: scen.length === 3 ? undefined : scen,
+      scenario_ids: scen.length === 3 && !confirmScenarios ? undefined : scen,
       priority_order: priority ? [priority] : undefined,
     })
   }
 
-  const metricOptions = (
-    <>
-      {METRIC_GROUPS.map((g) => (
-        <optgroup key={g.title} label={g.title}>
-          {g.ids.map((id) => (
-            <option key={id} value={id}>{metricLabel(id, catalog?.metrics)}</option>
-          ))}
-        </optgroup>
-      ))}
-    </>
-  )
+  const metricOptions = <MetricOptions catalog={catalog} />
 
   return (
     <div className="grid min-w-0 gap-6" data-testid="builder">
