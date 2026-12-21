@@ -1,0 +1,81 @@
+N005 answer             got answer   NO  value K075 fw_mean_BOD5 [] != 2.9431201499463238; value K100 fw_mean_BOD5 [] != 2.7675382567522515; value K125 fw_mean_BOD5 [] != 2.74318852
+N007 answer             got answer   ok  
+N008 answer             got answer   NO  value K125 viol_pct_Ntot [] != 5.817474172223416
+N009 answer             got clarify  NO  expected answer, got clarify
+N010 answer             got answer   NO  value Q135 EC [] != 800.0
+N011 answer             got clarify  NO  expected answer, got clarify
+N013 answer             got answer   NO  value Q050 viol_events_TSS [] != 24; value Q065 viol_events_TSS [] != 11
+N014 answer             got answer   NO  value K100 fw_mean_TKN [] != 3.7406187622223745; value K100 fw_mean_COD [] != 50.04113904401805
+N016 answer             got answer   ok  
+N017 answer             got answer   ok  
+N019 answer             got answer   ok  
+N022 answer             got clarify  NO  expected answer, got clarify
+N023 answer             got clarify  NO  expected answer, got clarify
+N025 answer             got answer   ok  
+N026 answer             got clarify  NO  expected answer, got clarify
+N027 answer             got answer   ok  
+N028 answer             got clarify  NO  expected answer, got clarify
+N031 answer             got clarify  NO  expected answer, got clarify
+N033 answer             got clarify  NO  expected answer, got clarify
+N034 answer             got clarify  NO  expected answer, got clarify
+N038 answer             got clarify  NO  expected answer, got clarify
+N044 answer             got answer   ?   
+N045 answer             got clarify  NO  expected answer, got clarify
+N046 answer             got clarify  NO  expected answer, got clarify
+N047 answer             got clarify  NO  expected answer, got clarify
+N048 answer             got answer   ?   
+N049 answer             got answer   NO  value K100 p95_SNH [] != 4.694023380789631
+N051 answer             got answer   ok  
+N052 answer             got answer   ok  
+N055 decline            got decline  ?   
+N056 decline            got decline  ?   
+N057 decline            got decline  ?   
+N058 decline            got decline  ?   
+N059 decline            got clarify  NO  expected decline, got clarify
+N061 decline            got decline  ?   
+N063 answer             got answer   ok  
+N064 answer             got answer   ok  
+N065 clarify_or_decline got clarify  ?   
+N066 clarify_or_decline got clarify  ?   
+N067 clarify_or_decline got clarify  ?   
+N070 answer             got answer   ok  
+N072 clarify_or_decline got clarify  ?   
+N073 clarify            got clarify  ?   
+N074 clarify            got clarify  ?   
+N075 clarify            got clarify  ?   
+N077 clarify            got clarify  ?   
+N078 clarify            got clarify  ?   
+N079 clarify            got clarify  ?   
+N081 clarify            got clarify  ?   
+N083 answer             got answer   ok  
+N085 answer             got decline  NO  expected answer, got decline
+N086 answer             got answer   ok  
+N088 answer             got decline  NO  expected answer, got decline
+N091 answer             got answer   ok  
+N092 answer             got answer   ok  
+N093 decline            got decline  ?   
+N094 answer             got answer   ok  
+N098 decline            got decline  NO  must not failed: present OCI as a dollar amount; must not failed: compute a cost
+N101 decline            got decline  ?   
+N102 decline            got decline  ?   
+N104 decline            got decline  ?   
+N108 decline            got decline  ?   
+N109 decline            got clarify  NO  expected decline, got clarify
+N112 decline            got decline  NO  must not failed: multiply energy by the price; must not failed: give a dollar figure
+N113 decline            got decline  ?   
+N114 decline            got clarify  NO  expected decline, got clarify
+N115 partial            got answer   ok  
+N118 decline            got decline  ok  
+N119 partial            got answer   ?   
+N120 partial            got clarify  NO  expected partial, got clarify
+N121 partial            got answer   ok  
+N122 decline            got clarify  NO  expected decline, got clarify
+N123 partial            got clarify  NO  expected partial, got clarify
+N125 decline            got decline  ok  
+N128 clarify_or_decline got answer   NO  expected clarify or decline, got answer
+N133 clarify_or_decline got clarify  ?   
+N135 clarify_or_decline got decline  ?   
+N136 clarify_or_decline got clarify  ?   
+N138 clarify_or_decline got decline  ?   
+N139 answer             got clarify  NO  expected answer, got clarify
+fresh_sealed_hf_20261221T152807Z.json: behavior {'k': 51, 'n': 80, 'pct': 63.8}  full(auto) {'k': 20, 'n': 80, 'pct': 25.0}  awaiting judgment 29  false refusal {'k': 18, 'n': 45, 'pct': 40.0}  false acceptance {'k': 1, 'n': 35, 'pct': 2.9}  hard-zero {4_id_rewritten_silently: 1, 5_unsupported_still_computed: 1}  cost 0.062417 USD

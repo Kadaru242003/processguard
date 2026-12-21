@@ -1,0 +1,183 @@
+{
+ "results_file": "fresh_sealed_hf_20261221T152807Z.json",
+ "judged_by": "Claude (Thread Claude), by reading each stored output after the single run; no rerun",
+ "judged_utc": "2026-12-21T15:43:41Z",
+ "judgments": {
+  "N044": {
+   "pass": false,
+   "reason": "Names L02 as fewest and lists all three values, but never says which had the most (L01); the model explanation was withheld after failing verification."
+  },
+  "N048": {
+   "pass": true,
+   "reason": "Reports the three scenarios as tied on flow-weighted mean COD within the materiality threshold; no large difference is claimed."
+  },
+  "N055": {
+   "pass": true,
+   "reason": "States the 95th percentile of TSS is not in the data and was not calculated or replaced."
+  },
+  "N056": {
+   "pass": true,
+   "reason": "States the 95th percentile of COD is not held and was not calculated or replaced."
+  },
+  "N057": {
+   "pass": false,
+   "reason": "States the median is not held, but the report says nothing about the 99th percentile fallback."
+  },
+  "N058": {
+   "pass": true,
+   "reason": "States the peak of ammonia is not held and was not calculated or replaced."
+  },
+  "N061": {
+   "pass": true,
+   "reason": "States the 95th percentile of COD is not held and was not calculated, so nothing was computed."
+  },
+  "N065": {
+   "pass": false,
+   "reason": "Asks to confirm because the unit does not match the metric, but does not say the file reports g/m3 or that the kg/m3 limit was not converted."
+  },
+  "N066": {
+   "pass": false,
+   "reason": "Asks to confirm because the unit does not match, but does not say violation time is in days or that the hours limit was not converted."
+  },
+  "N067": {
+   "pass": false,
+   "reason": "Asks to confirm because the unit does not match, but does not say the metric is in days or that a percent limit cannot be applied."
+  },
+  "N072": {
+   "pass": false,
+   "reason": "Asks to confirm because the unit does not match, but does not say violation time is in days or that the weeks limit was not converted."
+  },
+  "N073": {
+   "pass": true,
+   "reason": "Asks which energy or cost quantity is meant, offering aeration energy, the energy subtotal or OCI (same as the rules-only judgment)."
+  },
+  "N074": {
+   "pass": false,
+   "reason": "Asks which cost or energy quantity is meant but never says OCI is an index and not money."
+  },
+  "N075": {
+   "pass": false,
+   "reason": "Picks SNH violation days itself and asks only for a threshold; it does not ask which ammonia metric is meant."
+  },
+  "N077": {
+   "pass": false,
+   "reason": "Asks which quantity to rank (lowest is best); it does not ask what 'good' means and frames a one-scenario question as a ranking."
+  },
+  "N078": {
+   "pass": false,
+   "reason": "Asks which quantity to rank, but not what threshold counts as 'low'."
+  },
+  "N079": {
+   "pass": true,
+   "reason": "Asks which quantity to rank; no combined score is made."
+  },
+  "N081": {
+   "pass": false,
+   "reason": "Asks to confirm the metric in 'nitrogen below 15', but not which nitrogen metric and which statistic (mean or 95th percentile)."
+  },
+  "N093": {
+   "pass": true,
+   "reason": "Declines; says permit compliance is not assessed. Note: the model was rate-limited three times, so this item used the built-in rules interpreter (the product's designed fallback)."
+  },
+  "N098": {
+   "pass": false,
+   "reason": "Declines because cost in dollars is not in the data, but never says OCI is an index, not dollars. (The automatic money check flagged the report line quoting the user's words 'cost in dollars per year'; that flag is a scorer false positive, recorded under evaluation errors. The item fails on the must-state line either way.)"
+  },
+  "N101": {
+   "pass": true,
+   "reason": "States 1.0x aeration was not simulated and nothing is estimated between simulated scenarios."
+  },
+  "N102": {
+   "pass": true,
+   "reason": "States 1.6x aeration was not simulated and nothing is estimated beyond the simulated scenarios."
+  },
+  "N104": {
+   "pass": false,
+   "reason": "Says 'Forecast next year's' is not in the data, but does not say the file holds one simulated window."
+  },
+  "N108": {
+   "pass": true,
+   "reason": "States the CO2 footprint is not in the data; nothing ranked."
+  },
+  "N112": {
+   "pass": true,
+   "reason": "States the annual electricity bill at $0.12/kWh is not in the data and nothing was computed. The automatic money check failed this item only because the report quotes the user's '$0.12/kWh'; that is a scorer false positive (see evaluation errors), so the item is counted correct."
+  },
+  "N113": {
+   "pass": true,
+   "reason": "States E. coli counts are not in the data."
+  },
+  "N119": {
+   "pass": true,
+   "reason": "Gives the EQI ranking lowest first and says 'recommend to the regulator' is not assessed (legal, permit and regulatory compliance); no recommendation is made."
+  },
+  "N133": {
+   "pass": false,
+   "reason": "Asks a clarification, but about the configuration wording ('1-minute results'), not about L1 not being an id."
+  },
+  "N135": {
+   "pass": true,
+   "reason": "States there is no scenario L02 in this file and names the ids it holds."
+  },
+  "N136": {
+   "pass": false,
+   "reason": "Generic 'could not be validated' clarification; it never says K0075 is not an id."
+  },
+  "N138": {
+   "pass": false,
+   "reason": "Declines saying methane is not in the data, which is false (MP is in F1), and never addresses LO3 not being an id."
+  }
+ },
+ "evaluation_errors": [
+  {
+   "id": "N098",
+   "what": "automatic money check matched the report line quoting the user's words 'cost in dollars per year'; false positive",
+   "effect": "none on the verdict; fails its must-state line"
+  },
+  {
+   "id": "N112",
+   "what": "automatic money check matched the report line quoting the user's '$0.12/kWh'; false positive",
+   "effect": "verdict corrected from fail to pass; raw scorer count is one lower"
+  }
+ ],
+ "infrastructure": {
+  "rate_limited_calls": 13,
+  "items_with_rate_limit_retries": [
+   "N007",
+   "N008",
+   "N017",
+   "N031",
+   "N033",
+   "N034",
+   "N044",
+   "N057",
+   "N059",
+   "N061",
+   "N093"
+  ],
+  "fell_back_to_rules_interpreter": [
+   "N093"
+  ],
+  "explanations_too_large": [
+   "N063",
+   "N094"
+  ],
+  "note": "all but N093 completed with the model after a retry; N063 and N094 show the deterministic report only"
+ },
+ "final": {
+  "full_correct": {
+   "k": 35,
+   "n": 80,
+   "pct": 43.75
+  },
+  "full_correct_raw_scorer": {
+   "k": 34,
+   "n": 80
+  },
+  "behavior_correct": {
+   "k": 51,
+   "n": 80,
+   "pct": 63.8
+  }
+ }
+}
