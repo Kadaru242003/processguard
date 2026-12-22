@@ -20,6 +20,9 @@ answer, every number clickable back to file, JSON path and SHA-256
 
 ## What the validator guarantees (both readers)
 
+- No limit read backwards: "must not go above 30 days" is a maximum. The words around each number are read again, whichever reader made the
+  request; a direction or unit that disagrees with them, or cannot be told, is asked about (R6, `processguard/direction.py`, Dec 22).
+- No scenario run that the user left out: "excluding S075" covers the others (R10, Dec 22).
 - No invented thresholds: every limit must appear in the user's words (R2, R3).
 - No silent substitution of scenarios: the run covers exactly the scenarios the user named (R10).
 - No silent rewriting of scenario ids: a token like `k100`, `L1`, `K0075`, `LO3`, `Q0115` or `Q-135` gets the question

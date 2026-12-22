@@ -11,7 +11,7 @@ Four different versions are spoken of in this document. A result belongs only to
 |---|---|---|
 | **Live demo** (Hugging Face Space, https://kadaru-processguard.hf.space) | built from `9db056b`; Space revision `e9a80c7` | What a visitor uses today. It has none of the fixes made after `9db056b` |
 | **Public GitHub** (`main`) | `9d35b6e` | What a reader of the repository sees. It was never deployed |
-| **Local candidate** (branch `hardening`) | code `821fc9f`, then documentation only | Not pushed and not deployed. Neither are the earlier local versions `53884d4`, `9a7b9a6`, `99c7fff`, `7117ee3` and `31e336c` |
+| **Local candidate** (branch `final-submission`) | code `2aa6c71`, then documentation only | Not pushed and not deployed. Neither are the earlier local versions `821fc9f` (branch `hardening`), `53884d4`, `9a7b9a6`, `99c7fff`, `7117ee3` and `31e336c` |
 | **Historical results** | the code named with each result: `b13f1f9`, `50cbb09`, `3b930f2` and the practice runs | Recorded once and never rerun. They describe that older code, not the live demo as such and not the local candidate |
 
 - **How it was checked:** `git ls-remote origin` for GitHub, and the Space's public API for its revision. The files of that
@@ -109,6 +109,18 @@ Notes:
 - **Command:** `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock`. It was run on main 1483b2e, on 3b930f2,
   on 9db056b, on 8361096, on 53884d4, on 9a7b9a6, on 99c7fff, on 7117ee3 and on 821fc9f.
 
+### 6. Blind set: 72 questions, built-in and uploaded runs, rules-only (Dec 22, freeze a2df433)
+
+- **First run, once per version:** 57 of 72 fully right on `a2df433`, 52 on `9db056b` (live demo), 51 on `886607e`.
+- **Wrong best scenario:** 0, 3 and 2. **Wrong passing set:** 0, 3 and 2.
+- **Development rerun** after the misses were read and fixed (`2aa6c71`): 64 of 72. Not a blind number.
+- **Independence:** written by a separate instance of an AI model of the same family that helped write the code. Blind, not independent.
+- **Source:** `evals/blind72/RESULTS.md`, `evals/blind72/results/`.
+
+**A defect this audit found in the live demo and on GitHub.** "Ammonia violations must not go above 30 days" ran as "above 30 days" with
+the rules-only reader and recommended S075, which breaks the limit. "Excluding S075" could still answer S075. The validator did not
+catch either reading, whichever reader made it. Whether DeepSeek misreads such wording was not measured. Fixed in `a2df433`.
+
 ## Tests
 
 Each row is one version of the code on the platforms named, all with `python -m pytest -q -rs tests` on Python 3.11 with only pytest
@@ -125,8 +137,10 @@ and numpy installed (as in CI):
 | `99c7fff`, Dec 21 | fresh clone, Linux container; one more test skips inside a container | 988 | 7 | 0 |
 | `7117ee3`, Dec 21 (`31e336c` adds only documentation) | fresh clone, macOS | 1003 | 6 | 0 |
 | `7117ee3`, Dec 21 | fresh clone, Linux container; one more test skips inside a container | 1002 | 7 | 0 |
-| `821fc9f`, Dec 22, the local candidate | fresh clone, macOS | 1018 | 6 | 0 |
+| `821fc9f`, Dec 22 | fresh clone, macOS | 1018 | 6 | 0 |
 | `821fc9f`, Dec 22 | fresh clone, Linux container; one more test skips inside a container | 1017 | 7 | 0 |
+| `2aa6c71`, Dec 22, the local candidate; four groups of files side by side | fresh clone, macOS | 1042 | 6 | 0 |
+| `2aa6c71`, Dec 22; four groups of files side by side | the committed files, Linux container | 1041 | 7 | 0 |
 
 The 48 tests added by `8361096` cover the Dec 21 changes: no ranking the question did not ask for (explanation, report and
 "All metrics" table), the two report formats, a builder answer that closes the question it answers, and cost and
@@ -171,7 +185,8 @@ Dec 22 in scratch copies with the same fixtures:
 | `e297363`, `cb80489` | 57 of 60 | R15, R26, R35 | 2 | 0 of 80 |
 | `fbbaecd` | 58 of 60 | R26, R35 | 2 | 0 of 80 |
 | `31e336c` | 58 of 60 | R26, R35 | 3 | 0 of 80 |
-| `821fc9f` (local candidate) | 58 of 60 | R26, R35 | 3 | 0 of 80 |
+| `821fc9f` | 58 of 60 | R26, R35 | 3 | 0 of 80 |
+| `2aa6c71` (local candidate) | 58 of 60 | not listed again | 3 | 0 of 80 |
 
 - **The gate asks for 60 of 60, so it does not pass on any of these versions.** The other eight gates pass on all of them.
 - **R15** ("... ammonia is my top priority") was asked about instead of answered. `fbbaecd` answers it again.

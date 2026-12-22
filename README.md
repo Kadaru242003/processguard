@@ -33,6 +33,16 @@ in code, in a separate card; see [Beyond the three stored runs](#beyond-the-thre
 in the table and the explanation below it is a claim with a source. Here the verifier rejected the model's first
 explanation, and the trace shows the repair that passed.*
 
+**What it guarantees, and what sets it apart**
+
+1. **No part of a question is dropped quietly.** Each condition is used, asked about, or left out by your explicit choice, and
+   then the answer is marked partial and quotes what was left out. This holds across several turns.
+2. **Every answer can be recomputed offline.** A downloaded bundle is checked by redoing the decision and every claim from the stored
+   runs, so an edited number, winner or sentence fails a named check. (The bundle proves the answer follows from the structured
+   request shown on the page. Whether that request says what you meant is yours to confirm, which is why it is shown first.)
+
+**Where it is weak:** wording it has not met. It then usually asks a question it did not need to ask. The numbers are below.
+
 ## Results at a glance
 
 60 questions the system had never seen, written and hashed before any tuning, run once on frozen code:
@@ -47,6 +57,20 @@ explanation, and the trace shows the repair that passed.*
 The cost: it answers less often (26 of 30 fully answerable questions fully right) and is slower with a model
 (median 7.9 s). Details, the development set and a second model are under [Measured results](#measured-results);
 where it loses is under [Where it loses](#where-it-loses).
+
+### A blind check of the reader without a model (Dec 22)
+
+72 questions written by a separate AI instance that saw only the data, sealed by hash, then run once per version. The same kind of
+AI wrote them as helped build the code, so this is a blind check, not independent validation.
+
+| Rules-only reader, first run | Live demo code when measured (`9db056b`) | This code (`a2df433`) |
+|---|---|---|
+| Fully right | 52 of 72 | 57 of 72 |
+| Wrong best scenario or wrong passing set | 3 questions | 0 |
+| Asked when it could have answered | 9 | 9 |
+
+The older code read "must not go above 30 days" as "above 30 days". That is fixed for both readers. All measures, the misses and the later
+development rerun: [evals/blind72/RESULTS.md](evals/blind72/RESULTS.md).
 
 ### A harder, independent test on uploaded runs (Dec 21)
 
@@ -72,7 +96,7 @@ Per-question results for both readers: [evals/byo2/RESULTS.md](evals/byo2/RESULT
 
 ## Check it in five minutes
 
-1. Open the [judge tour](https://kadaru-processguard.hf.space/tour) in the live demo: five one-click questions,
+1. Open the [judge tour](https://kadaru-processguard.hf.space/tour) in the live demo: six one-click questions,
    each built to break one promise, with what to look for on each answer. In the first one, click any number: it
    opens the stored file, JSON path and SHA-256 it came from.
 2. Run the guard rails offline, with no key and no network (standard library only, under a second):
@@ -80,7 +104,7 @@ Per-question results for both readers: [evals/byo2/RESULTS.md](evals/byo2/RESULT
    python3.11 tools/try_it.py
    ```
    These are the same six questions as the judge tour. It shows an instruction hidden in a question failing to
-   change the winner, an aeration level outside the three stored runs being declined, a permit-compliance ask not
+   change the winner, a condition it cannot check being asked about, an aeration level outside the three stored runs being declined, a permit-compliance ask not
    being certified, and a phosphorus limit (not in the stored runs) being declined by name instead of dropped.
 3. Rerun the evidence: `python3.11 -m pytest tests` (the full suite) and
    `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock` (the offline development benchmark: 38 of 40 on
@@ -119,7 +143,7 @@ the source file and its SHA-256, the JSON path and the simulation runs it came f
 
 *A setting between the stored runs is declined by name instead of estimated.*
 
-![The judge tour: five one-click questions, each built to break one promise](docs/img/screen-tour.png)
+![The judge tour as it was on Dec 19, with five one-click questions, each built to break one promise](docs/img/screen-tour.png)
 
 *The judge tour at /tour runs six questions in about two minutes; `python3.11 tools/try_it.py` runs the same six
 offline.*
@@ -425,9 +449,12 @@ python3.11 -m pytest tests                         # Python tests (or: python3.1
 # - Commit 7117ee3 (Dec 21, 2026): 1003 passed, 6 skipped,
 #   0 failed on macOS and 1002 passed, 7 skipped, 0 failed in a Linux container. The 14 added tests are the regressions
 #   of a red-team audit. Browser tests on the same code: 26 of 26 passed on macOS (Chromium).
-# - Commit 821fc9f (Dec 22, 2026; later commits change only documentation; not deployed): 1018 passed, 6 skipped,
+# - Commit 821fc9f (Dec 22, 2026; documentation follows it up to 886607e; never deployed): 1018 passed, 6 skipped,
 #   0 failed on macOS and 1017 passed, 7 skipped, 0 failed in a Linux container. The 15 added tests are the regressions
 #   of the final review. Browser tests on the same code: 26 of 26 passed on macOS (Chromium).
+# - Commit 2aa6c71 (Dec 22, 2026; later commits change only documentation; not deployed when this was written): 1042
+#   passed, 6 skipped, 0 failed on macOS and 1041 passed, 7 skipped, 0 failed in a Linux container. The 24 added tests cover
+#   the direction and unit of limits and scenarios left out. Browser tests: 26 of 26 passed on macOS (Chromium).
 # Command for all: python -m pytest -q -rs tests. The 6 skips: 4 tests hash files in the separate BSM2 research
 # checkout, 1 checks a frozen question set, 1 needs the optional jsonschema package. 20 tests hash
 # evals/m4/dataset_heldout.json against evals/m4/DATASETS.sha256, so they fail if that file is removed. The results
