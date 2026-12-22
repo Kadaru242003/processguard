@@ -19,7 +19,7 @@ from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instru
 from .metrics import METRICS, UnsupportedMetricError
 from .numbers import values_in
 from .statistics import disclosure, find_mentions, mentions_near
-from .request import (OPERATORS, UNSUPPORTED_CODES, AnalysisRequest, Constraint, Objective, RequestValidationError,
+from .request import (OPERATORS, ClauseNote, UNSUPPORTED_CODES, AnalysisRequest, Constraint, Objective, RequestValidationError,
                       Unsupported)
 
 ENERGY_COST_METRICS = ("AE", "PE", "ME", "energy_subtotal_AE_PE_ME", "OCI")
@@ -488,6 +488,10 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
             f12 = [f for f in f12 if not f["code"].startswith("ASK_")]
         if req is not None:
             req = replace(req, clauses=clauses.notes(interp))
+    if req is not None and not req.only_unsupported:    # what the answer passes over is quoted, never dropped in silence
+        known = [n.text for n in req.clauses] + [r[2] for r in refs]
+        req = replace(req, clauses=(*req.clauses, *(ClauseNote(x, "unused", "", "") for x in
+                                                    completeness.unused_parts(text, interp, trusted_spans, known))))
     checks.append(_check("R12", f12))
 
     # R7 pending clarifications: never a default threshold. A question kept from an earlier turn is asked once.

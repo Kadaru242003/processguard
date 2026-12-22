@@ -50,7 +50,7 @@ class ClauseNote:
     detail: str = ""
 
 
-CLAUSE_STATUSES = ("settled", "excluded")
+CLAUSE_STATUSES = ("settled", "excluded", "unused")
 CONFIG_ORIGINS = ("default", "request_text", "form", "unrecorded")
 DISPLAY_ORDERS = ("", "lowest_first", "highest_first", "both", "highest")
 

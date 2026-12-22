@@ -228,6 +228,10 @@ def repair_hint(err: dict, claims: list[Claim]) -> str:
         cid = err.get("claim_id", "Cn")
         return (f"{{{{{cid}}}}} is the scenario's observed value, not the limit. Write the limit as "
                 f"{{{{{cid}.threshold}}}} and keep {{{{{cid}}}}} only where you mean the observed value.")
+    if code == "VALUE_MISPLACED":
+        return ("A placeholder is written beside a scenario, quantity or unit that its row does not have. Write each one right "
+                "after its own scenario and quantity, for example \"S075 has an EQI of {{Cn}}\" where Cn is the EQI row of "
+                "S075, and add no unit: the placeholder already shows it.")
     if code == "PER_CONFIG_RESULT_MISLABELED":
         return ("Some configuration values you listed under one word are a pass and some are a fail. Name the passing "
                 "configurations and the failing ones separately, for example: passes in A and C ({{Cn.A}}, {{Cn.C}}) "
@@ -419,6 +423,17 @@ def render_explanation(expl: dict, claims: dict[str, Claim], headline: str, cata
         lines += [f"### {SECTION_TITLES[s['id']]}", ""]
         lines.append(" ".join(render_text(seg["text"], claims, headline) for seg in s["segments"]))
         lines.append("")
+    return "\n".join(lines)
+
+
+def render_parts(expl: dict, kept: list[str], claims: dict[str, Claim], headline: str) -> str:
+    """An explanation of which the model wrote only some sections (compose.py): each one says who wrote it."""
+    lines = ["## Explanation, section by section (verified)", "",
+             f"_{len(kept)} of {len(expl['sections'])} sections are the AI model's words. The others are fixed text, because the "
+             "model's version did not pass verification. The text below passed all checks as a whole._", ""]
+    for s in expl["sections"]:
+        lines += [f"### {SECTION_TITLES[s['id']]} ({'AI model' if s['id'] in kept else 'fixed text'})", "",
+                  " ".join(render_text(seg["text"], claims, headline) for seg in s["segments"]), ""]
     return "\n".join(lines)
 
 

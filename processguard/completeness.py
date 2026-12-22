@@ -248,7 +248,7 @@ total each every all any both either neither none days' at most least exceed exc
 remains held hold holds stay below above under over between from to by for of on in into with without across
 among ok fine thanks thank good great just only exactly roughly about approximately around first last pls plz
 assistant ascending descending order ordered sorted ranked full complete each one side
-fewest possible left remaining today tomorrow soon briefly brief short unit units source sources detail details
+hi hello hey advance pass passes fail fails fewest possible left remaining today tomorrow soon briefly brief short unit units source sources detail details
 """.split())
 
 
@@ -396,6 +396,37 @@ def unaccounted_clause_spans(text: str, interp: dict, extra_spans=()) -> list[tu
         if lead in _CONDITION_LEADS or later or any(_GOAL_CUE.search(t[x:y]) and _unread(t[x:y]) and not _aside(t[x:y]) for x, y in parts):
             add(a, b)
     return out
+
+
+def unused_parts(text: str, interp: dict, extra_spans=(), known=()) -> list[str]:
+    """The parts of the question from which nothing was read, in order. An answer that runs quotes them, so no part is
+    passed over in silence: background ("The effluent colour is clear. Which scenario ..."), or a condition that the checks
+    above failed to recognise. A part where only a side topic was declined ("with your staff safe from noise", declined for
+    "safe") is quoted whole. Instructions about the answer itself ("cite your source") are not quoted. `known`: words
+    already accounted for elsewhere (the clause ledger)."""
+    from .numbers import find_numbers
+    t = text or ""
+    rng = _read_ranges(t, interp, extra_spans)
+    side = [(m.start(), m.end()) for sp in extra_spans if len((sp or "").strip()) > 1 for m in re.finditer(re.escape(sp.strip()), t)]
+    for k in known:
+        i = t.find(k) if k else -1
+        if i >= 0:
+            rng.append((i, i + len(k)))
+    out, pos = [], 0
+    unread = lambda a, b: any(m.group(0).lower() not in _PLAIN and not find_numbers(m.group(0))  # noqa: E731
+                              and not any(x < m.end() + a and m.start() + a < y for x, y in rng)
+                              for m in re.finditer(r"[A-Za-z][A-Za-z'-]+", t[a:b]))
+    for m in list(_CLAUSE_SPLIT.finditer(t)) + [None]:
+        end = m.start() if m else len(t)
+        for lo, hi in _parts(t, pos, end) if t[pos:end].strip() else ():
+            if not unread(lo, hi):
+                continue
+            hits = [(x, y) for x, y in rng if x < hi and lo < y]
+            if hits and not all(h in side for h in hits) or _aside(t[lo:hi]) or not hits and _PRESENT.match(t[lo:hi]):
+                continue
+            out.append(t[lo:hi])
+        pos = m.end() if m else len(t)
+    return list(dict.fromkeys(x for x in (" ".join(p.split()).strip(" ,;:.?!-") for p in out) if x))
 
 
 def unaccounted_clauses(text: str, interp: dict, extra_spans=()) -> list[str]:

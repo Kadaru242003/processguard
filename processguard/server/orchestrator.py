@@ -19,7 +19,8 @@ from dataclasses import asdict
 from .. import clauses, dataset_context
 from ..analysis import AnalysisResult, run_analysis
 from ..catalog import Catalog, canonical_json
-from ..explain import explain_payload, render_explanation
+from ..compose import keep_verified_sections
+from ..explain import explain_payload, render_explanation, render_parts
 from ..interpret import empty_interpretation, grammar_interpret
 from ..metrics import METRICS
 from ..providers import (PROMPT_VERSIONS, RETRYABLE, LLMError, MockProvider, prompt_sha256, prompt_text)
@@ -43,6 +44,7 @@ TRANSITIONS = {
 }
 WAITING = ("AWAITING_CLARIFICATION",)
 MAX_EXPLAIN_ATTEMPTS = 3          # first attempt + 2 repairs
+PARTS_KEPT = "explanation.parts_kept"
 MAX_EARLIER_FAILURES = 10         # failures from attempts before the last one, sent with a repair
 MAX_MODEL_CALLS = 5               # per analysis (logical calls)
 MAX_TEXT = 2000
@@ -451,6 +453,13 @@ class Orchestrator:
         self._event(aid, "fallback.used", "explainer", {"reason": reason})
         final = a["deterministic_report_md"] + "\n## Explanation\n\n_The model explanation was withheld (" + reason + \
             "). The deterministic report above is complete and unaffected._\n"
+        res = self._analysis(aid)
+        part = keep_verified_sections(json.loads(a["explanation_json"] or "null"), self.cat, res.request, res.outcome,
+                                      res.claims) if a["explanation_json"] else None
+        if part:
+            expl, kept, report = part
+            self._event(aid, PARTS_KEPT, "verifier", {"explanation": expl, "kept": kept, "verification": report})
+            final += "\n" + render_parts(expl, kept, {c.claim_id: c for c in res.claims}, res.outcome.headline)
         self._finish(aid, "COMPLETED_FALLBACK", final)
 
     def _finish(self, aid: str, state: str, final_md: str):
@@ -459,9 +468,17 @@ class Orchestrator:
         self.store.update_analysis(aid, bundle_sha256=sha(self.bundle(aid)))
         self._event(aid, "analysis.completed", "orchestrator", {"state": state})
 
+    def parts_kept(self, aid: str) -> dict | None:
+        """The verified explanation made of the model's sections that passed and the fixed text for the others."""
+        a = self.store.get(aid)
+        if a["state"] != "COMPLETED_FALLBACK":
+            return None
+        return next((e["payload"] for e in reversed(self.store.events(aid)) if e["type"] == PARTS_KEPT), None)
+
     def bundle(self, aid: str) -> dict:
         a = self.store.get(aid)
-        return {"analysis_id": aid, "state": a["state"], "request": json.loads(a["request_json"] or "null"),
+        part = self.parts_kept(aid)
+        return {**({"explanation_parts": part} if part else {}), "analysis_id": aid, "state": a["state"], "request": json.loads(a["request_json"] or "null"),
                 "outcome": json.loads(a["outcome_json"] or "null"), "claims": self.store.claims(aid),
                 "deterministic_report_md": a["deterministic_report_md"],
                 "explanation": json.loads(a["explanation_json"] or "null"),

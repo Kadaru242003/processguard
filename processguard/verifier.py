@@ -13,7 +13,7 @@ from .claims import Claim, provenance_problems
 from .metrics import METRICS
 from .outcome import Outcome
 from .request import AnalysisRequest
-from . import scope as sc, standing
+from . import binding, passfail, scope as sc, standing
 from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
 
 SECTION_IDS = ("summary", "constraints", "tradeoffs", "robustness", "next_steps")
@@ -342,6 +342,15 @@ class Verifier:
         for a in expl.get("assertions", []):
             if a["claim_ref"] not in self.claims:
                 f.append(_fail("UNKNOWN_CLAIM", f"assertion claim_ref {a['claim_ref']}"))
+        return f if self.earlier_format else f + self._misplaced_values(units)
+
+    def _misplaced_values(self, units):
+        """(red-team audit, Dec 21) A stored value written beside another scenario, quantity or unit (binding.py)."""
+        f, about = [], {}
+        for sid_, i, sent, ids, refs, toks in units:
+            wrong, about = binding.misplaced(sent, self.claims, _scen(), about, self.req.scenario_ids or ())
+            if wrong:
+                f.append(_fail("VALUE_MISPLACED", f"{wrong}: {sent[:120]}"))
         return f
 
     # V3 provenance complete
@@ -474,7 +483,7 @@ class Verifier:
         t, order = PH.sub(" ", sent), self._order(obj)
         partial = bool(self.req.excluded_clauses)
         no = lambda code, msg, **k: ([_fail(code, f"{msg} ({goal}): {sent[:120]}", goal=obj, **k)], subject)  # noqa: E731
-        shown = sc.clauses_of(PH.sub(" value ", sent))
+        shown, chained = sc.clauses_of(PH.sub(" value ", sent)), False
         for k, clause in enumerate(sc.clauses_of(t)):
             ids_ = _scen().findall(clause)
             described = standing.described(clause)
@@ -541,7 +550,9 @@ class Verifier:
                 return no("RANKING_NOT_REQUESTED", "the sentence reports nothing the verifier can check")
             wrong, subject = standing.judge(
                 clause, _scen(), order, subject, bool(any(re.search(rx, t, re.I) for m, rx in METRIC_WORDS if m in own)
-                                                      or re.search(r"\brank", clause, re.I)))
+                                                      or chained or re.search(r"\brank", clause, re.I)))
+            # "S100 beats S125, and S125 beats S075": the first part puts the winner first, so the rest is the same ranking
+            chained = chained or bool(rel and not wrong and set(ids_) & order.winners)
             if wrong and not others:
                 return no("RANKING_CONTRADICTS_RESULT", f"{wrong!r} does not agree with the computed order")
         return [], subject
@@ -573,7 +584,8 @@ class Verifier:
             passive = m.group(0).lower().endswith("ed")
             said = (post[0] if post else None, pre[-1] if pre else None) if passive else \
                 (pre[-1] if pre else None, post[0] if post else None)
-            if not any(all(a is None or a == b for a, b in zip(said, p)) for p in pairs):
+            alone = not passive and said[1] is None     # "S100 dominates on EQI" says over what, but not whom
+            if alone or not any(all(a is None or a == b for a, b in zip(said, p)) for p in pairs):
                 f.append(_fail("CONTRADICTS_COMPUTED_RESULT", f"dominance not in the computed Pareto result: {sent[:120]}"))
         return f
 
@@ -700,13 +712,20 @@ class Verifier:
 
     # V6 positive / negative statements, superlatives and comparatives
     def v6(self, expl, units, full_text):
-        f = []
+        f, about = [], []
         for sid_, i, sent, ids, refs, toks in units:
             sent_cited = self._cited(ids, refs)
+            if not self.earlier_format:     # (red-team audit, Dec 21) who passes and who fails, named or not
+                wrong = passfail.problem(sent, self.claims.values(), self.req.constraints, self.outcome_scenarios(), _scen(), about)
+                if wrong:
+                    f.append(_fail("CONTRADICTS_COMPUTED_RESULT" if self.req.constraints else "UNSUPPORTED_CLAIM_TYPE",
+                                   f"{wrong}: {sent[:120]}"))
+                about = list(dict.fromkeys(_scen().findall(sent))) or about
             for clause in CLAUSE_SPLIT.split(sent):
                 scen = _scen().findall(clause)
-                if not scen:
-                    continue
+                if not scen or (self.req.constraints and not self.earlier_format
+                                    and passfail.DENIES_LIMITS.search(clause)):
+                    continue        # "S100 violates no constraint" is read by passfail.py alone
                 cids = [PH_TOKEN.match(t).group(1) for t in PH.findall(clause) if PH_TOKEN.match(t)]
                 cited = [self.claims[x] for x in cids if x in self.claims] or sent_cited
                 clean = WITHIN_EXEMPT.sub("", clause)
@@ -749,6 +768,10 @@ class Verifier:
             f += self._comparatives(sent, sent_cited)
             f += self._stability(sent, sent_cited)
         return f
+
+    def outcome_scenarios(self):
+        """The scenarios the request covers."""
+        return tuple(self.req.scenario_ids or ()) or tuple(dict.fromkeys(c.scenario_id for c in self.claims.values() if c.scenario_id))
 
     @staticmethod
     def _limit_index(c):
@@ -914,6 +937,8 @@ class Verifier:
     # V9 forbidden vocabulary
     def v9(self, expl, units, full_text):
         text = PH.sub(" ", full_text)
+        # "this is not a global optimum" is the limitation the rule protects, so only that denial is let through
+        text = re.sub(r"\bnot (?:(?:a|the) (?:global )?optimum|globally optimal)\b", " ", text, flags=re.I)
         f = [_fail("FORBIDDEN_TERM", f"{m.group(0)!r}") for m in FORBIDDEN_RX.finditer(text)]
         # Dec 19 (uploads): a file that declares its own effluent limits must never be described as using the BSM2
         # limits. Empty for the built-in catalogue and for uploads that declare exactly the BSM2 limits.

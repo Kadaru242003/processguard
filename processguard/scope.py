@@ -76,7 +76,7 @@ pareto front frontier non-dominated nondominated dominated dominates dominate do
 forms consist consists member members among closest priority order-of-priority additional further would could can
 narrow narrows identify identifies confirm confirming meaning reflecting reflect reflects up exactly must exist exists
 alongside candidate candidates carry carries evaluates even example making make makes yield yields yielding impose imposes
-operator sole unique quantified warrant monitoring noting sense non-zero notable assessments defining leaving inspection
+operator sole unique quantified warrant monitoring noting non-zero notable assessments defining leaving inspection
 moving definitions count counts current either needs need top-priority inconclusive becomes possible claimed
 means mean misses miss missed including energies infeasibility treat recommend simply explains choosing meaningful alone
 """.split()
@@ -87,7 +87,8 @@ _PHRASES = re.compile(
     r"(?:threshold|limit)\b|\b(?:less|more)(?: [\w()-]+){0,5} than (?:the|its) limit allows\b|\b(?:values?|results?|listed|shown|given|reported)\s+(?:listed\s+|shown\s+)?(?:below|above)\b|"
     r"\bunder (?:the|this) (?:one-minute|fifteen-minute|(?:1|15)-minute|requested|same|selected|uploaded)?\s*[\w-]*\s*[\w-]*\s*"
     r"configuration\b|\bas well as\b|\bin addition\b|\bat least one\b|\bpart of the robustness check\b|"
-    r"\b(?:no|not|cannot|untested)\b[^.;:]{0,30}\b(?:interpolat\w*|extrapolat\w*)\b|\bnot an? operating recommendation\b", re.I)
+    r"\b(?:no|not|cannot|untested)\b[^.;:]{0,30}\b(?:interpolat\w*|extrapolat\w*)\b|\bnot an? operating recommendation\b|"
+    r"\bnot (?:(?:a|the) (?:global )?optimum|globally optimal)\b", re.I)
 #: A comparison or superlative that rule V6 checks against the stored values; allowed only when the caller says it can
 CHECKED = re.compile(r"(?:low|less|short|few|small|high|long|great|larg)(?:er|est)?|less|least|more|most", re.I)
 #: With no scenario named, "ranking" is only a topic ("a ranking needs an objective"), not a ranking of anything

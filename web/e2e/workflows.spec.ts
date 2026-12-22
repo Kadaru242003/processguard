@@ -339,3 +339,32 @@ test('Open parts: two ways to choose are two parts, and one goal does not settle
   await expect(page.getByTestId('left-out')).toHaveText(['which is nicer to operate'])
   await expect(page.getByTestId('outcome-headline')).toContainText('S100')
 })
+
+test('Red team: a part read as background is quoted beside the answer', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('review-toggle').uncheck()
+  await page.getByRole('textbox').first().fill('The effluent colour is clear. Which scenario has the lowest EQI?')
+  await page.getByRole('textbox').first().press('ControlOrMeta+Enter')
+  if (!/\/a\/an_/.test(page.url())) await page.getByRole('button', { name: /analy|run|ask/i }).first().click()
+  await expect(page.getByTestId('outcome-banner')).toBeVisible()
+  await expect(page.getByTestId('unused-parts')).toContainText('The effluent colour is clear')
+  await expect(page.getByTestId('unused-parts')).toContainText('Nothing below checks it')
+})
+
+test('Red team: sections kept from a withheld explanation say who wrote them', async ({ page }) => {
+  // The stored answer is a verified template; the reply is changed to the shape of a partly kept model explanation.
+  await page.route(/\/api\/analyses\/an_[0-9a-f]{16}(\/report)?(\?.*)?$/, async (route) => {
+    const res = await route.fetch()
+    const body = await res.json().catch(() => null)
+    if (!body || body.state !== 'COMPLETED') return route.fulfill({ response: res })
+    const sections = body.explanation_tokens
+    return route.fulfill({ response: res, json: { ...body, state: 'COMPLETED_FALLBACK', explanation_tokens: null,
+      ...(sections ? { explanation_parts: { kept: [sections[0].id], sections } } : {}) } })
+  })
+  await runDemo(page, 'A', false)
+  await expect(page.getByTestId('fallback')).toContainText('did not pass the verifier as a whole')
+  const writers = page.getByTestId('section-writer')
+  await expect(writers.first()).toHaveText('AI model')
+  await expect(writers.nth(1)).toHaveText('fixed text')
+  await expect(page.getByTestId('explanation-writer')).toContainText('The AI model wrote 1 of these')
+})

@@ -29,7 +29,7 @@ export interface Interpreted {
 }
 /** One part of the question that was not read cleanly. Written by the server only; it never leaves the list. */
 export interface OpenClause { id: string; kind: string; text: string; question: string; status: 'open' | 'settled' | 'excluded'; how: string }
-export interface ClauseNote { text: string; status: 'settled' | 'excluded'; how: string; detail: string }
+export interface ClauseNote { text: string; status: 'settled' | 'excluded' | 'unused'; how: string; detail: string }
 export interface Check { rule: string; status: string; failures: unknown[] | number }
 export interface RequestDict {
   constraints: { metric: string; operator: string; value: number }[]
@@ -99,7 +99,7 @@ export interface Claim {
 export type Part = { t: 'text'; v: string } | { t: 'outcome'; v: string } | { t: 'claim'; id: string; field: string | null; v: string }
 export interface TokenSection { id: string; title: string; segments: { parts: Part[]; claim_refs: string[] }[] }
 export interface Report extends Summary {
-  claims: Claim[]; explanation_tokens: TokenSection[] | null; deterministic_report_md: string; final_report_md: string
+  claims: Claim[]; explanation_tokens: TokenSection[] | null; explanation_parts?: { kept: string[]; sections: TokenSection[] } | null; deterministic_report_md: string; final_report_md: string
 }
 export interface PgEvent { seq: number; ts: string; type: string; stage: string | null; payload: Record<string, unknown>; duration_ms: number | null }
 export interface CatalogInfo {

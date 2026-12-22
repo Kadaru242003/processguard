@@ -565,9 +565,14 @@ def make_handler(app: App):
                             res = app.orch_for(a)._analysis(aid)
                             tokens = tokenize_explanation(json.loads(a["explanation_json"]),
                                                           {c.claim_id: c for c in res.claims}, res.outcome.headline)
+                        part = app.orch_for(a).parts_kept(aid)
+                        if part:
+                            res = app.orch_for(a)._analysis(aid)
+                            part = {"kept": part["kept"], "sections": tokenize_explanation(
+                                part["explanation"], {c.claim_id: c for c in res.claims}, res.outcome.headline)}
                         return self._send(200, {**app.summary(aid), "claims": app.store.claims(aid),
                                                 "explanation": json.loads(a["explanation_json"] or "null"),
-                                                "explanation_tokens": tokens,
+                                                "explanation_tokens": tokens, "explanation_parts": part,
                                                 "deterministic_report_md": a["deterministic_report_md"],
                                                 "final_report_md": md})
                     return self._err(400, "VALIDATION_FAILED", "format must be md, html or json")

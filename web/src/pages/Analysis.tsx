@@ -266,10 +266,13 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
                 <Panel className="grid gap-3 border-2 border-sens-line p-6" data-testid="fallback">
                   <h3 className="flex items-center gap-2 text-lg font-semibold text-sens"><ShieldWarning size={22} weight="fill" /> Explanation withheld</h3>
                   <p className="text-ink-2">
-                    The written explanation did not pass the verifier, so it is not shown. The results above and the deterministic report below come straight from code.
+                    The written explanation did not pass the verifier as a whole, so it is not shown{report.explanation_parts ? ' as written. The sections that passed are shown below, with fixed text for the others' : ''}. The results above and the deterministic report below come straight from code.
                   </p>
                   <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap rounded-[var(--radius-control)] bg-sunken p-4 text-[13px] leading-relaxed">{report.final_report_md}</pre>
                 </Panel>
+              )}
+              {st === 'COMPLETED_FALLBACK' && report.explanation_parts && (
+                <Explanation sections={report.explanation_parts.sections} kept={report.explanation_parts.kept} claims={claims} openClaim={openClaim} verification={null} />
               )}
               {!summary.dataset && <SweepScreenCard id={id} />}
               <MetricsTable report={report} claims={claims} openClaim={openClaim} />

@@ -141,6 +141,12 @@ def render_report(cat: Catalog, a: AnalysisResult, report_format: str = REPORT_F
         if settled:
             L += ["", "## Parts of your question settled in the structured builder", ""]
             L += [_settled_line(n) for n in settled]
+        unused = [n for n in req.clauses if n.status == "unused"]
+        if unused:
+            L += ["", "## Parts of your question that this answer does not use", "",
+                  "These parts were read as background. No limit, ranking or lookup below uses them, and nothing below says "
+                  "whether they hold. If one is a condition, ask again and state it as a limit on a quantity in this data:", ""]
+            L += [f'- "{_quote(n.text)}"' for n in unused]
     L.append("")
     if report_format != LEGACY_FORMAT:
         L.append(f"<!-- report-format: {report_format} -->")

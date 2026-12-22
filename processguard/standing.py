@@ -36,6 +36,11 @@ _FIELD = re.compile(rf"(?<!ahead )(?<!front )\b(?:of|among|amongst|between|out o
                     rf"\b(?:not|unlike|rather than|instead of)\s+{_LIST}", re.I)
 _LINK = re.compile(rf"^\W*(?:(?:than|of|over|to|by|against|is|are|was|were|than is|the|scenario|both)\b\W*){{0,4}}({_LIST})", re.I)
 _THEN = re.compile(rf"^[^#]*(?:\b(?:then|followed by|before|ahead of)\b)[^#]*#", re.I)
+#: "every other scenario ranks behind S100", "nothing ranks ahead of S100": the subject is all the scenarios but that one
+_ALL_OTHERS = re.compile(r"\b(?:(?:every|all|any|each|both|no|none|the)\b(?:\s+of)?(?:\s+the)?\s+(?:others?|rest|remaining|scenarios?|runs?)|"
+                         r"nothing|none|the two others?|others)\b", re.I)
+#: "Compared with S075, S100 has the lower OCI": the scenario in front is what the other is compared with
+_LEAD = re.compile(rf"^\W*(?:compared (?:with|to)|relative to|versus|against|next to|unlike)\s+({_LIST})\s*,", re.I)
 _NAMED_BY_DESCRIPTION = re.compile(r"\b(?:the|this|that)\s+(?:[\w-]+\s+){1,4}?(?:scenario|run|option|setting|case|level|one)\b", re.I)
 _PRONOUN = re.compile(r"^\W*(?:(?:and|also|so|thus|therefore|here|overall)\W+)*(?:it|(?:this|that|the same) (?:scenario|run|one|option|case|setting)|which|this|they|these|those|both|their|its|"
                       r"the latter|the former)\b", re.I)
@@ -73,6 +78,9 @@ def judge(clause: str, ids_rx, order: Order, subject: list[str], on_goal: bool =
         return f"#{len(names) - 1}"
     t = _FIELD.sub(lambda m: " , ", ids_rx.sub(mark, clause))
     who = lambda s: [names[int(n)] for n in re.findall(r"#(\d+)", s)]  # noqa: E731
+    lead = _LEAD.match(t)
+    against = who(lead.group(1)) if lead else []
+    t = " " * lead.end() + t[lead.end():] if lead else t
     rels = list(RELATION.finditer(t))
     about = who(t[:rels[0].start()]) if rels else who(t)
     if not rels:
@@ -88,6 +96,9 @@ def judge(clause: str, ids_rx, order: Order, subject: list[str], on_goal: bool =
         passive = bool(re.match(r"\W*by\b", after)) and word != "followed"
         denied = bool(_DENY.search(" ".join(before.split(",")[-1].split()[-5:])))
         pos = m.end() + (link.end() if link else 0)
+        obj = obj or [x for x in against if x not in subj]
+        if obj and not who(before) and _ALL_OTHERS.search(before):
+            subj = [x for x in order.order if x not in obj]
         versus = re.match(rf"\W*(?:over|than|against|ahead of)\s+({_LIST})", t[pos:], re.I) if link else None
         pos += versus.end() if versus else 0        # "favours S100 over S075"
         if not who(before) and not (about or subject) and obj == [] and who(after):
@@ -106,7 +117,7 @@ def judge(clause: str, ids_rx, order: Order, subject: list[str], on_goal: bool =
         if not subj and not obj:
             carry = []
             continue
-        if not subj or (not who(before) and obj and not carry):
+        if not subj or (not who(before) and obj and not carry and not _ALL_OTHERS.search(before)):
             # nothing in front of the word: "EQI favours S100", "first place goes to S100"
             subj, obj = obj, who(versus.group(1)) if versus else []
         front = (bool(m.group("front")) or word in ("above", "over")) != passive
@@ -114,7 +125,8 @@ def judge(clause: str, ids_rx, order: Order, subject: list[str], on_goal: bool =
             ok = all(x in order.order and order.order.index(x) == _ORDINAL[word] for x in subj)
         elif obj:
             pairs = [(a, b) if front else (b, a) for a in subj for b in obj]
-            ok = all(order.ahead(a, b) for a, b in pairs) and (on_goal or denied or {a for a, _ in pairs} <= order.winners)
+            # a denial ("nothing ranks ahead of S100") is wrong as soon as one pair holds
+            ok = (any if denied else all)(order.ahead(a, b) for a, b in pairs) and (on_goal or denied or {a for a, _ in pairs} <= order.winners)
             if ok and _THEN.match(after) and front:
                 seq = subj + who(after)
                 ok = all(order.ahead(a, b) for a, b in zip(seq, seq[1:]))

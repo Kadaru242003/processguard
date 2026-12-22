@@ -49,7 +49,7 @@ sys.path.insert(0, str(ROOT))
 from processguard import dataset_context, upload  # noqa: E402
 from processguard.analysis import run_analysis  # noqa: E402
 from processguard.catalog import VENDORED_RESULTS, Catalog, canonical_json, sha256_file  # noqa: E402
-from processguard.explain import render_explanation  # noqa: E402
+from processguard.explain import render_explanation, render_parts  # noqa: E402
 from processguard.report import LEGACY_FORMAT, RANKINGS_FORMAT, REPORT_FORMAT, render_report, report_format_of  # noqa: E402
 from processguard.server.orchestrator import req_from_dict  # noqa: E402
 from processguard.verifier import verify  # noqa: E402
@@ -196,6 +196,15 @@ def _rest(bundle: dict, cat: Catalog, rows: list, add, uploaded: dict | None) ->
         add("Explanation", ok, detail)
     elif state == "COMPLETED_FALLBACK":
         ok = final.startswith(det) and "explanation was withheld" in final
+        part = bundle.get("explanation_parts")
+        if ok and part:         # the model's sections that passed, with fixed text for the others
+            rep = verify(part["explanation"], res.claims, res.outcome, res.request, cat)
+            text = render_parts(part["explanation"], part["kept"], {c.claim_id: c for c in res.claims}, res.outcome.headline)
+            ok = rep.status == "pass" and final.endswith("\n" + text)
+            add("Explanation", ok, f"withheld as a whole; the text shown instead passes V1 to V12, with {len(part['kept'])} of "
+                f"{len(part['explanation']['sections'])} sections in the model's words" if ok else
+                f"verifier: {rep.status} {', '.join(rep.codes)}" if rep.status != "pass" else "final report differs")
+            return rows
         add("Explanation", ok, "withheld after failing the verifier; the deterministic report was shown instead"
             if ok else "fallback report does not start with the deterministic report")
     elif state == "REJECTED_UNSUPPORTED":

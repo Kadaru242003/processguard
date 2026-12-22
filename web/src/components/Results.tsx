@@ -31,6 +31,7 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
   // computed without them; say so here instead of leaving it to the deterministic report.
   const unsupported = report.request?.unsupported || []
   const left = (report.request?.clauses || []).filter((c) => c.status === 'excluded')
+  const unused = (report.request?.clauses || []).filter((c) => c.status === 'unused')
   const Icon = info.tone === 'fail' ? WarningOctagon : info.tone === 'pass' ? CheckCircle : SealCheck
   return (
     <section
@@ -51,6 +52,11 @@ export function OutcomeBanner({ report, claims, openClaim }: { report: Report; c
             {left.map((c, i) => <li key={i} data-testid="left-out"><q>{c.text}</q></li>)}
           </ul>
         </div>
+      )}
+      {unused.length > 0 && (
+        <p className="border-b border-line bg-sunken px-6 py-3 text-sm text-ink-2" data-testid="unused-parts">
+          Read as background, not as a condition: {unused.map((c, i) => <span key={i}>{i > 0 && ', '}<q>{c.text}</q></span>)}. Nothing below checks {unused.length === 1 ? 'it' : 'them'}.
+        </p>
       )}
       <div className="grid items-start gap-4 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-6">
         <Icon size={40} weight="fill" aria-hidden className={cx('hidden sm:block', info.tone === 'fail' ? 'text-fail' : info.tone === 'pass' ? 'text-pass' : 'text-accent')} />
@@ -491,25 +497,25 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
 }
 
 /* ---------------------------------------------------------------- verified explanation */
-export function Explanation({ sections, claims, openClaim, verification, writer }: { sections: TokenSection[]; claims: Claim[]; openClaim: OpenClaim; verification: Report['verification']; writer?: StageModelUsage }) {
+export function Explanation({ sections, claims, openClaim, verification, writer, kept }: { sections: TokenSection[]; claims: Claim[]; openClaim: OpenClaim; verification: Report['verification']; writer?: StageModelUsage; kept?: string[] }) {
   const by = writer?.source === 'real_model' || writer?.source === 'real_model_unverified' ? `the AI model (${writer.model})` : writer?.source ? 'a deterministic template (no AI model)' : 'the explainer'
   const byId = new Map(claims.map((c) => [c.claim_id, c]))
   return (
     <Panel className="grid gap-5 p-6" data-testid="explanation">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-lg font-semibold">Verified explanation</h3>
-        {verification?.status === 'pass' && (
+        <h3 className="text-lg font-semibold">{kept ? 'Explanation, section by section' : 'Verified explanation'}</h3>
+        {!kept && verification?.status === 'pass' && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-pass-line bg-pass-soft px-3 py-1 text-[13px] font-semibold text-pass">
             <SealCheck size={16} weight="fill" /> Passed V1 to V12 on attempt {verification.attempt}
           </span>
         )}
       </header>
       <p className="-mt-2 text-sm text-muted">
-        <span data-testid="explanation-writer">Highlighted values are claims inserted by code. The words around them were written by {by}.</span> Click any value for its provenance.
+        <span data-testid="explanation-writer">Highlighted values are claims inserted by code. {kept ? `The AI model wrote ${kept.length} of these ${sections.length} sections; fixed text replaces the others, because the model's version did not pass verification. The text below passed all checks as a whole.` : `The words around them were written by ${by}.`}</span> Click any value for its provenance.
       </p>
       {sections.map((s) => (
         <section key={s.id} className="grid gap-2">
-          <h4 className="text-[15px] font-semibold text-ink-2">{s.title}</h4>
+          <h4 className="text-[15px] font-semibold text-ink-2">{s.title}{kept && <span className="ml-2 text-[13px] font-normal text-muted" data-testid="section-writer">{kept.includes(s.id) ? 'AI model' : 'fixed text'}</span>}</h4>
           <div className="grid gap-2 text-[16px] leading-relaxed">
             {s.segments.map((seg, i) => (
               <p key={i}>
