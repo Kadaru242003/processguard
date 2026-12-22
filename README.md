@@ -345,8 +345,9 @@ hashed and committed before any tuning and locked by code until the freeze.
 | Outcome classes computed correctly | 60 of 60 |
 | Ambiguous energy questions sent back for clarification | 6 of 6 |
 
-Source: `evals/results/m2_eval_results.md`, recorded Dec 14. On the current code two values differ: 58 of 60 outcome classes
-and 2 of 80 correct explanations rejected; `docs/FINAL_EVIDENCE.md` says why. The CI workflow (`.github/workflows/ci.yml`) reruns the tests and the
+Source: `evals/results/m2_eval_results.md`, recorded Dec 14. Later code differs in two values: outcome
+classes are 57 of 60 on `9db056b` (live demo) and `9d35b6e` (GitHub `main`) and 58 of 60 on the local candidate `821fc9f`; correct
+explanations rejected are 1, 2 and 3 of 80. `docs/FINAL_EVIDENCE.md` says why. The CI workflow (`.github/workflows/ci.yml`) reruns the tests and the
 offline development evaluation on every push.
 
 To see every headline number above next to the result file and JSON field it comes from, run
@@ -421,9 +422,12 @@ python3.11 -m pytest tests                         # Python tests (or: python3.1
 # - Commit 99c7fff (Dec 21, 2026): 989 passed, 6 skipped,
 #   0 failed on macOS and 988 passed, 7 skipped, 0 failed in a Linux container. The 19 added tests are the regressions
 #   of a third review. Browser tests on the same code: 24 of 24 passed on macOS (Chromium).
-# - This code (commit 7117ee3, Dec 21, 2026; later commits change only documentation): 1003 passed, 6 skipped,
+# - Commit 7117ee3 (Dec 21, 2026): 1003 passed, 6 skipped,
 #   0 failed on macOS and 1002 passed, 7 skipped, 0 failed in a Linux container. The 14 added tests are the regressions
 #   of a red-team audit. Browser tests on the same code: 26 of 26 passed on macOS (Chromium).
+# - Commit 821fc9f (Dec 22, 2026; later commits change only documentation; not deployed): 1018 passed, 6 skipped,
+#   0 failed on macOS and 1017 passed, 7 skipped, 0 failed in a Linux container. The 15 added tests are the regressions
+#   of the final review. Browser tests on the same code: 26 of 26 passed on macOS (Chromium).
 # Command for all: python -m pytest -q -rs tests. The 6 skips: 4 tests hash files in the separate BSM2 research
 # checkout, 1 checks a frozen question set, 1 needs the optional jsonschema package. 20 tests hash
 # evals/m4/dataset_heldout.json against evals/m4/DATASETS.sha256, so they fail if that file is removed. The results

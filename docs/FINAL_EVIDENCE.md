@@ -1,13 +1,23 @@
-# ProcessGuard: final evidence and evaluation summary (Dec 21, 2026)
+# ProcessGuard: final evidence and evaluation summary (Dec 22, 2026)
 
-Every number below was read from a committed result file. That file is named next to the number.
+Every evaluation number below was read from a committed result file, named next to the number. Test and gate results were
+read from the runs described beside them.
 
-## Where things stand
+## Which code is where (checked Dec 22, 2026)
 
-- **Code:** the Dec 19 to 21 work was developed on branch sprint-lri and merged into main with its history, so every
-  commit named below is in this repository. The last change to the answering code was 27d9668 (the exact-id fix).
-  After the merge, two small changes followed: a listen backlog of 64 for the web server, and corrected labels.
-- **Live demo:** https://kadaru-processguard.hf.space runs this code.
+Four different versions are spoken of in this document. A result belongs only to the version named beside it.
+
+| What | Version | What it means |
+|---|---|---|
+| **Live demo** (Hugging Face Space, https://kadaru-processguard.hf.space) | built from `9db056b`; Space revision `e9a80c7` | What a visitor uses today. It has none of the fixes made after `9db056b` |
+| **Public GitHub** (`main`) | `9d35b6e` | What a reader of the repository sees. It was never deployed |
+| **Local candidate** (branch `hardening`) | code `821fc9f`, then documentation only | Not pushed and not deployed. Neither are the earlier local versions `53884d4`, `9a7b9a6`, `99c7fff`, `7117ee3` and `31e336c` |
+| **Historical results** | the code named with each result: `b13f1f9`, `50cbb09`, `3b930f2` and the practice runs | Recorded once and never rerun. They describe that older code, not the live demo as such and not the local candidate |
+
+- **How it was checked:** `git ls-remote origin` for GitHub, and the Space's public API for its revision. The files of that
+  Space revision are identical, file by file, to the package built from `9db056b`.
+- **If you read this on GitHub or in the Space:** this section describes the day it was written. Where it disagrees with the
+  commit you are looking at, the commit is right.
 - **Data:** every result is from stored BSM2 simulation runs, or from uploaded simulation files in the documented
   format. None of it is plant data, and every answer page says so.
 
@@ -93,11 +103,11 @@ Notes:
 ### 5. Offline development benchmark: 40 questions, built-in runs, rules-only
 
 - **3b930f2 and main 1483b2e:** 36 of 40.
-- **27d9668, the public code 9db056b and the current code 8361096:** 38 of 40, the same item by item.
+- **27d9668, the live code 9db056b, and every later version tested:** 38 of 40, the same item by item.
 - **Untraced numbers:** 0 on both.
 - **Independence:** this set was used while developing.
 - **Command:** `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock`. It was run on main 1483b2e, on 3b930f2,
-  on 9db056b, on 8361096, on 53884d4, on 9a7b9a6, on 99c7fff and on 7117ee3.
+  on 9db056b, on 8361096, on 53884d4, on 9a7b9a6, on 99c7fff, on 7117ee3 and on 821fc9f.
 
 ## Tests
 
@@ -106,15 +116,17 @@ and numpy installed (as in CI):
 
 | Code | Where | Passed | Skipped | Failed |
 |---|---|---|---|---|
-| `9db056b`, the public code deployed Dec 21 | fresh clone, Linux and macOS; its CI run passed | 859 | 6 | 0 |
-| `8361096`, Dec 21 | fresh clone, Linux; same result on macOS | 907 | 6 | 0 |
+| `9db056b`, the code the live demo was built from | fresh clone, Linux and macOS; its CI run passed | 859 | 6 | 0 |
+| `8361096`, Dec 21 (GitHub `main`, `9d35b6e`, adds only documentation) | fresh clone, Linux; same result on macOS | 907 | 6 | 0 |
 | `53884d4`, Dec 21 | fresh clone, macOS | 944 | 6 | 0 |
 | `9a7b9a6`, Dec 21 | fresh clone, macOS | 970 | 6 | 0 |
 | `9a7b9a6`, Dec 21 | fresh clone, Linux container; one more test skips inside a container | 969 | 7 | 0 |
 | `99c7fff`, Dec 21 | fresh clone, macOS | 989 | 6 | 0 |
 | `99c7fff`, Dec 21 | fresh clone, Linux container; one more test skips inside a container | 988 | 7 | 0 |
-| `7117ee3`, Dec 21 (later commits change only documentation) | fresh clone, macOS | 1003 | 6 | 0 |
+| `7117ee3`, Dec 21 (`31e336c` adds only documentation) | fresh clone, macOS | 1003 | 6 | 0 |
 | `7117ee3`, Dec 21 | fresh clone, Linux container; one more test skips inside a container | 1002 | 7 | 0 |
+| `821fc9f`, Dec 22, the local candidate | fresh clone, macOS | 1018 | 6 | 0 |
+| `821fc9f`, Dec 22 | fresh clone, Linux container; one more test skips inside a container | 1017 | 7 | 0 |
 
 The 48 tests added by `8361096` cover the Dec 21 changes: no ranking the question did not ask for (explanation, report and
 "All metrics" table), the two report formats, a builder answer that closes the question it answers, and cost and
@@ -138,11 +150,40 @@ or unit, a limit written as a result, pass and fail statements that name no scen
 other scenario", unread parts that were not shown, and the sections kept from a withheld explanation. Browser tests on
 `7117ee3`: 26 of 26 passed on macOS (Chromium).
 
-The M2 fixture gates (`python3.11 evals/run_eval.py`) are recorded in `evals/results/` for the code of Dec 14. On `7117ee3`
-two values differ: 58 of 60 outcome classes match their fixtures (recorded: 60 of 60), so that gate does not pass, and 3 of
-80 correct explanations are rejected (recorded: 0; the gate allows 4). One of the 3 (P-T5) lists two values in the opposite
-order of the two scenarios named just before. The two outcome cases, R26 and R35, are declined with
-nothing computed, as expected, but the answer names one more reason than the fixture lists.
+The 15 tests added by `821fc9f` are the regressions of the final review: a number of scenarios or limits is read exactly
+or refused, the units of MP, SP and EC, every registered unit, and the fixed explanations for every kind of request.
+Browser tests on `821fc9f`: 26 of 26 passed on macOS (Chromium). The production build passes on macOS and in a Linux
+container (node 22).
+
+**Test order:** `test_byo_verification.py` and `test_m4_boundaries.py` each import a different module named `freeze`. Run
+alone together in one process, one test fails; this is so on `9db056b` too. In the normal order, as CI runs it, all pass.
+
+### The M2 fixture gates, version by version
+
+The recorded result (60 of 60, Dec 14, `evals/results/`) belongs to the code of that day and is kept as it was. Rerun on
+Dec 22 in scratch copies with the same fixtures:
+
+| Code | Outcome classes | Items that differ | Correct explanations rejected (gate: at most 4 of 80) | Wrong explanations accepted |
+|---|---|---|---|---|
+| Dec 14 record | 60 of 60 | none | 0 | 0 of 80 |
+| `9db056b` (live demo) | 57 of 60 | R15, R26, R35 | 1 | 0 of 80 |
+| `9d35b6e` (GitHub `main`) | 57 of 60 | R15, R26, R35 | 2 | 0 of 80 |
+| `e297363`, `cb80489` | 57 of 60 | R15, R26, R35 | 2 | 0 of 80 |
+| `fbbaecd` | 58 of 60 | R26, R35 | 2 | 0 of 80 |
+| `31e336c` | 58 of 60 | R26, R35 | 3 | 0 of 80 |
+| `821fc9f` (local candidate) | 58 of 60 | R26, R35 | 3 | 0 of 80 |
+
+- **The gate asks for 60 of 60, so it does not pass on any of these versions.** The other eight gates pass on all of them.
+- **R15** ("... ammonia is my top priority") was asked about instead of answered. `fbbaecd` answers it again.
+- **R26 and R35** are declined with nothing computed, as expected, but the answer names one more reason than the fixture lists.
+- **P-T5**, the third rejected explanation, lists two values in the opposite order of the two scenarios named just before.
+
+## Adversarial sets: what can be reproduced
+
+`tools/redteam/` holds the scripts, their seeds and what each run printed for `fbbaecd`, `31e336c` and the local candidate.
+`python3.11 tools/redteam/run_all.py` reruns all 17 experiments offline and compares the output with the record. The
+README there also lists the figures that can **not** be reproduced and are exploratory only. All sets were written by the
+author of the fixes, so none of them is independent evidence.
 
 The 6 skips: 4 tests hash files in the separate BSM2 research checkout, 1 checks a frozen question set, 1 needs the
 optional jsonschema package. 20 tests hash the held-out questions file against its committed SHA-256; none of them

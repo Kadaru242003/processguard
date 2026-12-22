@@ -69,7 +69,8 @@ held-out set, so that advantage is argued, not measured.
 ## Offline checks, no network
 
 0 of 80 wrong explanations accepted by the verifier. 0 of 10 prompt injections changed an outcome. 0 of 964 numbers
-untraceable. 60 of 60 outcome classes correct. (Recorded Dec 14; the current code gives 58 of 60, see `FINAL_EVIDENCE.md`.)
+untraceable. 60 of 60 outcome classes correct. (Recorded Dec 14; the live demo's code gives 57 of 60 and the
+local candidate 58 of 60, see `FINAL_EVIDENCE.md`.)
 
 ## Where each number comes from
 
