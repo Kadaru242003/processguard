@@ -253,7 +253,7 @@ def _who(seg, verb_at, ids, universe, before):
         after = re.match(rf"\s*(?:scenario\s+)?({run})", seg[only.end():], re.I)
         mine = set(names(after.group(1))) if after else set(named)
         return tests + [lambda P: P & U == mine], named
-    if only and re.search(rf"\b(?:only|the\s+sole|the\s+single)\s+(?:[\w-]+\s+)?{_NOUN}\b", seg, re.I) and before:
+    if only and re.search(rf"\b(?:only|the\s+sole|the\s+single)\s+(?:[\w-]+\s+)?{_NOUN}\b", seg, re.I) and before and not count:
         return tests + [lambda P: P & U == set(before)], named
     if q(r"not (?:a single|one)"):
         return tests + [lambda P: not U & P], named
@@ -285,7 +285,12 @@ def _who(seg, verb_at, ids, universe, before):
         return tests + [lambda P: U <= P], named
     # "the scenarios", "these scenarios" or no scenario word at all: the caller decides which ones are meant. Anything else
     # in front of the word is a quantity nobody read.
-    return (None if _unread_amount(seg) else []), named
+    if _unread_amount(seg):
+        return None, named
+    if re.search(r"\bscenarios\b", seg, re.I) and not \
+            re.search(r"\b(?:these|those|their|feasible|passing|failing|infeasible)\s+(?:\w+\s+)?scenarios\b", seg, re.I):
+        return tests + [lambda P: U <= P], named        # "the scenarios meet it": all of them, whichever were named last
+    return [], named
 
 
 def problem(sentence, claims, constraints, scenarios, ids_rx, before=()) -> str | None:

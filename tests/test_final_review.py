@@ -98,6 +98,14 @@ class Quantities(Sentences):
                         self.assertFalse(self.reads(t))
                         self.assertFalse(self.accepted(t))
 
+    def test_a_number_is_not_replaced_by_the_scenarios_named_before(self):
+        for days, k in self.analysed():
+            for (w, n), seen in itertools.product((("one", 1), ("two", 2), ("three", 3), ("nine", 9)), (["S100"], ["S100", "S125"], ["S075"])):
+                for t in (f"Only {w} scenarios meet the ammonia limit.", f"{w.capitalize()} scenarios meet the ammonia limit."):
+                    with self.subTest(limit=days, text=t, before=seen):
+                        got = passfail.problem(t, self.a.claims, self.a.request.constraints, IDS, _scen(), seen) is None
+                        self.assertEqual(got, k == n)
+
     def test_all_but_and_one_of(self):
         for days, k in self.analysed():
             for w, n in (("one", 1), ("two", 2), ("three", 3), ("nine", 9)):
@@ -107,11 +115,13 @@ class Quantities(Sentences):
 
     def test_plain_statements_still_go_through(self):
         for days, k in self.analysed():
-            for t, true in (("The scenarios meet the ammonia limit.", k == 3), ("The ammonia limit is met.", k == 3),
+            for t, true in (("The scenarios meet the ammonia limit.", k == 3),
                             ("All three scenarios meet the ammonia limit.", k == 3), ("Two scenarios meet the ammonia limit.", k == 2),
                             ("No scenario meets the ammonia limit.", k == 0), ("None of the three scenarios meets the ammonia limit.", k == 0)):
                 with self.subTest(limit=days, text=t):
                     self.assertEqual(self.accepted(t), true)
+            # with nobody named, this is about the scenarios named last, or about all of them when none was
+            self.assertEqual(self.reads("The ammonia limit is met."), k == 3)
 
     def test_a_number_of_limits(self):
         self.analyse(constraints=(Constraint("viol_days_SNH", "<=", 40.0), Constraint("viol_days_Ntot", "<=", 360.0)),

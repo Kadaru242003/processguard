@@ -718,12 +718,10 @@ class Verifier:
 
     # V6 positive / negative statements, superlatives and comparatives
     def v6(self, expl, units, full_text):
-        f, about, where = [], [], None
+        f, about = [], []
         for sid_, i, sent, ids, refs, toks in units:
             sent_cited = self._cited(ids, refs)
             if not self.earlier_format:     # (red-team audit, Dec 21) who passes and who fails, named or not
-                if sid_ != where:           # "the limit is met": the scenarios named last, but only in the same section
-                    where, about = sid_, []
                 wrong = passfail.problem(sent, self.claims.values(), self.req.constraints, self.outcome_scenarios(), _scen(), about)
                 if wrong:
                     f.append(_fail("CONTRADICTS_COMPUTED_RESULT" if self.req.constraints else "UNSUPPORTED_CLAIM_TYPE",
