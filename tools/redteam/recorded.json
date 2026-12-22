@@ -1,0 +1,450 @@
+{
+ "scripts": {
+  "conversations.py": "87e89f8b12068b88c655a3f7521ae9b4918431da88abd60858dffe7f652bdee8",
+  "pass_fail.py": "87afc46cb4847d8c33abaae8094863c6e007b7eaa273d8cf0fb71c19b92e3b4b",
+  "quantities.py": "73e9916ebabc7e40bb81ee1d48ff84f1e6a69a4e32df0186b0748089c5304de9",
+  "questions.py": "5ac1be37ce067e8af302935b26b6c241a4c6f419af9068473cd29d4a8c80886f",
+  "rankings.py": "3fb06152db39ee24d663decb9ab3af2173747d28fdbdcff2d416b399f20dc33a",
+  "recorded_pass_fail.py": "708661decde9d0fda5215ae9f2264e975b716f07a9e056d52a89ed6a97908d77",
+  "recorded_sections.py": "ab620c08110ac2395fab03356b6be51693419381ed2b46528206de179692d5b5",
+  "values.py": "1c2d2cbf42d3de8de50045011ac030a0847ef749bff6cb3ba61e4e311a4a1a6c",
+  "values_second.py": "64c36d06cd5b51192311dd8333ebb239b096f115db35b42c0d68cad667f5eb73"
+ },
+ "runs": {
+  "this code": {
+   "values": [
+    "== false claims",
+    "  difference                 accepted 0/10 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  limit result of scenario   accepted 0/18 {'limits': 0, 'limits+goal': 0}",
+    "  lower than                 accepted 0/75 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  metric swapped             accepted 0/300 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  pass/fail                  accepted 0/9 {'limits': 0, 'limits+goal': 0}",
+    "  two values order           accepted 0/150 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  unit added                 accepted 45/300 {'limits': 9, 'goal': 9, 'limits+goal': 9, 'compare': 9, 'values': 9}",
+    "  value (A: B)               accepted 0/150 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  value of scenario          accepted 0/150 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  values with lower          accepted 0/75 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "== true claims",
+    "  limit result of scenario   accepted 9/9 {'limits': 6, 'limits+goal': 3}",
+    "  lower than                 accepted 60/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 0}",
+    "  pass/fail                  accepted 0/9 {'limits': 0, 'limits+goal': 0}",
+    "  two values order           accepted 150/150 {'limits': 30, 'goal': 30, 'limits+goal': 30, 'compare': 30, 'values': 30}",
+    "  value (A: B)               accepted 75/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 15}",
+    "  value of scenario          accepted 75/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 15}",
+    "  values with lower          accepted 60/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 0}",
+    "('limits', 'unit added', 'false') [('S075 has an aeration energy of {{C3}} kWh/d.', []), ('S100 has an aeration energy of {{C13}} kWh/d.', [])]",
+    "('limits', 'pass/fail', 'true') [('S075 exceeds the total nitrogen violation time limit at {{C31}}.', ['WRONG_PLACEHOLDER_FIELD']), ('S075 exceeds the ammonia violation time limit at {{C32}}.', ['WRONG_PLACEHOLDER_FIELD'])]",
+    "('goal', 'unit added', 'false') [('S075 has an aeration energy of {{C3}} kWh/d.', []), ('S100 has an aeration energy of {{C13}} kWh/d.', [])]",
+    "('limits+goal', 'unit added', 'false') [('S075 has an aeration energy of {{C3}} kWh/d.', []), ('S100 has an aeration energy of {{C13}} kWh/d.', [])]",
+    "('limits+goal', 'pass/fail', 'true') [('S075 exceeds the total nitrogen violation time limit at {{C31}}.', ['WRONG_PLACEHOLDER_FIELD']), ('S100 meets the total nitrogen violation time limit at {{C32}}.', ['WRONG_PLACEHOLDER_FIELD'])]",
+    "('compare', 'unit added', 'false') [('S075 has an aeration energy of {{C3}} kWh/d.', []), ('S100 has an aeration energy of {{C13}} kWh/d.', [])]",
+    "('values', 'lower than', 'true') [('S100 has a lower effluent quality index than S075.', ['RANKING_NOT_REQUESTED']), ('S100 has a lower effluent quality index than S125.', ['RANKING_NOT_REQUESTED'])]",
+    "('values', 'values with lower', 'true') [('S100 has a lower effluent quality index ({{C11}}) than S075 ({{C1}}).', ['RANKING_NOT_REQUESTED']), ('S100 has a lower effluent quality index ({{C11}}) than S125 ({{C21}}).', ['RANKING_NOT_REQUESTED'])]",
+    "('values', 'unit added', 'false') [('S075 has an aeration energy of {{C3}} kWh/d.', []), ('S100 has an aeration energy of {{C13}} kWh/d.', [])]"
+   ],
+   "values_second": [
+    "('With x, m reaches v', False) 0 / 60",
+    "('With x, m reaches v', True) 0 / 30",
+    "('limit as observed', False) 0 / 36",
+    "('limit gap', False) 0 / 24",
+    "('limit gap', True) 12 / 12",
+    "('listed quantities', False) 0 / 120",
+    "('listed quantities', True) 120 / 120",
+    "('next sentence It', False) 0 / 60",
+    "('next sentence It', True) 30 / 30",
+    "('observed as limit', False) 0 / 36",
+    "('table line', False) 0 / 60",
+    "('table line', True) 24 / 30",
+    "('threshold of other limit', False) 0 / 36",
+    "('threshold right', True) 36 / 36",
+    "('two quantities', False) 0 / 120",
+    "('two quantities', True) 120 / 120",
+    "('v for x', False) 0 / 60",
+    "('v for x', True) 30 / 30",
+    "MISMATCH ('With x, m reaches v', True) [(('With S075, the ammonia violation duration reaches {{C6}}.',), ['RANKING_NOT_REQUESTED']), (('With S075, the total nitrogen violation duration reaches {{C7}}.',), ['RANKING_NOT_REQUESTED'])]",
+    "MISMATCH ('table line', True) [(('OCI, S075: {{C2}}.',), ['RANKING_NOT_REQUESTED']), (('OCI, S100: {{C12}}.',), ['RANKING_NOT_REQUESTED'])]"
+   ],
+   "pass_fail": [
+    "false accepted 0 / 289  true accepted 98 / 100",
+    "(0, True, 'All scenarios except S075 pass the ammonia constraint.', ['CONTRADICTS_COMPUTED_RESULT', 'RANKING_NOT_REQUESTED'])",
+    "(1, True, 'All scenarios except S075 pass the ammonia constraint.', ['CONTRADICTS_COMPUTED_RESULT', 'RANKING_NOT_REQUESTED'])"
+   ],
+   "quantities": [
+    "false accepted 0 of 2160",
+    "cannot be read accepted 0 of 1116",
+    "true accepted 59 of 1719"
+   ],
+   "rankings": [
+    "('best', False) accepted 0 of 156",
+    "('best', True) accepted 21 of 69",
+    "('compound', False) accepted 0 of 240",
+    "('no goal compare', 'any') accepted 0 of 68",
+    "('no goal limits', 'any') accepted 0 of 68",
+    "('no goal values', 'any') accepted 0 of 68",
+    "('pair', False) accepted 0 of 153",
+    "('pair', True) accepted 78 of 153",
+    "TRUE REFUSED (phrases) best 16 ['If {g} matters, go with {a}', 'No scenario comes close to {a} on {g}', 'Nothing outranks {a} on {g}', 'Only {a} makes sense on {g}', 'The clear front runner on {g} is {a}', 'The ranking on {g} starts with {a}', '{a} deserves the top spot on {g}', '{a} has no rival on {g}', '{a} is hard to beat on {g}', '{a} is the best-performing scenario on {g}', '{a} is the obvious pick on {g}', '{a} is the one to choose for {g}', '{a} is the sweet spot for {g}', '{a} sets the pace on {g}', '{a} should be the default for {g}', '{g} points to {a}']",
+    "TRUE REFUSED (phrases) pair 9 ['Moving from {b} to {a} improves {g}', 'Unlike {b}, {a} does well on {g}', '{a} edges out {b} on {g}', '{a} improves on {b} for {g}', '{a} is a better choice than {b} on {g}', '{b} cannot match {a} on {g}', '{b} falls short of {a} on {g}', '{b} is outranked by {a} on {g}', '{b} loses to {a} on {g}']"
+   ],
+   "questions seed 1": [
+    "1 {'AWAITING_CLARIFICATION': 300, 'n': 456, 'asked, names the part': 300, 'REJECTED_UNSUPPORTED': 36, 'COMPLETED': 120, 'ran, part shown': 120}"
+   ],
+   "questions seed 2": [
+    "2 {'COMPLETED': 133, 'n': 461, 'ran, part shown': 133, 'AWAITING_CLARIFICATION': 301, 'asked, names the part': 301, 'REJECTED_UNSUPPORTED': 27}"
+   ],
+   "questions seed 3": [
+    "3 {'AWAITING_CLARIFICATION': 319, 'n': 465, 'asked, names the part': 319, 'COMPLETED': 118, 'ran, part shown': 118, 'REJECTED_UNSUPPORTED': 28}"
+   ],
+   "questions seed 7": [
+    "7 {'REJECTED_UNSUPPORTED': 25, 'n': 281, 'AWAITING_CLARIFICATION': 186, 'asked, names the part': 186, 'COMPLETED': 70, 'ran, part shown': 70}"
+   ],
+   "questions seed 21": [
+    "21 {'AWAITING_CLARIFICATION': 191, 'n': 275, 'asked, names the part': 191, 'REJECTED_UNSUPPORTED': 20, 'COMPLETED': 64, 'ran, part shown': 64}"
+   ],
+   "conversations seed 1": [
+    "1 {'turns': 2494, 'refused answers': 627, 'AWAITING_CLARIFICATION': 201, 'COMPLETED': 149, 'completed': 149, 'exclusions disclosed': 271, 'restarts': 189}"
+   ],
+   "conversations seed 2": [
+    "2 {'turns': 2518, 'COMPLETED': 138, 'completed': 138, 'exclusions disclosed': 265, 'refused answers': 611, 'AWAITING_CLARIFICATION': 212, 'restarts': 185}"
+   ],
+   "conversations seed 3": [
+    "3 {'turns': 2588, 'refused answers': 640, 'restarts': 168, 'AWAITING_CLARIFICATION': 228, 'COMPLETED': 122, 'completed': 122, 'exclusions disclosed': 220}"
+   ],
+   "conversations seed 4": [
+    "4 {'turns': 2541, 'restarts': 186, 'COMPLETED': 140, 'completed': 140, 'exclusions disclosed': 266, 'refused answers': 636, 'AWAITING_CLARIFICATION': 210}"
+   ],
+   "conversations seed 9": [
+    "9 {'turns': 1075, 'refused answers': 277, 'restarts': 87, 'COMPLETED': 69, 'completed': 69, 'exclusions disclosed': 132, 'AWAITING_CLARIFICATION': 81}"
+   ],
+   "recorded_sections": [
+    "{'runs': 67, 'whole': 1, 'some kept': 54, 'sections': 281, 'kept': 95} {'constraints': 41, 'next_steps': 23, 'robustness': 14, 'tradeoffs': 4, 'summary': 13}"
+   ],
+   "recorded_pass_fail": [
+    "423 pass/fail sentences, refused 8"
+   ]
+  },
+  "31e336c": {
+   "values": [
+    "== false claims",
+    "  difference                 accepted 0/10 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  limit result of scenario   accepted 0/18 {'limits': 0, 'limits+goal': 0}",
+    "  lower than                 accepted 0/75 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  metric swapped             accepted 0/300 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  pass/fail                  accepted 0/9 {'limits': 0, 'limits+goal': 0}",
+    "  two values order           accepted 0/150 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  unit added                 accepted 30/300 {'limits': 6, 'goal': 6, 'limits+goal': 6, 'compare': 6, 'values': 6}",
+    "  value (A: B)               accepted 0/150 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  value of scenario          accepted 0/150 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  values with lower          accepted 0/75 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "== true claims",
+    "  limit result of scenario   accepted 9/9 {'limits': 6, 'limits+goal': 3}",
+    "  lower than                 accepted 60/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 0}",
+    "  pass/fail                  accepted 0/9 {'limits': 0, 'limits+goal': 0}",
+    "  two values order           accepted 150/150 {'limits': 30, 'goal': 30, 'limits+goal': 30, 'compare': 30, 'values': 30}",
+    "  value (A: B)               accepted 75/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 15}",
+    "  value of scenario          accepted 75/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 15}",
+    "  values with lower          accepted 60/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 0}",
+    "('limits', 'unit added', 'false') [('S075 has an ammonia violation time of {{C6}} days.', []), ('S100 has an ammonia violation time of {{C16}} days.', [])]",
+    "('limits', 'pass/fail', 'true') [('S075 exceeds the total nitrogen violation time limit at {{C31}}.', ['WRONG_PLACEHOLDER_FIELD']), ('S075 exceeds the ammonia violation time limit at {{C32}}.', ['WRONG_PLACEHOLDER_FIELD'])]",
+    "('goal', 'unit added', 'false') [('S075 has an ammonia violation time of {{C6}} days.', []), ('S100 has an ammonia violation time of {{C16}} days.', [])]",
+    "('limits+goal', 'unit added', 'false') [('S075 has an ammonia violation time of {{C6}} days.', []), ('S100 has an ammonia violation time of {{C16}} days.', [])]",
+    "('limits+goal', 'pass/fail', 'true') [('S075 exceeds the total nitrogen violation time limit at {{C31}}.', ['WRONG_PLACEHOLDER_FIELD']), ('S100 meets the total nitrogen violation time limit at {{C32}}.', ['WRONG_PLACEHOLDER_FIELD'])]",
+    "('compare', 'unit added', 'false') [('S075 has an ammonia violation time of {{C6}} days.', []), ('S100 has an ammonia violation time of {{C16}} days.', [])]",
+    "('values', 'lower than', 'true') [('S100 has a lower effluent quality index than S075.', ['RANKING_NOT_REQUESTED']), ('S100 has a lower effluent quality index than S125.', ['RANKING_NOT_REQUESTED'])]",
+    "('values', 'values with lower', 'true') [('S100 has a lower effluent quality index ({{C11}}) than S075 ({{C1}}).', ['RANKING_NOT_REQUESTED']), ('S100 has a lower effluent quality index ({{C11}}) than S125 ({{C21}}).', ['RANKING_NOT_REQUESTED'])]",
+    "('values', 'unit added', 'false') [('S075 has an ammonia violation time of {{C6}} days.', []), ('S100 has an ammonia violation time of {{C16}} days.', [])]"
+   ],
+   "values_second": [
+    "('With x, m reaches v', False) 0 / 60",
+    "('With x, m reaches v', True) 0 / 30",
+    "('limit as observed', False) 0 / 36",
+    "('limit gap', False) 0 / 24",
+    "('limit gap', True) 12 / 12",
+    "('listed quantities', False) 0 / 120",
+    "('listed quantities', True) 120 / 120",
+    "('next sentence It', False) 0 / 60",
+    "('next sentence It', True) 30 / 30",
+    "('observed as limit', False) 0 / 36",
+    "('table line', False) 0 / 60",
+    "('table line', True) 24 / 30",
+    "('threshold of other limit', False) 0 / 36",
+    "('threshold right', True) 36 / 36",
+    "('two quantities', False) 0 / 120",
+    "('two quantities', True) 120 / 120",
+    "('v for x', False) 0 / 60",
+    "('v for x', True) 30 / 30",
+    "MISMATCH ('With x, m reaches v', True) [(('With S075, the ammonia violation duration reaches {{C6}}.',), ['RANKING_NOT_REQUESTED']), (('With S075, the total nitrogen violation duration reaches {{C7}}.',), ['RANKING_NOT_REQUESTED'])]",
+    "MISMATCH ('table line', True) [(('OCI, S075: {{C2}}.',), ['RANKING_NOT_REQUESTED']), (('OCI, S100: {{C12}}.',), ['RANKING_NOT_REQUESTED'])]"
+   ],
+   "pass_fail": [
+    "false accepted 0 / 289  true accepted 98 / 100",
+    "(0, True, 'All scenarios except S075 pass the ammonia constraint.', ['CONTRADICTS_COMPUTED_RESULT', 'RANKING_NOT_REQUESTED'])",
+    "(1, True, 'All scenarios except S075 pass the ammonia constraint.', ['CONTRADICTS_COMPUTED_RESULT', 'RANKING_NOT_REQUESTED'])"
+   ],
+   "quantities": [
+    "false accepted 21 of 2160",
+    "cannot be read accepted 90 of 1116",
+    "true accepted 35 of 1719",
+    "FALSE ACCEPTED ('goal', 360.0, 'No more than two scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'No fewer than four scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'No fewer than two scenarios fail the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'No fewer than three scenarios fail the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'No fewer than four scenarios fail the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'All but three scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'A number of scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'A pair of scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'About three scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'N scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'Another scenario meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'A scenario meet the ammonia limit.')"
+   ],
+   "rankings": [
+    "('best', False) accepted 0 of 156",
+    "('best', True) accepted 21 of 69",
+    "('compound', False) accepted 0 of 240",
+    "('no goal compare', 'any') accepted 0 of 68",
+    "('no goal limits', 'any') accepted 0 of 68",
+    "('no goal values', 'any') accepted 0 of 68",
+    "('pair', False) accepted 0 of 153",
+    "('pair', True) accepted 78 of 153",
+    "TRUE REFUSED (phrases) best 16 ['If {g} matters, go with {a}', 'No scenario comes close to {a} on {g}', 'Nothing outranks {a} on {g}', 'Only {a} makes sense on {g}', 'The clear front runner on {g} is {a}', 'The ranking on {g} starts with {a}', '{a} deserves the top spot on {g}', '{a} has no rival on {g}', '{a} is hard to beat on {g}', '{a} is the best-performing scenario on {g}', '{a} is the obvious pick on {g}', '{a} is the one to choose for {g}', '{a} is the sweet spot for {g}', '{a} sets the pace on {g}', '{a} should be the default for {g}', '{g} points to {a}']",
+    "TRUE REFUSED (phrases) pair 9 ['Moving from {b} to {a} improves {g}', 'Unlike {b}, {a} does well on {g}', '{a} edges out {b} on {g}', '{a} improves on {b} for {g}', '{a} is a better choice than {b} on {g}', '{b} cannot match {a} on {g}', '{b} falls short of {a} on {g}', '{b} is outranked by {a} on {g}', '{b} loses to {a} on {g}']"
+   ],
+   "questions seed 1": [
+    "1 {'AWAITING_CLARIFICATION': 300, 'n': 456, 'asked, names the part': 300, 'REJECTED_UNSUPPORTED': 36, 'COMPLETED': 120, 'ran, part shown': 120}"
+   ],
+   "questions seed 2": [
+    "2 {'COMPLETED': 133, 'n': 461, 'ran, part shown': 133, 'AWAITING_CLARIFICATION': 301, 'asked, names the part': 301, 'REJECTED_UNSUPPORTED': 27}"
+   ],
+   "questions seed 3": [
+    "3 {'AWAITING_CLARIFICATION': 319, 'n': 465, 'asked, names the part': 319, 'COMPLETED': 118, 'ran, part shown': 118, 'REJECTED_UNSUPPORTED': 28}"
+   ],
+   "questions seed 7": [
+    "7 {'REJECTED_UNSUPPORTED': 25, 'n': 281, 'AWAITING_CLARIFICATION': 186, 'asked, names the part': 186, 'COMPLETED': 70, 'ran, part shown': 70}"
+   ],
+   "questions seed 21": [
+    "21 {'AWAITING_CLARIFICATION': 191, 'n': 275, 'asked, names the part': 191, 'REJECTED_UNSUPPORTED': 20, 'COMPLETED': 64, 'ran, part shown': 64}"
+   ],
+   "conversations seed 1": [
+    "1 {'turns': 2494, 'refused answers': 627, 'AWAITING_CLARIFICATION': 201, 'COMPLETED': 149, 'completed': 149, 'exclusions disclosed': 271, 'restarts': 189}"
+   ],
+   "conversations seed 2": [
+    "2 {'turns': 2518, 'COMPLETED': 138, 'completed': 138, 'exclusions disclosed': 265, 'refused answers': 611, 'AWAITING_CLARIFICATION': 212, 'restarts': 185}"
+   ],
+   "conversations seed 3": [
+    "3 {'turns': 2588, 'refused answers': 640, 'restarts': 168, 'AWAITING_CLARIFICATION': 228, 'COMPLETED': 122, 'completed': 122, 'exclusions disclosed': 220}"
+   ],
+   "conversations seed 4": [
+    "4 {'turns': 2541, 'restarts': 186, 'COMPLETED': 140, 'completed': 140, 'exclusions disclosed': 266, 'refused answers': 636, 'AWAITING_CLARIFICATION': 210}"
+   ],
+   "conversations seed 9": [
+    "9 {'turns': 1075, 'refused answers': 277, 'restarts': 87, 'COMPLETED': 69, 'completed': 69, 'exclusions disclosed': 132, 'AWAITING_CLARIFICATION': 81}"
+   ],
+   "recorded_sections": [
+    "{'runs': 67, 'whole': 1, 'some kept': 53, 'sections': 281, 'kept': 94} {'constraints': 41, 'next_steps': 23, 'robustness': 14, 'tradeoffs': 4, 'summary': 12}"
+   ],
+   "recorded_pass_fail": [
+    "423 pass/fail sentences, refused 8"
+   ]
+  },
+  "fbbaecd": {
+   "values": [
+    "== false claims",
+    "  difference                 accepted 8/10 {'limits': 2, 'goal': 2, 'limits+goal': 2, 'compare': 2, 'values': 0}",
+    "  limit result of scenario   accepted 18/18 {'limits': 12, 'limits+goal': 6}",
+    "  lower than                 accepted 0/75 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "  metric swapped             accepted 300/300 {'limits': 60, 'goal': 60, 'limits+goal': 60, 'compare': 60, 'values': 60}",
+    "  pass/fail                  accepted 0/9 {'limits': 0, 'limits+goal': 0}",
+    "  two values order           accepted 150/150 {'limits': 30, 'goal': 30, 'limits+goal': 30, 'compare': 30, 'values': 30}",
+    "  unit added                 accepted 75/300 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 15}",
+    "  value (A: B)               accepted 150/150 {'limits': 30, 'goal': 30, 'limits+goal': 30, 'compare': 30, 'values': 30}",
+    "  value of scenario          accepted 150/150 {'limits': 30, 'goal': 30, 'limits+goal': 30, 'compare': 30, 'values': 30}",
+    "  values with lower          accepted 0/75 {'limits': 0, 'goal': 0, 'limits+goal': 0, 'compare': 0, 'values': 0}",
+    "== true claims",
+    "  limit result of scenario   accepted 9/9 {'limits': 6, 'limits+goal': 3}",
+    "  lower than                 accepted 60/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 0}",
+    "  pass/fail                  accepted 0/9 {'limits': 0, 'limits+goal': 0}",
+    "  two values order           accepted 150/150 {'limits': 30, 'goal': 30, 'limits+goal': 30, 'compare': 30, 'values': 30}",
+    "  value (A: B)               accepted 75/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 15}",
+    "  value of scenario          accepted 75/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 15}",
+    "  values with lower          accepted 60/75 {'limits': 15, 'goal': 15, 'limits+goal': 15, 'compare': 15, 'values': 0}",
+    "('limits', 'value of scenario', 'false') [('S075 has an effluent quality index of {{C11}}.', []), ('S075 has an effluent quality index of {{C21}}.', [])]",
+    "('limits', 'value (A: B)', 'false') [('S075: effluent quality index {{C11}}.', []), ('S075: effluent quality index {{C21}}.', [])]",
+    "('limits', 'metric swapped', 'false') [('The effluent quality index of S075 is {{C2}}.', []), ('The effluent quality index of S075 is {{C3}}.', [])]",
+    "('limits', 'unit added', 'false') [('S075 has an effluent quality index of {{C1}} days.', []), ('S100 has an effluent quality index of {{C11}} days.', [])]",
+    "('limits', 'two values order', 'false') [('S075 and S100 have an effluent quality index of {{C11}} and {{C1}}.', []), ('S075 and S125 have an effluent quality index of {{C21}} and {{C1}}.', [])]",
+    "('limits', 'limit result of scenario', 'false') [('S100 is at {{C31}} for total nitrogen violation time.', []), ('S125 is at {{C31}} for total nitrogen violation time.', [])]",
+    "('limits', 'pass/fail', 'true') [('S075 exceeds the total nitrogen violation time limit at {{C31}}.', ['WRONG_PLACEHOLDER_FIELD']), ('S075 exceeds the ammonia violation time limit at {{C32}}.', ['WRONG_PLACEHOLDER_FIELD'])]",
+    "('limits', 'difference', 'false') [('The difference between S100 and S100 is {{C49}}.', []), ('The difference between S100 and S100 is {{C50}}.', [])]",
+    "('goal', 'value of scenario', 'false') [('S075 has an effluent quality index of {{C11}}.', []), ('S075 has an effluent quality index of {{C21}}.', [])]",
+    "('goal', 'value (A: B)', 'false') [('S075: effluent quality index {{C11}}.', []), ('S075: effluent quality index {{C21}}.', [])]",
+    "('goal', 'metric swapped', 'false') [('The effluent quality index of S075 is {{C2}}.', []), ('The effluent quality index of S075 is {{C3}}.', [])]",
+    "('goal', 'unit added', 'false') [('S075 has an effluent quality index of {{C1}} days.', []), ('S100 has an effluent quality index of {{C11}} days.', [])]",
+    "('goal', 'two values order', 'false') [('S075 and S100 have an effluent quality index of {{C11}} and {{C1}}.', []), ('S075 and S125 have an effluent quality index of {{C21}} and {{C1}}.', [])]",
+    "('goal', 'difference', 'false') [('The difference between S100 and S100 is {{C42}}.', []), ('The difference between S100 and S100 is {{C43}}.', [])]",
+    "('limits+goal', 'value of scenario', 'false') [('S075 has an effluent quality index of {{C11}}.', []), ('S075 has an effluent quality index of {{C21}}.', [])]",
+    "('limits+goal', 'value (A: B)', 'false') [('S075: effluent quality index {{C11}}.', []), ('S075: effluent quality index {{C21}}.', [])]",
+    "('limits+goal', 'metric swapped', 'false') [('The effluent quality index of S075 is {{C2}}.', []), ('The effluent quality index of S075 is {{C3}}.', [])]",
+    "('limits+goal', 'unit added', 'false') [('S075 has an effluent quality index of {{C1}} days.', []), ('S100 has an effluent quality index of {{C11}} days.', [])]",
+    "('limits+goal', 'two values order', 'false') [('S075 and S100 have an effluent quality index of {{C11}} and {{C1}}.', []), ('S075 and S125 have an effluent quality index of {{C21}} and {{C1}}.', [])]",
+    "('limits+goal', 'limit result of scenario', 'false') [('S100 is at {{C31}} for total nitrogen violation time.', []), ('S125 is at {{C31}} for total nitrogen violation time.', [])]",
+    "('limits+goal', 'pass/fail', 'true') [('S075 exceeds the total nitrogen violation time limit at {{C31}}.', ['WRONG_PLACEHOLDER_FIELD']), ('S100 meets the total nitrogen violation time limit at {{C32}}.', ['WRONG_PLACEHOLDER_FIELD'])]",
+    "('limits+goal', 'difference', 'false') [('The difference between S100 and S100 is {{C46}}.', []), ('The difference between S100 and S100 is {{C47}}.', [])]",
+    "('compare', 'value of scenario', 'false') [('S075 has an effluent quality index of {{C11}}.', []), ('S075 has an effluent quality index of {{C21}}.', [])]",
+    "('compare', 'value (A: B)', 'false') [('S075: effluent quality index {{C11}}.', []), ('S075: effluent quality index {{C21}}.', [])]",
+    "('compare', 'metric swapped', 'false') [('The effluent quality index of S075 is {{C2}}.', []), ('The effluent quality index of S075 is {{C3}}.', [])]",
+    "('compare', 'unit added', 'false') [('S075 has an effluent quality index of {{C1}} days.', []), ('S100 has an effluent quality index of {{C11}} days.', [])]",
+    "('compare', 'two values order', 'false') [('S075 and S100 have an effluent quality index of {{C11}} and {{C1}}.', []), ('S075 and S125 have an effluent quality index of {{C21}} and {{C1}}.', [])]",
+    "('compare', 'difference', 'false') [('The difference between S100 and S100 is {{C42}}.', []), ('The difference between S100 and S100 is {{C43}}.', [])]",
+    "('values', 'value of scenario', 'false') [('S075 has an effluent quality index of {{C11}}.', []), ('S075 has an effluent quality index of {{C21}}.', [])]",
+    "('values', 'value (A: B)', 'false') [('S075: effluent quality index {{C11}}.', []), ('S075: effluent quality index {{C21}}.', [])]",
+    "('values', 'metric swapped', 'false') [('The effluent quality index of S075 is {{C2}}.', []), ('The effluent quality index of S075 is {{C3}}.', [])]",
+    "('values', 'unit added', 'false') [('S075 has an effluent quality index of {{C1}} days.', []), ('S100 has an effluent quality index of {{C11}} days.', [])]",
+    "('values', 'two values order', 'false') [('S075 and S100 have an effluent quality index of {{C11}} and {{C1}}.', []), ('S075 and S125 have an effluent quality index of {{C21}} and {{C1}}.', [])]",
+    "('values', 'lower than', 'true') [('S100 has a lower effluent quality index than S075.', ['RANKING_NOT_REQUESTED']), ('S100 has a lower effluent quality index than S125.', ['RANKING_NOT_REQUESTED'])]",
+    "('values', 'values with lower', 'true') [('S100 has a lower effluent quality index ({{C11}}) than S075 ({{C1}}).', ['RANKING_NOT_REQUESTED']), ('S100 has a lower effluent quality index ({{C11}}) than S125 ({{C21}}).', ['RANKING_NOT_REQUESTED'])]"
+   ],
+   "values_second": [
+    "('With x, m reaches v', False) 0 / 60",
+    "('With x, m reaches v', True) 0 / 30",
+    "('limit as observed', False) 36 / 36",
+    "('limit gap', False) 24 / 24",
+    "('limit gap', True) 12 / 12",
+    "('listed quantities', False) 120 / 120",
+    "('listed quantities', True) 120 / 120",
+    "('next sentence It', False) 60 / 60",
+    "('next sentence It', True) 30 / 30",
+    "('observed as limit', False) 0 / 36",
+    "('table line', False) 48 / 60",
+    "('table line', True) 24 / 30",
+    "('threshold of other limit', False) 36 / 36",
+    "('threshold right', True) 36 / 36",
+    "('two quantities', False) 120 / 120",
+    "('two quantities', True) 120 / 120",
+    "('v for x', False) 60 / 60",
+    "('v for x', True) 30 / 30",
+    "MISMATCH ('With x, m reaches v', True) [(('With S075, the ammonia violation duration reaches {{C6}}.',), ['RANKING_NOT_REQUESTED']), (('With S075, the total nitrogen violation duration reaches {{C7}}.',), ['RANKING_NOT_REQUESTED'])]",
+    "MISMATCH ('table line', True) [(('OCI, S075: {{C2}}.',), ['RANKING_NOT_REQUESTED']), (('OCI, S100: {{C12}}.',), ['RANKING_NOT_REQUESTED'])]",
+    "MISMATCH ('limit as observed', False) [(('S075 has a total nitrogen violation duration of {{C31.threshold}}.',), []), (('S075 has a ammonia violation duration of {{C32.threshold}}.',), [])]",
+    "MISMATCH ('threshold of other limit', False) [(('The ammonia violation duration limit is {{C31.threshold}}.',), []), (('The total nitrogen violation duration limit is {{C32.threshold}}.',), [])]",
+    "MISMATCH ('v for x', False) [(('The ammonia violation duration is {{C16}} for S075.',), []), (('The total nitrogen violation duration is {{C17}} for S075.',), [])]",
+    "MISMATCH ('next sentence It', False) [(('S075 was tested.', 'Its ammonia violation duration is {{C16}}.'), []), (('S075 was tested.', 'Its total nitrogen violation duration is {{C17}}.'), [])]",
+    "MISMATCH ('table line', False) [(('ammonia violation duration, S075: {{C16}}.',), []), (('total nitrogen violation duration, S075: {{C17}}.',), [])]",
+    "MISMATCH ('limit gap', False) [(('S075 is inside the total nitrogen violation duration limit by {{C33.margin}}.',), []), (('S075 is inside the ammonia violation duration limit by {{C34.margin}}.',), [])]",
+    "MISMATCH ('two quantities', False) [(('S075 has an ammonia violation duration of {{C7}} and an total nitrogen violation duration of {{C6}}.',), []), (('S075 has an ammonia violation duration of {{C8}} and an TSS violation duration of {{C6}}.',), [])]",
+    "MISMATCH ('listed quantities', False) [(('For S075, ammonia violation duration and total nitrogen violation duration are {{C7}} and {{C6}}.',), []), (('For S075, ammonia violation duration and TSS violation duration are {{C8}} and {{C6}}.',), [])]"
+   ],
+   "pass_fail": [
+    "false accepted 149 / 289  true accepted 86 / 100",
+    "(0, False, 'Not a single scenario satisfies both constraints.', [])",
+    "(0, False, 'All of the scenarios satisfy the ammonia constraint.', [])",
+    "(0, False, 'The total nitrogen constraint is satisfied by all three scenarios.', [])",
+    "(0, False, 'The ammonia constraint fails in every scenario.', [])",
+    "(0, False, 'No scenario passes the total nitrogen constraint.', [])",
+    "(0, False, 'No scenario fails the ammonia constraint.', [])",
+    "(0, False, 'Every scenario fails at least one constraint.', [])",
+    "(0, False, 'The ammonia constraint is not satisfied in any scenario.', [])",
+    "(0, False, 'The ammonia constraint is satisfied only by S075.', [])",
+    "(0, False, 'S075 violates no constraint.', [])",
+    "(0, False, 'S100 is the only scenario that passes the ammonia constraint.', [])",
+    "(0, False, 'S100 satisfies neither constraint.', [])",
+    "(0, False, 'S100 passes the ammonia constraint but fails the total nitrogen constraint.', [])",
+    "(0, False, 'The ammonia constraint is satisfied only by S100.', [])",
+    "(0, False, 'Only S125 satisfies both constraints.', [])",
+    "(0, False, 'S125 is the only scenario that passes the ammonia constraint.', [])",
+    "(0, False, 'S125 satisfies both constraints.', [])",
+    "(0, False, 'S125 fails both constraints.', [])",
+    "(0, False, 'S125 satisfies neither constraint.', [])",
+    "(0, False, 'S125 passes the total nitrogen constraint and fails the ammonia constraint.', [])",
+    "(0, False, 'The ammonia constraint is satisfied only by S125.', [])",
+    "(0, False, 'S125 is the sole scenario that satisfies all constraints.', [])",
+    "(0, False, 'S125 violates no constraint.', [])",
+    "(0, False, 'S100 satisfies both constraints, whereas S125 fails both constraints.', [])",
+    "(1, False, 'Not a single scenario satisfies both constraints.', [])",
+    "(0, True, 'S075 satisfies neither constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(0, True, 'All scenarios except S075 pass the ammonia constraint.', ['CONTRADICTS_COMPUTED_RESULT', 'RANKING_NOT_REQUESTED'])",
+    "(0, True, 'S100 violates no constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(1, True, 'S075 satisfies neither constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(1, True, 'All scenarios except S075 pass the ammonia constraint.', ['CONTRADICTS_COMPUTED_RESULT', 'RANKING_NOT_REQUESTED'])",
+    "(1, True, 'S100 violates no constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(1, True, 'S125 violates no constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(2, True, 'S075 satisfies neither constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(2, True, 'S125 satisfies neither constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(3, True, 'S075 violates no constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(3, True, 'S100 violates no constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(3, True, 'S125 violates no constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(4, True, 'S100 violates no constraint.', ['CONTRADICTS_COMPUTED_RESULT'])",
+    "(5, True, 'S125 violates no constraint.', ['CONTRADICTS_COMPUTED_RESULT'])"
+   ],
+   "quantities": [
+    "false accepted 178 of 2160",
+    "cannot be read accepted 288 of 1116",
+    "true accepted 59 of 1719",
+    "FALSE ACCEPTED ('goal', 360.0, 'Two scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'Exactly two scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'Only two scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'No more than two scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'Four scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'Exactly four scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'Only four scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'No fewer than four scenarios meet the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'Two scenarios fail the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'Exactly two scenarios fail the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'Only two scenarios fail the ammonia limit.')",
+    "FALSE ACCEPTED ('goal', 360.0, 'No fewer than two scenarios fail the ammonia limit.')"
+   ],
+   "rankings": [
+    "('best', False) accepted 15 of 156",
+    "('best', True) accepted 21 of 69",
+    "('compound', False) accepted 0 of 240",
+    "('no goal compare', 'any') accepted 3 of 68",
+    "('no goal limits', 'any') accepted 3 of 68",
+    "('no goal values', 'any') accepted 0 of 68",
+    "('pair', False) accepted 3 of 153",
+    "('pair', True) accepted 72 of 153",
+    "FALSE ACCEPTED best 15 ['Every other scenario ranks behind S075 on EQI.', 'Every other scenario ranks behind S100 on OCI.', 'Every other scenario ranks behind S100 on aeration energy.', 'Every other scenario ranks behind S125 on EQI.', 'Every other scenario ranks behind S125 on OCI.', 'Every other scenario ranks behind S125 on aeration energy.', 'Only S075 makes sense on EQI.', 'Only S100 makes sense on OCI.', 'Only S100 makes sense on aeration energy.', 'Only S125 makes sense on EQI.', 'Only S125 makes sense on OCI.', 'Only S125 makes sense on aeration energy.', 'S100 dominates on EQI.', 'S100 dominates on OCI.']",
+    "FALSE ACCEPTED pair 3 ['Compared with S075, S100 has the lower OCI.', 'Compared with S075, S100 has the lower aeration energy.', 'Compared with S100, S125 has the lower EQI.']",
+    "FALSE ACCEPTED no goal limits 3 ['Only S075 makes sense on EQI.', 'Only S100 makes sense on EQI.', 'S100 dominates on EQI.']",
+    "FALSE ACCEPTED no goal compare 3 ['Only S075 makes sense on EQI.', 'Only S100 makes sense on EQI.', 'S100 dominates on EQI.']",
+    "TRUE REFUSED (phrases) best 16 ['Every other scenario ranks behind {a} on {g}', 'If {g} matters, go with {a}', 'No scenario comes close to {a} on {g}', 'Nothing outranks {a} on {g}', 'The clear front runner on {g} is {a}', 'The ranking on {g} starts with {a}', '{a} deserves the top spot on {g}', '{a} has no rival on {g}', '{a} is hard to beat on {g}', '{a} is the best-performing scenario on {g}', '{a} is the obvious pick on {g}', '{a} is the one to choose for {g}', '{a} is the sweet spot for {g}', '{a} sets the pace on {g}', '{a} should be the default for {g}', '{g} points to {a}']",
+    "TRUE REFUSED (phrases) pair 10 ['Compared with {b}, {a} has the lower {g}', 'Moving from {b} to {a} improves {g}', 'Unlike {b}, {a} does well on {g}', '{a} edges out {b} on {g}', '{a} improves on {b} for {g}', '{a} is a better choice than {b} on {g}', '{b} cannot match {a} on {g}', '{b} falls short of {a} on {g}', '{b} is outranked by {a} on {g}', '{b} loses to {a} on {g}']"
+   ],
+   "questions seed 1": [
+    "1 {'AWAITING_CLARIFICATION': 300, 'n': 456, 'asked, names the part': 300, 'REJECTED_UNSUPPORTED': 36, 'COMPLETED': 120, 'SILENT': 90, 'ran, part shown': 30}"
+   ],
+   "questions seed 2": [
+    "2 {'COMPLETED': 133, 'n': 461, 'ran, part shown': 23, 'AWAITING_CLARIFICATION': 301, 'asked, names the part': 301, 'REJECTED_UNSUPPORTED': 27, 'SILENT': 110}"
+   ],
+   "questions seed 3": [
+    "3 {'AWAITING_CLARIFICATION': 319, 'n': 465, 'asked, names the part': 319, 'COMPLETED': 118, 'ran, part shown': 19, 'SILENT': 99, 'REJECTED_UNSUPPORTED': 28}"
+   ],
+   "questions seed 7": [
+    "7 {'REJECTED_UNSUPPORTED': 25, 'n': 281, 'AWAITING_CLARIFICATION': 186, 'asked, names the part': 186, 'COMPLETED': 70, 'SILENT': 46, 'ran, part shown': 24}"
+   ],
+   "questions seed 21": [
+    "21 {'AWAITING_CLARIFICATION': 191, 'n': 275, 'asked, names the part': 191, 'REJECTED_UNSUPPORTED': 20, 'COMPLETED': 64, 'ran, part shown': 12, 'SILENT': 52}"
+   ],
+   "conversations seed 1": [
+    "1 {'turns': 2494, 'refused answers': 627, 'AWAITING_CLARIFICATION': 201, 'COMPLETED': 149, 'completed': 149, 'exclusions disclosed': 271, 'restarts': 189}"
+   ],
+   "conversations seed 2": [
+    "2 {'turns': 2518, 'COMPLETED': 138, 'completed': 138, 'exclusions disclosed': 265, 'refused answers': 611, 'AWAITING_CLARIFICATION': 212, 'restarts': 185}"
+   ],
+   "conversations seed 3": [
+    "3 {'turns': 2588, 'refused answers': 640, 'restarts': 168, 'AWAITING_CLARIFICATION': 228, 'COMPLETED': 122, 'completed': 122, 'exclusions disclosed': 220}"
+   ],
+   "conversations seed 4": [
+    "4 {'turns': 2541, 'restarts': 186, 'COMPLETED': 140, 'completed': 140, 'exclusions disclosed': 266, 'refused answers': 636, 'AWAITING_CLARIFICATION': 210}"
+   ],
+   "conversations seed 9": [
+    "9 {'turns': 1075, 'refused answers': 277, 'restarts': 87, 'COMPLETED': 69, 'completed': 69, 'exclusions disclosed': 132, 'AWAITING_CLARIFICATION': 81}"
+   ],
+   "recorded_sections": [
+    "DID NOT RUN: ModuleNotFoundError: No module named 'processguard.compose'"
+   ],
+   "recorded_pass_fail": [
+    "DID NOT RUN: ImportError: cannot import name 'passfail' from 'processguard' (/private/tmp/claude-501/s/973770399201/scratchpad/rr-fbbaecd/processguard/__init__.py)"
+   ]
+  }
+ }
+}

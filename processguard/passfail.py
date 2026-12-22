@@ -9,22 +9,26 @@ and "only S125 meets it" say just as much, and were not. Here every pass or fail
 - pass or fail, after its own negation.
 
 The set of scenarios for which the predicate really holds is computed, and the statement is accepted only when it
-describes that set. A statement whose subject cannot be read is refused.
+describes that set. A statement whose subject cannot be read is refused. That holds for quantities above all: a number is
+read whatever its size, and an amount that is not a number ("an unknown number of scenarios", "almost all", "a dozen",
+"two or three") is refused. A statement about some scenarios never becomes a statement about all of them.
 """
 from __future__ import annotations
 
 import re
 
 from .binding import _same_quantity
+from .numbers import WORDS_RX, find_numbers
 
 PH = re.compile(r"\{\{[^{}]*\}\}")
 _NOUN = r"(?:scenarios?|runs?|cases?|options?|ones?)"
+_NOUNS = r"(?:scenarios?|runs?|cases?|options?|ones)"          # "one" alone may be a number: "meets one limit"
 _LIMIT = r"(?:constraints?|limits?|requirements?|conditions?|criteria|criterion|thresholds?)"
 _VERB = re.compile(r"\b(?:(?P<p>meets?|met|meeting|satisf(?:y|ies|ied|ying)|pass(?:es|ed|ing)?|compl(?:y|ies)|feasible|"
                    r"(?:within|inside)(?=[^.;,]*\blimit))|"
                    r"(?P<f>fail(?:s|ed|ing)?|exceed(?:s|ed|ing)?|violat(?:e|es|ed|ing)|infeasible|(?:beyond|outside)(?=[^.;,]*\blimit)))\b", re.I)
 _BLANK = re.compile(r"\bpass(?:es|ing)?\s*(?:/|or|and)\s*fail(?:s|ing|ures?)?\b(?:\s+(?:results?|assessments?|statements?|outcomes?))?|"
-                    r"\bfeasible set\b|\b(?:passing|failing)\s+(?:limits?|results?)\b|"
+                    r"\bno (?:objective|goal|ranking)\b|\bfeasible set\b|\b(?:passing|failing)\s+(?:limits?|results?)\b|"
                     r"\bwithin (?:the )?(?:materiality|evaluation window|tested|catalog|scope)\w*", re.I)
 #: "the scenarios that satisfy your constraints are tied": says which scenarios are meant, not that they all do
 _RESTRICT = re.compile(rf"\b{_NOUN}\s+(?:that|which|who)\s+(?:\w+\s+){{0,2}}$|\b(?:those|ones?)\s+(?:that|which)\s+$|\b(?:those|the|among|of)\s+$", re.I)
@@ -35,19 +39,46 @@ DENIES_LIMITS = re.compile(rf"\b(?:no|neither|none)\b(?:\s+(?!{_VERB_WORD}\b)[\w
 _NEG = re.compile(r"\b(?:not|never|cannot|without)\b|n't\b", re.I)
 _STRONG = re.compile(r";|:|\b(?:(?<!all )(?<!none )(?<!nothing )(?<!every one )but|while|whereas|although|though|because|however|yet|so)\b", re.I)
 _WEAK = re.compile(r",|\band\b|\bor\b", re.I)
-_N = {"one": 1, "a single": 1, "single": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
+_LIM_N = {"one": 1, "two": 2, "three": 3}
+_NUMBER = rf"(?:\d[\d,.]*|{WORDS_RX.pattern})"
 #: "S075 fails the limit, and so do the others", "S100 meets it while S075 does not": the verb is only implied
 _IMPLIED = re.compile(r"(?:;|,|\b(?:and|but|while|whereas|although|though)\b)\s*(?P<body>(?:(?!;|,|\band\b\s+(?!\x01)|\bbut\b|\bwhile\b|\bwhereas\b).)*?"
                       r"(?:\b(?:so|as|neither|nor)\s+(?:do|does|did)\b[^;,]*|\b(?:do|does|did)(?P<not>\s+not|n't)?(?=\s*(?:[,;.]|$))))", re.I)
 _KEYS = (("BD", r"(?<!\d)15-minute"), ("AC", r"(?<!\d)1-minute"), ("CD", r"\bpackage\b"), ("AB", r"\bMATLAB\b"))
 _AFTER = re.compile(rf";|\b(?:but|while|whereas|although|though|because|however|despite|yet|so)\b|,?\s*\band\s+(?:no|none|nothing|its?|they|the\s+(?!others?|rest)"
                     r"[\w ]{2,30}?\s(?:is|are|was|were|ranks?))\b", re.I)
-_QUANT = r"(?:only|sole|single|no|none|one|two|three|four|five|all|every|each)"
+_QUANT = rf"(?:only|sole|single|no|none|all|every|each|{_NUMBER})"
 _CONFIG = re.compile(r"\bconfigurations\b|\btimesteps\b|\bonly (?:in|under|at|with)\b|"
                      r"\x03", re.I)
 _FIELD = re.compile(r"\{\{\s*C\d+\.[A-D]\s*\}\}")
-#: "none of the three scenarios", "all two": the number only says how many there are
-_OF_N = re.compile(r"\b(none|neither|all|each|any|every one)(\s+of)?(\s+the)?(\s+(?:other\s+)?)(?:two|three|four|five|six|seven|eight)\b", re.I)
+#: an amount of scenarios that is not a number, or a word that blurs the quantity after it
+_ALL_OR_N = rf"(?:all|every|each|any|none|no|both|half|{_NUMBER})"
+_VAGUE = re.compile(
+    r"\b(?:numbers?|handfuls?|couples?|dozens?|pairs?|trios?|minorit(?:y|ies)|fractions?|half|halves|thirds?|quarters?|fifths?|tenths?|"
+    r"percent(?:age)?|per cent|shares?|proportions?|portions?|parts?|lots?|plenty|hundreds|thousands|millions?|scores|amounts?|bunch|"
+    rf"multitudes?|subsets?|groups?)\s+(?:of\b[^.;,]*?\b(?:{_NOUN}|{_LIMIT}|them|these|those)\b|(?:{_VERB_WORD}|do|does|did)\b|{_NOUN}\b)|"
+    rf"%\s*(?:of\b[^.;,]*?\b)?{_NOUN}\b|"
+    r"\b(?:almost|nearly|hardly|barely|scarcely|virtually|practically|roughly|approximately|approx\.?|about|around|some|as many as|"
+    rf"as few as|close to|perhaps|maybe|possibly|probably)\s+(?:a\s+)?{_ALL_OR_N}\b(?!\s*-?\s*minute)|"
+    rf"\b(?:most|several|many|few|fewer|various|half)\s+(?:of\s+)?(?:the\s+|your\s+)?(?:\w+\s+)?{_LIMIT}\b", re.I)
+_HOW_MANY = (("at least", r"at least|no fewer than|no less than|not fewer than|not less than|a minimum of"),
+             ("at most", r"at most|no more than|not more than|up to|a maximum of"),
+             ("more than", r"more than|over|above"), ("fewer than", r"fewer than|less than|under|below"),
+             ("all but", r"(?:all|every|everything)\s+(?:but|except(?: for)?)"),
+             ("exactly", r"exactly|precisely|only|just"))
+_TOTAL = re.compile(r"\b(?:none|neither|all|each|any|every one)(?:\s+of)?(?:\s+the)?\s*$", re.I)
+#: what may stand right before a number of scenarios; after any other word the number is not understood
+_PLAIN = re.compile(r"(?:^|[,:(]|\b(?:the|these|those|by|in|for|with|under|across|and|but|while|whereas|although|because|so|that|"
+                    r"is|are|was|were|has|have|not|here|overall|both|of|other|which|where|limit))\s*$", re.I)
+#: "nine limits", "9 days", "1-minute", "in two configurations": the number counts something else
+_OTHER_THING = re.compile(rf"\s*-?\s*(?:%|percent|minutes?\b|days?\b|d\b|kwh|kg|mg|g/m3|times\b|"
+                          rf"(?:(?!{_VERB_WORD}\b)[\w()-]+\s+){{0,4}}?(?:{_LIMIT}|configurations?|timesteps?|quantit(?:y|ies)|metrics?|values?|"
+                          rf"objectives?|goals?|indices|index|days?|events?|terms?|sections?)\b)", re.I)
+#: words that may stand right before "scenarios" when no quantity is meant, and what may stand before those
+_DESCRIBES = re.compile(r"(?:the|these|those|this|that|your|its|their|tested|stored|selected|requested|chosen|checked|compared|simulated|"
+                        r"modeled|same|catalog|feasible|passing|failing|infeasible|best|\w+est|\x01\d+\x02)$", re.I)
+_LEADS = {"by", "in", "for", "under", "across", "with", "and", "but", "while", "whereas", "although", "because", "so", "that",
+          "which", "when", "where", "if", "between", "among", "from", "is", "are", "as", "than", "to", "on"}
 _ALL_CONFIGS = re.compile(r"\b(?:every|all|each|any)\b[^.;,]*\bconfigurations?\b", re.I)
 
 
@@ -98,6 +129,85 @@ def _segments(text):
     return [(text[i:j], v.start() - i, v.end() - i, bool(v.group("p"))) for i, j, v in zip(cuts, cuts[1:], verbs)]
 
 
+def _how_many(seg, verb_at, universe, named, seen):
+    """The number of scenarios a piece of text speaks of: (readable, (comparison, number) or None, the text without a mere
+    total, the size of "one of the two scenarios that ..."). A number is never passed over: when what it counts or how it
+    is meant cannot be told, the text is not readable."""
+    flat = re.sub(r"\x01\d+\x02", lambda m: "\x04" * len(m.group(0)), seg)
+    flat = re.sub(r"\b(a )single\b", "  one   ", flat, flags=re.I)
+    found = [n for n in find_numbers(flat) if not _OTHER_THING.match(flat[n.end:])
+             and not re.search(rf"\b{_LIMIT}\s+(?:number\s+)?$", flat[:n.start], re.I)]        # "constraint 0"
+    blank = lambda n: seg[:n.start] + " " * (n.end - n.start) + seg[n.end:]  # noqa: E731
+    count, of_those = None, None
+    k = 0
+    while k < len(found):
+        n, nxt = found[k], found[k + 1] if k + 1 < len(found) else None
+        k += 1
+        head, tail = flat[:n.start], flat[n.end:]
+        scenarios = re.match(rf"\s+(?:of\b|(?:(?!{_VERB_WORD}\b)[\w-]+\s+){{0,2}}{_NOUN}\b)|\s*[.,;:?!)]*\s*$|\s*,|\s+(?:{_VERB_WORD}|do|does|did|others?|remaining)\b",
+                             tail, re.I)
+        if n.value == 1 and n.form == "words":
+            if re.search(r"\bnot\s+$", head, re.I):
+                continue                # "not one scenario": read as "no"
+            if not scenarios and (re.search(r"\b(?:the|this|that|only|which|no|any|every|another)\s+$", head, re.I)
+                                  or re.match(r"\s+(?:that|which|another)\b", tail, re.I)):
+                continue                # "the one that ...": a pronoun
+        if not scenarios:
+            if n.start > verb_at and named and not re.search(r"\b(?:by|in|for)\s+$", head, re.I):
+                continue                # it counts something else, and the subject has a name
+            return False, None, seg, None
+        if n.value != int(n.value) or re.search(r"[/.-]$", head) or re.match(r"[/-]", tail):
+            return False, None, seg, None
+        n_ = int(n.value)
+        if _TOTAL.search(re.sub(r"\bother\s+$", "", head, flags=re.I)):       # "none of the three scenarios": how many there are
+            sizes = {len(universe - seen)} if re.search(r"\bother\s+$", head, re.I) else {len(universe), len(named)}
+            if n_ not in sizes or re.search(r"\bnot\s+(?:none|neither|any)\b", head, re.I):
+                return False, None, seg, None
+            seg = blank(n)
+            continue
+        if count is not None:
+            return False, None, seg, None        # "two or three scenarios"
+        how = next((name for name, rx in _HOW_MANY if re.search(rf"\b(?:{rx})\s+(?:the\s+)?$", head, re.I)), None)
+        if how:
+            before_it = re.split(rf"\b(?:{dict(_HOW_MANY)[how]})\s+(?:the\s+)?$", head, flags=re.I)[0]
+            if re.search(r"\b(?:not|no|never|and|or|to|but)\s*$", before_it, re.I) and not re.search(r"\b(?:and|but)\s*$", before_it, re.I):
+                return False, None, seg, None    # "not exactly two"
+        elif not _PLAIN.search(head) or re.search(r"\bnot\s+(?:the\s+)?$", head, re.I):
+            return False, None, seg, None
+        if nxt is not None and re.fullmatch(r"\s+(?:(?:out\s+)?of|in)\s+(?:(?:the|all|these|those|tested|stored)\s+)*", flat[n.end:nxt.start], re.I):
+            k += 1
+            total = int(nxt.value)
+            if named and re.match(rf"\s+{_NOUN}\s+(?:that|which)\b", flat[nxt.end:], re.I) and n_ == 1 and not how:
+                of_those = total                # "S100 is one of the two scenarios that ..."
+                seg = blank(nxt)
+                continue
+            if total != len(universe):
+                return False, None, seg, None
+            seg = blank(nxt)
+        count = (how or "exactly", n_)
+    return True, count, seg, of_those
+
+
+def _unread_amount(seg, known=frozenset()) -> bool:
+    """Does a word nobody read stand before "scenarios" ("several scenarios", "enough scenarios")? "S100 is a scenario that
+    passes" says what S100 is, and is no amount."""
+    seg = re.sub(rf"(\x01\d+\x02\s+(?:is|was|remains)\s+(?:also\s+)?)(?:an?|another|one)\s+(?=(?:\w+\s+)?{_NOUN}\b)", r"\1 ", seg, flags=re.I)
+    for m in re.finditer(rf"\b{_NOUNS}\b", seg, re.I):
+        words = re.split(r"[.,;:()]", seg[:m.start()])[-1].split()
+        while words and _DESCRIBES.match(words[-1]):
+            words.pop()
+        if len(words) > 1 and words[-1].lower() == "of" and words[-2].lower() in known:
+            continue                    # "all of the scenarios"
+        if words and words[-1].lower() not in _LEADS and words[-1].lower() not in known:
+            return True
+    return False
+
+
+_KNOWN = frozenset(("all", "every", "each", "no", "only", "any"))
+_COMPARE = {"at least": lambda k, n, u: k >= n, "at most": lambda k, n, u: k <= n, "more than": lambda k, n, u: k > n,
+            "fewer than": lambda k, n, u: k < n, "all but": lambda k, n, u: k == u - n, "exactly": lambda k, n, u: k == n}
+
+
 def _who(seg, verb_at, ids, universe, before):
     """(list of tests on the set P of scenarios for which the predicate holds, scenarios named) or (None, names)."""
     names = lambda s: list(dict.fromkeys(ids[int(k)] for k in re.findall(r"\x01(\d+)\x02", s)))  # noqa: E731
@@ -114,6 +224,11 @@ def _who(seg, verb_at, ids, universe, before):
         seg = seg[:m.start()] + " " * (m.end() - m.start()) + seg[m.end():]
     seg = re.sub(rf"\b(?:than|compared (?:to|with)|versus|vs\.?)\s+(?:scenario\s+)?{run}", lambda m: " " * len(m.group(0)), seg, flags=re.I)
     named = names(seg)
+    readable, count, seg, of_those = _how_many(seg, verb_at, U, named, set(named) or set(before))
+    if not readable:
+        return None, named
+    if of_those is not None:
+        return tests + [lambda P: len(P & U) == of_those and set(named) <= P], named
 
     m = re.search(rf"\b(?P<q>all|every|each|no|none|nothing|any)\b[\w\s]*?\b(?:but|except(?: for)?|other than|apart from|besides)\s+(?:scenario\s+)?(?P<n>{run})", seg, re.I) \
         or re.search(rf"\b(?:except(?: for)?|apart from|other than)\s+(?:scenario\s+)?(?P<n>{run})", seg, re.I)
@@ -124,8 +239,6 @@ def _who(seg, verb_at, ids, universe, before):
         return tests + [(lambda P: P & U == out) if q in ("no", "none", "nothing") else (lambda P: P & U == U - out)], named
     only = re.search(r"\b(?:only|just|solely|sole|single|alone|exclusively)\b", seg, re.I)
     q = lambda w: re.search(rf"\b(?:{w})\b", seg, re.I)  # noqa: E731
-    count = re.search(rf"\b(?:(?P<b>at least|at most|more than|fewer than|exactly|only|just)\s+)?(?P<n>one|a single|two|three|four|five|six|seven|eight)\b"
-                      rf"(?=\s+(?:of\b|(?:\w+\s+){{0,2}}{_NOUN}\b)|\s*$|\s+(?:{_VERB_WORD}|do|does|other)\b)", seg, re.I)
     others = re.search(r"\b(?:the\s+)?(?:others?|rest|remaining|remainder)\b", seg, re.I)
     if others:
         seen = set(named) or set(before)
@@ -133,23 +246,21 @@ def _who(seg, verb_at, ids, universe, before):
             return None, named
         neg = re.search(r"\b(?:neither|none|no)\b", seg, re.I)
         tests.append((lambda P: not (U - seen) & P) if neg else (lambda P: U - seen <= P))
-        if count and _N[count.group("n").lower()] != len(U - seen):
+        if count and count != ("exactly", len(U - seen)):
             return None, named
         return tests, named
     if only and named:
         after = re.match(rf"\s*(?:scenario\s+)?({run})", seg[only.end():], re.I)
         mine = set(names(after.group(1))) if after else set(named)
         return tests + [lambda P: P & U == mine], named
-    if only and re.search(rf"\bonly\s+{_NOUN}\b", seg, re.I) and before:
+    if only and re.search(rf"\b(?:only|the\s+sole|the\s+single)\s+(?:[\w-]+\s+)?{_NOUN}\b", seg, re.I) and before:
         return tests + [lambda P: P & U == set(before)], named
     if q(r"not (?:a single|one)"):
         return tests + [lambda P: not U & P], named
     if q(r"not (?:all|every|each)"):
         return tests + [lambda P: not U <= P], named
     if count:
-        n, b = _N[count.group("n").lower()], (count.group("b") or "").lower()
-        tests.append({"at least": lambda P: len(P & U) >= n, "at most": lambda P: len(P & U) <= n, "more than": lambda P: len(P & U) > n,
-                      "fewer than": lambda P: len(P & U) < n}.get(b, lambda P: len(P & U) == n))
+        tests.append(lambda P: _COMPARE[count[0]](len(P & U), count[1], len(U)))
         if named:
             tests.append(lambda P: set(named) <= P)
         return tests, named
@@ -160,6 +271,10 @@ def _who(seg, verb_at, ids, universe, before):
     if q("most|(?:a|the) majority"):
         return tests + [lambda P: len(P & U) * 2 > len(U)], named
     if named:
+        if _unread_amount(seg, _KNOWN):
+            return None, named
+        if re.search(r"\b(?:all|every|each)\s+(?:(?:of|the|these|tested)\s+)*scenarios?\b", seg, re.I):
+            tests.append(lambda P: U <= P)      # "S100 was tested, and every scenario passes"
         return tests + [lambda P: set(named) <= P], named
     if q("some|several|few|many|half|certain|various"):
         return None, named
@@ -168,7 +283,9 @@ def _who(seg, verb_at, ids, universe, before):
         return (tests + [lambda P: two <= P] if len(two) == 2 else None), named
     if q("all|every|each|always|everything|everyone|any|throughout"):
         return tests + [lambda P: U <= P], named
-    return [], named
+    # "the scenarios", "these scenarios" or no scenario word at all: the caller decides which ones are meant. Anything else
+    # in front of the word is a quantity nobody read.
+    return (None if _unread_amount(seg) else []), named
 
 
 def problem(sentence, claims, constraints, scenarios, ids_rx, before=()) -> str | None:
@@ -181,7 +298,6 @@ def problem(sentence, claims, constraints, scenarios, ids_rx, before=()) -> str 
     t = _BLANK.sub(lambda m: " " * len(m.group(0)), PH.sub(lambda m: " " * len(m.group(0)), sentence))
     t = ids_rx.sub(lambda m: f"\x01{known.index(m.group(0))}\x02", t)
     t = re.sub(r"\(([^()]*)\)", lambda m: f" {m.group(1)} " if "\x01" in m.group(1) else " ", t)
-    t = _OF_N.sub(lambda m: "".join(x or "" for x in m.groups()) + " ", t)
     # "none of the scenarios - S075, S100 or S125 - meets it": the names only spell out who is meant
     t = re.sub(rf"(\b{_NOUN})\s*(?:\u2014|\u2013|\s-+\s|,)\s*(?:\x01\d+\x02[\s,]*(?:and|or)?\s*)+(?:\u2014|\u2013|\s-+\s|,(?=\s*(?:{_VERB_WORD})))", r"\1 ", t)
     implied = _IMPLIED.search(t)
@@ -194,13 +310,15 @@ def problem(sentence, claims, constraints, scenarios, ids_rx, before=()) -> str 
     for seg, a, b, positive in _segments(t):
         end = _AFTER.search(seg[b:])
         seg = seg[:b + end.start()] if end else seg     # what follows is another statement
+        if _VAGUE.search(seg):
+            return "a pass or fail statement about a quantity that cannot be read"
         for m in reversed(list(_STRONG.finditer(seg[:a]))):     # and so is what comes before "so" or "because"
             if re.search(rf"\x01|\b{_NOUN}\b|\b{_QUANT}\b|\b(?:it|they)\b", seg[m.end():a], re.I):
                 gone = [known[int(k)] for k in re.findall(r"\x01(\d+)\x02", seg[:m.start()])]
                 before = gone[:1] if gone and re.match(r"\s*it\b", seg[m.end():], re.I) else gone or before
                 seg = " " * m.end() + seg[m.end():]
                 break
-        if re.match(rf"\s+{_NOUN}\b", seg[b:]) and not re.search(r"\b(?:only|sole|single|no|one|two|three|four|five)\s+(?:\w+\s+)?$", seg[:a], re.I):
+        if re.match(rf"\s+{_NOUNS}\b", seg[b:]) and not re.search(rf"\b(?:only|sole|single|no|{_NUMBER})\s+(?:\w+\s+)?$", seg[:a], re.I):
             continue                # "all feasible scenarios remain candidates": which ones are meant
         config, every = _CONFIG.search(seg), bool(_ALL_CONFIGS.search(seg))
         spoken = [set(k) for k, rx in _KEYS if re.search(rx, seg, re.I)]
@@ -209,24 +327,28 @@ def problem(sentence, claims, constraints, scenarios, ids_rx, before=()) -> str 
             config = True           # one configuration set against another
         if _RESTRICT.search(seg[:a]) and not re.search(rf"\b{_QUANT}\s+(?:\w+\s+){{0,2}}?{_NOUN}\s+(?:that|which|who)\s+(?:\w+\s+){{0,2}}$|\b{_QUANT}\s+(?:that|which)\s+$", seg[:a], re.I) \
                 or re.search(rf"\b(?:all|every|each)\s+(?:of\s+)?(?:the\s+)?(?:\w+\s+)?{_NOUN}\s+(?:that|which)\s+$", seg[:a], re.I):
+            if _unread_amount(seg[:a], _KNOWN) or not _how_many(seg[:a], a, set(ids), [], set())[0]:
+                return "a pass or fail statement about a quantity that cannot be read"
             continue
         if re.match(r"\s*\x01", seg[b:]) and not positive:
             continue                # "exceeds S100": a comparison, read by the ranking check
         if not constraints:
             if re.search(r"\bno\b[^;,]*\b(?:described|reported|called|said)\b", seg[:a], re.I):
                 continue            # "no scenario is described as satisfying or failing any limit"
-            if re.search(rf"\b(?:no|every|all|each|both|only)\b[\w\s]*{_NOUN}|\b(?:none|nothing)\b", seg[:a], re.I):
+            if re.search(rf"\b(?:no|every|all|each|both|only|{_NUMBER})\b[\w\s]*{_NOUN}|\b(?:none|nothing)\b", seg[:a], re.I):
                 return "a pass or fail statement, but the request set no limit"
             continue
         lim_q, how, only_limit = None, None, False
         for m in _LIM_Q.finditer(seg):
             lim_q = m.group("q").lower()
-            how = {"any": "any", "either": "any", "at least one": "any", "neither": "no", "no": "no", "none": "no", "only": None}.get(lim_q, _N.get(lim_q, "each"))
+            how = {"any": "any", "either": "any", "at least one": "any", "neither": "no", "no": "no", "none": "no", "only": None}.get(lim_q, _LIM_N.get(lim_q, "each"))
             only_limit = lim_q == "only"
         # the word that counts limits does not count scenarios
         bare = _LIM_Q.sub(lambda m: " " * len(m.group("q")) + m.group(0)[len(m.group("q")):], seg)
         if lim_q == "two" and len(constraints) == 2:
             how = "each"
+        if not positive and re.search(rf"\bone of\s+(?:(?:the|your|these|those)\s+)?(?:\w+\s+)?{_LIMIT}\b", seg[b:], re.I):
+            how = "any"             # "exceeds one of the limits" stays true when it exceeds both
         some = re.search(rf"\b(?:an?|some)\s+(?:(?:selected|requested|chosen|checked)\s+)?(?:constraint|limit|requirement|condition)\b", seg[b:], re.I)
         if some:                    # "it still violates a selected constraint": whichever one
             how = "any"
@@ -237,6 +359,18 @@ def problem(sentence, claims, constraints, scenarios, ids_rx, before=()) -> str 
                     not re.search(rf"\b(?:your|the|these|those|selected|requested)\s+{_LIMIT}", seg, re.I):
                 return "speaks of a limit the request did not check"
             limits = last[1] if last and re.search(r"\b(?:it|this|that|them)\b", seg, re.I) and not lim_q else list(range(len(constraints)))
+        flat = re.sub(r"\x01\d+\x02", lambda m: "\x04" * len(m.group(0)), seg)
+        numbers = [n for n in find_numbers(flat) if re.match(rf"(?:\s+(?!{_VERB_WORD}\b)[\w()-]+){{0,4}}?\s+{_LIMIT}\b", flat[n.end:], re.I)]
+        for n in numbers:               # "all four limits", "nine limits", "fewer than two limits"
+            if len(numbers) > 1 or re.search(r"\b(?:and|or|to)\s+$", flat[:n.start], re.I) or n.value > len(constraints) or n.value != int(n.value) or \
+                    re.search(r"\b(?:more|fewer|less|at most|up to|not|least(?!\s+one\b)|over|under|or|to|but)\s+(?:than\s+)?$", flat[:n.start] , re.I) and \
+                    not re.search(r"\bat least\s+$", flat[:n.start], re.I) or \
+                    re.search(r"\bat least\s+$", flat[:n.start], re.I) and n.value != 1:
+                return "a pass or fail statement about a number of limits that does not fit the request"
+            if n.value not in (1, 2, 3):
+                how = int(n.value)
+        if lim_q == "both" and len(limits) != 2 and re.search(rf"\bboth\s+(?:of\s+)?(?:(?:the|your|these|those|selected|requested)\s+)*{_LIMIT}\b", seg, re.I):
+            return "a pass or fail statement about a number of limits that does not fit the request"
         negated = bool(_NEG.search(re.sub(r"\bnot (?:all|every|each|only|a single|one)\b", " ", " ".join(bare[:a].split()[-5:]), flags=re.I)))
         not_all = re.search(r"\bnot (?:all|every|each)\b", seg[b:], re.I) and lim_q
         if not_all:

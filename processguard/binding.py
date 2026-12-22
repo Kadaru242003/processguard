@@ -24,7 +24,7 @@ _AND = r"[\s,;/&]*(?:(?:and|or|vs\.?|versus|to|against|compared (?:to|with)|then
 _LIST = re.compile(_AND + r"\s*", re.I)
 _NAME_LIST = re.compile(r"\s*(?:,|/|&|,?\s*\b(?:and|or|vs\.?|versus)\b)\s*(?:scenario\s+)?", re.I)
 _SAME_THING = re.compile(r"[\s()]*(?:the|modeled)?[\s()]*", re.I)
-_UNIT = r"(?:days?|d|kwh(?:/d| per day)?|percent|%|events?|g/m3|mg/l)"
+_UNIT = r"(?:days?|d|kwh(?:/d| per day)?|percent|%|events?|g/m3|mg/l|kg\s*(?:pu|ch4|tss|cod)(?:/d(?:ay)?| per day))"
 #: "{{C1}} for S075", "{{C1}} (S075)", "{{C1}} days of ammonia violation in S100"
 _FOR_NAME = re.compile(rf"\s*(?:{_UNIT}\s*)?(?:\(\s*|(?:of\s+[\w\s()-]{{2,50}}?\s+)?\b(?:for|in|at|under|from|by|of|on)\s+)"
                        r"(?:(?:the|both|scenario|scenarios)\s+)*", re.I)
@@ -34,9 +34,14 @@ _FOR_THING = re.compile(rf"\s*(?:{_UNIT}\s*)?(?:of|on|for|in)\s+(?:(?:the|modele
 _OBJECT = re.compile(r"\b(?:than|compared (?:to|with)|versus|vs\.?|against|over|ahead of|behind|from)\s+(?:the\s+)?(?:scenario\s+)?$", re.I)
 _PRONOUN = re.compile(r"\W*(?:its?|this|that|their|they|these|both)\b", re.I)
 _STOP = re.compile(r";|\b(?:while|whereas|but|although|though|because)\b", re.I)
-_UNITS = {"d": r"d|days?", "kWh/d": r"kwh(?:/d| per day)?", "%": r"%|percent|per cent", "g/m3": r"g/m3|mg/l"}
-_UNIT_WORD = re.compile(r"\s*(d|days?|hours?|h|kwh(?:/d| per day)?|%|percent|per cent|g/m3|mg/l|kg(?:\s*pu)?(?:/d)?|events?|"
-                        r"times)(?![\w/])", re.I)
+#: how each registered unit may be written; a unit that is not listed must be written exactly as registered. Every unit in
+#: METRICS is checked by tests/test_final_review.py.
+_UNITS = {"d": r"d|days?", "kWh/d": r"kwh(?:/d| per day)?", "%": r"%|percent|per cent", "g/m3": r"g/m3|mg/l",
+          **{f"kg {x}/d": rf"kg\s*{x}(?:/d(?:ay)?| per day)" for x in ("CH4", "TSS", "COD")}}
+_UNIT_WORD = re.compile(r"\s*(d|days?|hours?|h|kwh(?:/d| per day)?|%|percent|per cent|g/m3|mg/l|"
+                        r"kg(?:\s*(?:pu|ch4|tss|cod|bod5?|tkn|n|o2))?(?:/d(?:ay)?| per day)?|events?|times|"
+                        r"(?:[kmgt]?wh|[mµ]?g|t|tons?|tonnes?|lbs?|m3|nm3|l|kg)(?:\s*(?:pu|ch4|tss|cod))?/(?:d(?:ay)?|h(?:our)?|l|m3|yr|year)|"
+                        r"[mgt]?wh|tons?|tonnes?|lbs?|m3|nm3)(?![\w/])", re.I)
 _OF_ONE = ("metric_value", "constraint_result", "unconstrained_concern", "sensitivity")
 #: the words that say a value is a limit and not something a scenario did
 _LIMIT_WORD = re.compile(r"\b(?:limits?|thresholds?|caps?|ceilings?|max(?:imum)?|min(?:imum)?|at (?:most|least)|allow(?:ed|s|ance)|"
@@ -184,6 +189,19 @@ def misplaced(sentence: str, claims: dict, ids_rx, before: dict, scenarios=()) -
             if unit and not re.fullmatch(_UNITS.get(c.unit or "", re.escape(c.unit or "-")), unit.group(1), re.I):
                 return f"a value in {c.unit} is given in {unit.group(1)!r}", about
     return None, about
+
+
+def without_own_unit(sentence: str, claims: dict) -> str:
+    """The sentence without a mass or energy unit that repeats the unit of the value right before it ("{{C1}} kg CH4/d").
+    Such a unit says nothing new, but its letters and digits ("COD", the 4 of CH4) look like a quantity and a number."""
+    out, last = [], 0
+    for m in PH.finditer(sentence):
+        c, u = claims.get(m.group(1)), _UNIT_WORD.match(sentence[m.end():])
+        if c is not None and u and (c.unit or "").startswith(("kg", "kWh")) and \
+                re.fullmatch(_UNITS.get(c.unit, re.escape(c.unit)), u.group(1), re.I):
+            out.append(sentence[last:m.end()])
+            last = m.end() + u.end()
+    return "".join(out) + sentence[last:]
 
 
 def _shared(claim, fld, who, claims) -> bool:

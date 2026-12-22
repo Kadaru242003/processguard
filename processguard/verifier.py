@@ -208,6 +208,9 @@ def _schema(expl) -> list[dict]:
     return f
 
 
+OPTIMUM_TOPIC = "searching for a best possible setting"      # explain.UNSUPPORTED_WORDS["OPTIMIZATION"]
+
+
 class Verifier:
     def __init__(self, claims: list[Claim], outcome: Outcome, req: AnalysisRequest, catalog=None,
                  earlier_format: bool = False):
@@ -256,9 +259,11 @@ class Verifier:
         rules = [("V2", self.v2), ("V3", self.v3), ("V4", self.v4), ("V5", self.v5), ("V6", self.v6),
                  ("V7", self.v7), ("V8", self.v8), ("V9", self.v9), ("V10", self.v10), ("V11", self.v11),
                  ("V12", self.v12)]
+        # V2 checks every unit against its value; the other rules read the sentence without a unit that is right
+        plain = units if self.earlier_format else [(a, b, binding.without_own_unit(t, self.claims), *rest) for a, b, t, *rest in units]
         for name, fn in rules:
             try:
-                f = fn(expl, units, full_text)
+                f = fn(expl, units if name == "V2" else plain, full_text)
             except Exception as e:  # a crashing rule is a rejection, never an acceptance
                 f = [_fail("SCHEMA_INVALID", f"{name} could not evaluate: {type(e).__name__}: {e}")]
             checks.append({"rule": name, "status": "fail" if f else "pass", "failures": f})
@@ -485,6 +490,7 @@ class Verifier:
         no = lambda code, msg, **k: ([_fail(code, f"{msg} ({goal}): {sent[:120]}", goal=obj, **k)], subject)  # noqa: E731
         shown, chained = sc.clauses_of(PH.sub(" value ", sent)), False
         for k, clause in enumerate(sc.clauses_of(t)):
+            clause = clause.replace(OPTIMUM_TOPIC, " ")     # our own words for a topic that is declined, not a claim
             ids_ = _scen().findall(clause)
             described = standing.described(clause)
             denial = sc.is_denial(clause, _scen()) and not RANK_OPEN_QUESTION.search(clause)
@@ -712,10 +718,12 @@ class Verifier:
 
     # V6 positive / negative statements, superlatives and comparatives
     def v6(self, expl, units, full_text):
-        f, about = [], []
+        f, about, where = [], [], None
         for sid_, i, sent, ids, refs, toks in units:
             sent_cited = self._cited(ids, refs)
             if not self.earlier_format:     # (red-team audit, Dec 21) who passes and who fails, named or not
+                if sid_ != where:           # "the limit is met": the scenarios named last, but only in the same section
+                    where, about = sid_, []
                 wrong = passfail.problem(sent, self.claims.values(), self.req.constraints, self.outcome_scenarios(), _scen(), about)
                 if wrong:
                     f.append(_fail("CONTRADICTS_COMPUTED_RESULT" if self.req.constraints else "UNSUPPORTED_CLAIM_TYPE",
