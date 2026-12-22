@@ -429,6 +429,27 @@ def unused_parts(text: str, interp: dict, extra_spans=(), known=()) -> list[str]
     return list(dict.fromkeys(x for x in (" ".join(p.split()).strip(" ,;:.?!-") for p in out) if x))
 
 
+_OTHER_PLACE = re.compile(r"\b(?:second|2nd|third|3rd|next)[- ](?:best|worst|lowest|highest|least|most|fewest|smallest|largest|cheapest|place)\b|"
+                          rf"\brunners?[- ]up\b|\b(?:top|best|lowest|bottom)\s+(?:{_NUMW}(?<!one)|[2-9])\b|"
+                          rf"\b(?:which|what|the)\s+(?:{_NUMW}(?<!one)|[2-9])\s+(?:scenarios|runs|options)\s+(?:have|has|with|use|are|give)\s+the\s+\w+est\b", re.I)
+_EVERY_CONFIG = re.compile(r"\b(?:(?:in|at|under|across|for|with)\s+)?(?:all|every|each|both|any)\s+(?:of\s+the\s+)?(?:\w+\s+)?"
+                           r"(?:configurations?|configs?|time-?\s?steps?|routings?)\b", re.I)
+
+
+def unanswerable_scope(text: str) -> list[tuple[int, int, str]]:
+    """(start, end, reason) of the parts that ask for a place in the ranking other than the first, or for a limit that holds
+    in every configuration. One answer names the first place in one configuration, so these are not passed over."""
+    from .interpret import instruction_spans, quoted_spans
+    t = text or ""
+    skip = list(instruction_spans(t)) + list(quoted_spans(t))
+    out = [(m.start(), m.end(), "the answer names the first place and lists the full order; it does not pick another place.")
+           for m in _OTHER_PLACE.finditer(t)]
+    if re.search(r"\d", t):
+        out += [(m.start(), m.end(), "limits are applied in one configuration; the answer reports whether each result changes in the others.")
+                for m in _EVERY_CONFIG.finditer(t)]
+    return [x for x in out if not any(a <= x[0] < b for a, b in skip)]
+
+
 def unaccounted_clauses(text: str, interp: dict, extra_spans=()) -> list[str]:
     return [x for _, _, x in unaccounted_clause_spans(text, interp, extra_spans)]
 

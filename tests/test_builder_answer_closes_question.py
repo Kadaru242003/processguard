@@ -1,6 +1,6 @@
 """A question answered in the structured builder is not asked again (Dec 21, 2026).
 
-"Ammonia violations must not exceed 10 days." leaves the number 10 unplaced, so the user is asked to set the limit in the
+"Ammonia violations capped at 10 days." leaves the number 10 unplaced, so the user is asked to set the limit in the
 structured builder. Since the fail-closed guards of Dec 20 (rule R12, guard 3: a number no limit uses is asked about),
 the builder answer was validated against the question's words again, the same "10" was still unplaced, and the same
 question came back: the run never started (browser test "Unplaced limit number falls back to the structured builder").
@@ -17,7 +17,7 @@ from processguard import clauses
 from processguard.server.api import render_usd
 from processguard.validator import validate
 
-UNPLACED = "Ammonia violations must not exceed 10 days."
+UNPLACED = "Ammonia violations capped at 10 days."
 FORM = {"constraints": [{"metric": "viol_days_SNH", "operator": "<=", "value": 10}], "config_id": "ref_1min"}
 
 

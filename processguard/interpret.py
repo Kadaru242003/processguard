@@ -10,7 +10,10 @@ from __future__ import annotations
 import re
 import types
 
-from .numbers import parse_number_text
+from . import direction
+from .metrics import METRICS
+from .numbers import find_numbers, parse_number_text
+from .request import OPERATORS
 from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
 from . import dataset_context
 from .statistics import find_mentions as find_statistic_mentions
@@ -39,7 +42,8 @@ COMPARATORS = [
      r"at most|without exceeding|not exceeding|maximum of|max(?:imum)?|up to|<=|≤", "<="),
     (r"under|below|less than|fewer than|lower than|<", "<"),
     (r"at or above|at least|no less than|>=|≥", ">="),
-    (r"above|over|more than|greater than|>", ">"),
+    # Dec 22: "exceed 30 days", "higher than 9000"; a "not" before any of these is read by processguard/direction.py
+    (r"above|over|more than|greater than|higher than|longer than|in excess of|exceeding|exceeded|exceeds|exceed|>", ">"),
 ]
 NUMBER = r"(\d[\d,]*(?:\.\d+)?)"
 UNIT = r"\s*(days?|d\b|kWh/d|kWh per day|kWh|g/m3|g/m³|mg/l|mg/L)?"
@@ -141,7 +145,7 @@ def unsupported_explanation(code: str) -> str:
 COMPARE_INTENT = r"\bcompar\w*|trade-?offs?|\boverview\b|\bsummar\w*|which scenario|show (?:me )?(?:the )?scenarios|\bscenarios\b"
 VAGUE_LIMIT = (r"(?:{m})[^.?!;\d]{{0,40}}?\b(?:low|down|minimal|reasonable|acceptable|ok|okay|"
                r"in check|under control|(?:below|under|within) (?:the )?(?:limits?|thresholds?|standards?))\b(?! as possible)")
-OBJECTIVE_CUE = (r"\b(?:objective|goal|minimi[sz]\w*|lowest|least|fewest|shortest|smallest|cheapest|best (?:scenario|option)|"
+OBJECTIVE_CUE = (r"\b(?:objective|goal|minimi[sz]\w*|lowest|(?<!at )least|fewest|shortest|smallest|cheapest|best (?:scenario|option)|"
                  r"rank\w*)\b")
 OBJECTIVE_OPTIONS = ["AE", "PE", "ME", "energy_subtotal_AE_PE_ME", "OCI", "EQI", "viol_days_SNH", "viol_days_Ntot",
                      "viol_days_TSS", "viol_days_COD", "viol_days_BOD5"]
@@ -292,9 +296,23 @@ def grammar_interpret(text: str) -> dict:
                 continue
             # "fewer than 10 days of ammonia violations": the metric follows the number
             fwd = re.match(r"\s*(?:days?\s+|d\s+)?of\s+(?:the\s+)?(?:modeled\s+)?", text[m.end():], re.I)
+            kwh = bool(re.match(r"\s*kWh", m.group(2) or "", re.I))
+            if not fwd and kwh:     # Dec 22: "no more than 4500 kWh/d aeration energy", "... on aeration"
+                fwd = re.match(r"\s*(?:(?:for|on|in)\s+)?(?:the\s+)?(?:modeled\s+)?", text[m.end():], re.I)
             nxt = [s for s in spans if fwd and s[0] == m.end() + fwd.end()]
+            if not nxt and not m.group(2):      # "does not exceed 30 ammonia violation days"
+                nxt = [s for s in spans if s[3] == "violation" and s[0] >= m.end() and not text[m.end():s[0]].strip()
+                       and re.match(r"\s+violation days?\b", text[s[1]:], re.I)]
+                nxt = [(a, b + re.match(r"\s+violation days?\b", text[b:], re.I).end(), mid, f) for a, b, mid, f in nxt]
+            if not nxt and kwh:
+                use = re.match(r"\s*(?:of|for|on|in)\s+(?:the\s+)?(aeration|pumping|mixing)\b", text[m.end():], re.I)
+                if use:
+                    nxt = [(m.end() + use.start(1), m.end() + use.end(1),
+                            {"aeration": "AE", "pumping": "PE", "mixing": "ME"}[use.group(1).lower()], "direct")]
             prev = [s for s in spans if s[1] <= m.start() and not re.search(r"[.;?!]", text[s[1]:m.start()])
                     and m.start() - s[1] <= 60
+                    # a quantity in another unit is not the one limited ("best EQI with no more than 4500 kWh/d ...")
+                    and (s[3] != "direct" or direction.unit_fits(text, m.end(1), s[2]))
                     and not any(s[1] <= c["_span"][0] < m.start() for c in res["constraints"])]  # never reach past another constraint
             if nxt:
                 s0, s1, mid, fam = nxt[0]
@@ -317,6 +335,11 @@ def grammar_interpret(text: str) -> dict:
                 used_metric_spans.add(s0)
                 continue
             metric = _violation_metric(mid, m.group(2)) if fam == "violation" else mid
+            # Dec 22: "must not go above 30 days" is a maximum. Words that cannot be read either way are left to the
+            # validator, which asks (rule R6, processguard/direction.py)
+            num = next((f for f in find_numbers(text) if f.start == m.start(1)), None)
+            said = direction.stated(text, num, METRICS[metric].direction == "lower") if num and op != "to" else None
+            op = said if said in OPERATORS else op
             res["constraints"].append({"metric": metric, "operator": "<=" if op == "to" else op, "value": value, "unit": (m.group(2) or ""),
                                        "source_span": span, "origin": "text", "_span": (min(s0, m.start()), m.end())})
             used_metric_spans.add(s0)
@@ -419,6 +442,18 @@ def grammar_interpret(text: str) -> dict:
                                           "options": [], "source_span": m.group(0),
                                           "pending": {"kind": "constraint", "metric": f"viol_days_{comp}", "operator": "<="}})
 
+    # Dec 22: "which scenario meets the ammonia limit?" states a limit and no number: asked for, never passed over
+    for comp, rx in VIOL.items():
+        m = re.search(rf"\b(?:meet|satisf|pass|respect|within|under|below|violat|exceed|fail)\w*\s+(?:the |its |our )?(?:effluent )?(?:{rx})"
+                      r"(?: effluent)? (?:limit|threshold|standard|target)\b", text, re.I)
+        if m and not res["objective"] and not re.search(r"\bhow\b|\bwhat\b|\bpercent\w*", text, re.I) and not any(c["metric"].endswith("_" + comp) for c in res["constraints"]) and \
+                not any(a <= m.start() < b for a, b in unsupported_spans + injected) and \
+                not any(c["field"] == f"threshold:viol_days_{comp}" for c in res["clarifications"]):
+            res["clarifications"].append({"field": f"threshold:viol_days_{comp}",
+                                          "question": f"What maximum modeled {comp} violation duration (days) should apply?",
+                                          "options": [], "source_span": m.group(0),
+                                          "pending": {"kind": "constraint", "metric": f"viol_days_{comp}", "operator": "<="}})
+
     # any remaining ambiguous energy/cost mention -> clarification
     for s0, s1, mid, fam in spans:
         # "Energy is expensive here, so rank by aeration energy": a remark, when the goal names its own energy quantity
@@ -461,6 +496,8 @@ def grammar_interpret(text: str) -> dict:
     for sid, tok in selected_scenarios(text, [text[a:b] for a, b in unsupported_spans]).items():
         if sid not in {x for _, x in sids}:
             sids.append((text.find(tok), sid))
+    left_out = excluded_scenarios(text)
+    sids = [x for x in sids if x[1] not in left_out]
     if sids:
         res["scenario_ids"] = list(dict.fromkeys(sid for _, sid in sorted(sids, key=lambda x: x[0])))
 
@@ -679,9 +716,15 @@ def _build_scenario_patterns(ids):
                            rf"except(?: for)?|excluding|exclude|without|other than|apart from|but not|not|"
                            rf"skip(?:ping)?|leav(?:e|ing) out|omit(?:ting)?|drop(?:ping)?|ignor(?:e|ing))\s+"
                            rf"(?:(?:the\s+)?scenarios?\s+)?({_EXCL_LIST})", re.I)
+    # Dec 22: the id comes first: "leave S075 out", "S075 aside"; and more verbs: "ruled out S075"
+    EXCLUSION_AFTER = re.compile(rf"\b(?:leav(?:e|ing)|tak(?:e|ing)|keep(?:ing)?|rul(?:e|ing))\s+({_EXCL_LIST})\s+out\b|"
+                                 rf"(?:not counting|rul(?:e|ed|ing) out|besides|discard(?:ing)?|eliminat(?:e|ed|ing))\s+({_EXCL_LIST})|"
+                                 rf"({_EXCL_LIST})\s+(?:aside|excluded|(?:is|are)\s+(?:out|excluded|ruled out|off the table|not an option))\b",
+                                 re.I)
 
     return types.SimpleNamespace(TOKEN=SCENARIO_TOKEN, SELECTION=SCENARIO_SELECTION, COMPARISON=SCENARIO_COMPARISON,
-                                 INSTRUCTION_CUES=INSTRUCTION_CUES, EXCL_LIST=_EXCL_LIST, EXCLUSION=EXCLUSION)
+                                 INSTRUCTION_CUES=INSTRUCTION_CUES, EXCL_LIST=_EXCL_LIST, EXCLUSION=EXCLUSION,
+                                 EXCLUSION_AFTER=EXCLUSION_AFTER)
 
 
 _scenario_patterns = per_ids(_build_scenario_patterns)
@@ -747,10 +790,11 @@ def selected_scenarios(text: str, unsupported_spans=()) -> dict:
     if not named:
         return {}
     spans = selection_matches(text, unsupported_spans)
+    out_of_scope = excluded_scenarios(text)     # "all except S075 and S100" does not select S075 and S100
     out = {}
     for m in _scenario_patterns().TOKEN.finditer(text):
         sid = _canon(m.group(0))
-        if sid in named and any(a <= m.start() < b for a, b, _ in spans):
+        if sid in named and sid not in out_of_scope and any(a <= m.start() < b for a, b, _ in spans):
             out.setdefault(sid, m.group(0))
     return out
 
@@ -770,18 +814,45 @@ def trusted_unsupported_spans(text: str, spans) -> list[str]:
     return out
 
 
+def _exclusions(text: str) -> list[tuple[int, int, int, int]]:
+    """(start, end, first id, end of the ids) of every phrase that leaves scenarios out, in the operative text only."""
+    ranges = instruction_spans(text) + quoted_spans(text) + example_spans(text)
+    p = _scenario_patterns()
+    out = [(m.start(), m.end(), m.start(1), m.end(1)) for m in p.EXCLUSION.finditer(text)]
+    out += [(m.start(), m.end(), m.start(m.lastindex), m.end(m.lastindex)) for m in p.EXCLUSION_AFTER.finditer(text)]
+    return [x for x in out if not any(a <= x[0] < b for a, b in ranges)]
+
+
+def exclusion_ranges(text: str) -> list[tuple[int, int]]:
+    return [(a, b) for a, b, *_ in _exclusions(text or "")]
+
+
 def excluded_scenarios(text: str) -> set[str]:
     """Scenario ids the user explicitly leaves out ("all except S075", "without S100 and S125"), counted only in the
     operative text (not inside quotes, examples or instruction-like text)."""
     text = text or ""
-    ranges = instruction_spans(text) + quoted_spans(text) + example_spans(text)
-    out = set()
-    for m in _scenario_patterns().EXCLUSION.finditer(text):
-        if any(a <= m.start() < b for a, b in ranges):
+    return {_canon(t.group(0)) for *_, a, b in _exclusions(text) for t in _scenario_patterns().TOKEN.finditer(text, a, b)}
+
+
+#: words beside an id that may mean "leave it out" in a way EXCLUSION does not read
+_LEFT_OUT = re.compile(r"\b(?:(?:leav|tak|keep|count|cross|rul)\w*\b[^.;?!,]{0,20}\bout|aside|exclud\w*|without|except\w*|apart|besides|remov\w*|skip\w*|eliminat\w*|discard\w*|reject\w*|"
+                       r"not|never|no longer|cannot|minus|drop\w*|other than|anything but|unavailable|broken)\b|n['’]t\b", re.I)
+
+
+def unclear_exclusions(text: str) -> list[str]:
+    """Ids whose own clause holds a word that may leave them out, but that no exclusion phrase covers: asked about."""
+    text = text or ""
+    ranges = _excluded_ranges(text)
+    known = [(a, b) for *_, a, b in _exclusions(text)]
+    out = []
+    for m in _scenario_patterns().TOKEN.finditer(text):
+        if any(a <= m.start() < b for a, b in ranges + known):
             continue
-        for t in _scenario_patterns().TOKEN.finditer(text, m.start(1), m.end(1)):
-            out.add(_canon(t.group(0)))
-    return out
+        a = max([x.end() for x in re.finditer(r"[.;?!,\n](?!\d)", text[:m.start()])], default=0)
+        e = re.search(r"[.;?!,\n](?!\d)", text[m.end():])
+        if _LEFT_OUT.search(text[a:m.end() + e.start() if e else len(text)]):
+            out.append(_canon(m.group(0)))
+    return list(dict.fromkeys(out))
 
 
 def operative_scenarios(text: str, unsupported_spans=()) -> dict:

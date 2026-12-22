@@ -269,6 +269,15 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
         clar.append(id_clarification(issues))
         notes.append({"code": "ID_NOT_EXACT", "message": ", ".join(i.token for i in issues)})
 
+    # Dec 22: "excluding S075" is a scope, on every interpretation path: the run covers the others
+    from .interpret import excluded_scenarios
+    ids = current_ids().ids
+    if not interp.get("scenario_ids") and not (isinstance(sel, dict) and sel.get("scenario_ids") == "form"):
+        rest = [i for i in ids if i not in excluded_scenarios(text)]
+        if rest and len(rest) < len(ids):
+            interp["scenario_ids"] = rest
+            notes.append({"code": "SCENARIOS_LEFT_OUT", "message": ", ".join(i for i in ids if i not in rest)})
+
     # metrics the question names, outside instructions, quotes and parts already declined
     found = [f for f in find_metrics(text, skip) if not any(a <= f.start < b for a, b in unsup_ranges)]
     cons = interp.get("constraints") or []
@@ -430,7 +439,10 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
 
     # 3. lookups: every other metric the question names, with its value for each scenario
     objective = interp.get("objective") or {}
-    lookup = bool(held or vague) and (bool(LOOKUP_CUE.search(blank)) or bool(rank_metric))
+    # Dec 22: "compare S075 and S125 on methane production": a quantity outside the standard table is shown, not passed over
+    from .planner import STANDARD_METRICS
+    unusual = any(f.metric not in STANDARD_METRICS for f in held) and re.search(r"\bcompar\w*", blank, re.I)
+    lookup = bool(held or vague) and (bool(LOOKUP_CUE.search(blank)) or bool(rank_metric) or bool(unusual))
     extra = [f.metric for f in held if f.metric != objective.get("metric")]
     for f in vague:
         # a pollutant named with no statistic or count is shown with every quantity the data holds for it

@@ -88,7 +88,7 @@ class RequiredCases(Base):
         self.assertEqual(self.items(aid)[COLOUR]["status"], "excluded")
 
     def test_builder_resolves_all(self):
-        aid = self.ask("Ammonia violations must not exceed 10 days and pumping energy must not exceed 400 kWh/d.")
+        aid = self.ask("Ammonia violations capped at 10 days and pumping energy capped at 400 kWh/d.")
         self.assertEqual(len(self.open(aid)), 2)
         state = self.answer(aid, constraints=[SNH10, {"metric": "PE", "operator": "<=", "value": 400}])
         self.assertEqual(state, "COMPLETED")
@@ -153,7 +153,7 @@ class RequiredCases(Base):
 
 class Matching(Base):
     def test_a_limit_settles_a_part_only_when_it_is_that_limit(self):
-        q = "Ammonia violations must not exceed 10 days."
+        q = "Ammonia violations capped at 10 days."
         for con, state in (({**SNH10}, "COMPLETED"), ({**SNH10, "value": 12}, "AWAITING_CLARIFICATION"),
                            ({**SNH10, "operator": ">="}, "AWAITING_CLARIFICATION"),
                            ({**SNH10, "metric": "viol_days_Ntot"}, "AWAITING_CLARIFICATION"),
@@ -163,7 +163,7 @@ class Matching(Base):
                 self.assertEqual(self.answer(self.ask(q), constraints=[con]), state)
 
     def test_a_corrected_limit_replaces_the_wrong_one(self):
-        aid = self.ask("Ammonia violations must not exceed 10 days.")
+        aid = self.ask("Ammonia violations capped at 10 days.")
         self.answer(aid, constraints=[{**SNH10, "value": 8}])
         self.assertEqual(self.answer(aid, constraints=[SNH10]), "COMPLETED")
         self.assertEqual([c["value"] for c in json.loads(self.store.get(aid)["request_json"])["constraints"]], [10.0])
@@ -231,7 +231,7 @@ class Safety(Base):
             self.assertEqual(self.store.get(aid)["interpreted_json"], before)
 
     def test_leaving_out_the_only_part_is_refused(self):
-        aid = self.ask("Ammonia violations must not exceed 10 days.")
+        aid = self.ask("Ammonia violations capped at 10 days.")
         with self.assertRaises(RequestValidationError):
             self.answer(aid, clauses={"q1": OUT})
         self.assertEqual(self.store.get(aid)["state"], "AWAITING_CLARIFICATION")

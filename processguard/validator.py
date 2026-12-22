@@ -12,10 +12,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 
-from . import clauses, completeness, dataset_context, question
+from . import clauses, completeness, dataset_context, direction, question
 from .catalog import DEFAULT_CONFIG, Catalog, UnsupportedConfigError, UnsupportedScenarioError
 from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instruction_spans, named_scenarios,
-                        operative_scenarios, selected_scenarios, trusted_unsupported_spans)
+                        operative_scenarios, selected_scenarios, trusted_unsupported_spans, unclear_exclusions)
 from .metrics import METRICS, UnsupportedMetricError
 from .numbers import values_in
 from .statistics import disclosure, find_mentions, mentions_near
@@ -206,6 +206,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                         reason = ("UNIT_NOT_IN_RUNS", f'The limit "{span}" uses a unit or statistic the stored runs '
                                   "do not report, so it was not converted. Please confirm the limit in the structured "
                                   "builder.")
+        reason = reason or direction.problem(c, text, bool(obj))   # Dec 22: a limit must point the way, and be in the unit, it was written
         if reason:
             clar.append({"field": "form", "options": [], "source_span": span, "question": reason[1],
                          "pending": {"kind": "constraint_check"}})
@@ -304,6 +305,16 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                              "pending": {"kind": "scenarios", "named": sorted(asked), "would_run": sorted(will_run)}})
                 f10.append({"code": "SCENARIO_SET_MISMATCH",
                             "message": f"named {sorted(asked)}, would run {sorted(will_run)}"})
+        # Dec 22: a scenario the user left out is never run, and one that may have been left out is asked about
+        ran = set(interp.get("scenario_ids") or cat.scenarios)
+        kept_in = sorted(ran & excluded_scenarios(text)) or \
+            ([s for s in unclear_exclusions(text) if s in ran] if not named else [])
+        if kept_in and not any((c.get("pending") or {}).get("kind") == "scenarios" for c in clar):
+            clar.append({"field": "form", "options": [], "source_span": "",
+                         "question": f"The question may leave out {', '.join(kept_in)}. Please confirm which scenarios to use in "
+                                     "the structured builder.",
+                         "pending": {"kind": "scenarios", "named": kept_in, "would_run": sorted(ran)}})
+            f10.append({"code": "EXCLUDED_SCENARIO_KEPT", "message": ", ".join(kept_in)})
         # Review 4 invariant: never silently run a strict subset of the scenarios the user explicitly named in the
         # operative request (quotes, examples, instruction-like text and unsupported parts excluded; scenarios the user
         # explicitly excludes are not required). Holds for every wording, not only the selection lexicon above.
@@ -415,6 +426,12 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                                       + "; ".join(chr(34) + u + chr(34) for u in unread)
                                       + ". Please restate it in the structured builder, or remove it.",
                           "pending": {"kind": "clause"}})
+    # fail-closed guard 5 (Dec 22): a place in the ranking other than the first, and "in all configurations", are asked about:
+    # the answer names the first place, in one configuration
+    for a, b, why in completeness.unanswerable_scope(text) if would_compute else ():
+        guard_ask.append({"field": "form", "options": [], "source_span": text[a:b], "question": f'"{text[a:b]}": {why} Set a goal or '
+                          "a limit for it in the structured builder, or leave it out on purpose.",
+                          "pending": {"kind": "scope"}})
     f12 = []
     if pol["compute"]:
         f12.append({"code": "DECLINE_UNSUPPORTED_PART", "message": "; ".join(u.get("source_span", "") for u in pol["compute"])})
@@ -458,6 +475,9 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
         elif c["pending"]["kind"] == "clause":
             clar.append(c)
             f12.append({"code": "ASK_UNREAD_CLAUSE", "message": "; ".join(unread)})
+        elif c["pending"]["kind"] == "scope":
+            clar.append(c)
+            f12.append({"code": "ASK_SCOPE", "message": c["source_span"]})
         elif not clar:
             clar.append(c)
             f12.append({"code": "ASK_UNMAPPED_CRITERION", "message": "no quantity named"})
