@@ -111,7 +111,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
             f1.append({"code": "SCHEMA", "message": f"unsupported code {u!r}"})
     extra = set(interp) - {"objective", "constraints", "scenario_ids", "config_id", "priority_order", "clarifications",
                            "unsupported", "assumptions", "interpretation_notes", "comparison_requested",
-                           "provenance", "selection_origin", "extra_metrics", "display_order", clauses.KEY}
+                           "provenance", "selection_origin", "extra_metrics", "display_order", clauses.KEY, clauses.ANSWERED}
     if extra:
         f1.append({"code": "SCHEMA", "message": f"unexpected fields {sorted(extra)} (no result values allowed)"})
     checks.append(_check("R1", f1))
@@ -426,6 +426,17 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                                       + "; ".join(chr(34) + u + chr(34) for u in unread)
                                       + ". Please restate it in the structured builder, or remove it.",
                           "pending": {"kind": "clause"}})
+    # fail-closed guard 6 (Dec 22): a quantity the data holds is named, and no limit, goal, lookup or question uses it ("ammonia
+    # violations under a week, lowest OCI"). Every word of it is known, so guard 4 passes it; the answer must not
+    idle = [text[a:b] for a, b, said in completeness.unused_quantities(text, interp, trusted_spans) if not said] if would_compute else []
+    idle = [x for x in idle if not any(x in u or u in x for u in unread) and not any(n in x for n in loose)]
+    if idle:
+        guard_ask.append({"field": "form", "options": [], "source_span": idle[0],
+                          "question": "This part of your question is not used by any limit or goal yet: "
+                                      + "; ".join(chr(34) + x + chr(34) for x in idle)
+                                      + ". Set it in the structured builder (a limit needs a number), or leave it out on purpose.",
+                          "pending": {"kind": "clause"}})
+        unread = [*unread, *idle]
     # fail-closed guard 5 (Dec 22): a place in the ranking other than the first, and "in all configurations", are asked about:
     # the answer names the first place, in one configuration
     for a, b, why in completeness.unanswerable_scope(text) if would_compute else ():

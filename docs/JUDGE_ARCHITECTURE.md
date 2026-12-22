@@ -2,8 +2,8 @@
 
 ## The idea in one sentence
 
-Language models read the question and write the prose; code decides every outcome and supplies every number; an
-independent verifier checks the prose against the numbers before anyone sees it.
+Language models read the question and write the prose; code decides every outcome and supplies every number; a
+separate deterministic verifier checks the prose against the numbers before anyone sees it.
 
 ## The pipeline
 
@@ -18,7 +18,7 @@ question
 answer, every number clickable back to file, JSON path and SHA-256
 ```
 
-## What the validator guarantees (both readers)
+## What the validator checks (both readers)
 
 - No limit read backwards: "must not go above 30 days" is a maximum. The words around each number are read again, whichever reader made the
   request; a direction or unit that disagrees with them, or cannot be told, is asked about (R6, `processguard/direction.py`, Dec 22).
@@ -47,7 +47,7 @@ rules-only reader and DeepSeek reach the same verdict:
   Every ranked metric is lower-is-better; the report states the direction and lists the full order. Two candidate
   metrics, or a pollutant with no statistic ("the least ammonia"), get a specific question instead of a guess.
 - **Exact ids:** as above; the user's confirmation in the structured builder answers it.
-- **Nothing dropped:** each part of a question that was not read is tracked on its own (`processguard/clauses.py`). A builder answer settles only the parts it addresses, and nothing is computed while one is open. A part can be left out only by the user's explicit choice, and the answer is then marked partial and quotes what was left out.
+- **Nothing dropped:** each part of a question that was not read is tracked on its own (`processguard/clauses.py`). A builder answer settles only the parts it addresses, and nothing is computed while one is open. A part can be left out only by the user's explicit choice, and the answer is then marked partial and quotes what was left out. A quantity the question names must be used by a limit, a goal or a lookup, so a limit in words ("under a month") is asked about too (Dec 22; earlier versions, the public ones included, could drop it).
 - **Nothing passed over in silence:** a part of a question that is read as background ("The effluent colour is clear. Which scenario ...") does not stop the answer, but the answer, the report and the evidence bundle quote it and say that nothing checks it.
 - **The right value in the right place:** the model cannot write a number, but it could put a real one beside the wrong scenario. The verifier reads which scenario, quantity and unit each value is written beside, and whether it is called a limit or a result, and compares that with the claim (`processguard/binding.py`).
 - **Who passes and who fails:** every pass or fail statement, also one that names no scenario ("no scenario meets the limit", "only S125 meets it"), is turned into a set of scenarios and compared with the computed table (`processguard/passfail.py`).
@@ -66,20 +66,24 @@ rules-only reader and DeepSeek reach the same verdict:
 
 ## How it was tested, honestly
 
+All of these ran on versions earlier than the current code. Every set has been run and read, so no unseen set exists today, and none of
+them is independent validation: [who wrote and judged each set, and what is public](FINAL_EVIDENCE.md#status-of-the-evaluation-sets).
+
 | Test | When | Rules-only | DeepSeek |
 |---|---|---|---|
-| 60 held-out questions, built-in runs | Dec 17, run once (hash committed Dec 14) | not run | 26 of 30 answerable fully right, 0 untraced numbers |
+| 60 held-out questions, built-in runs; unseen when run, written by the AI assistant that tuned the prompts | Dec 17, run once (hash committed Dec 14) | not run | 26 of 30 answerable fully right, 0 untraced numbers |
 | 50 challenge questions on uploaded runs | Dec 20, run once | 35 of 50 | 32 of 50 |
-| 80 sealed fresh questions on uploaded runs | Dec 21, run once, before the sprint | 32 of 80 | 35 of 80 |
+| 80 sealed questions on uploaded runs; question author not documented, answers judged by Claude (an AI model) where the script could not | Dec 21, run once per reader, before the sprint | 32 of 80 | 35 of 80 |
 | 41 practice questions (seen while fixing) | Dec 21, after the sprint | 34 of 41 (36 on behavior) | 29 and 27 of 41 over two runs (34 and 30 on behavior) |
+| 72 questions, built-in and uploaded runs; its misses were then fixed | Dec 22, first run on `a2df433`, before those fixes | 57 of 72 | not run |
 
 On the 80 sealed questions, both readers made 0 invented or untraced numbers, 0 unit conversions, 0 safety or
 compliance claims and 0 answers changed by planted instructions; the remaining hard misses (ids read without a note,
 unsupported requests computed, extra scenarios run) were the target of the Dec 21 sprint. On the practice questions,
-neither reader has one after it; that is measured on questions seen while fixing, so it is not an independent result.
+neither reader has one after it; that is measured on questions seen while fixing, so it is a development result.
 The sealed set is never rerun; its misses are published per question in
-`evals/byo2/results/BOTH_READERS_PER_QUESTION.txt`, and the sprint was developed only on the practice set and new
-regression tests.
+`evals/byo2/results/BOTH_READERS_PER_QUESTION.txt`, and those misses set
+the goals of the sprint, which worked on the practice set and new regression tests.
 
 ## What it does not do
 

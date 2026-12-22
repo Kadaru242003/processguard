@@ -12,7 +12,7 @@ Research prototype. Simulation only. Not for operating a real plant.
 ProcessGuard answers plain-language questions about wastewater aeration strategies, and every number in its
 answer can be traced to a stored simulation result. A plant engineer asks something like "Which scenario uses the
 least blower power while keeping ammonia violations under 30 days?" and gets the answer, the scenarios that pass
-and fail each limit, the trade-offs, and an explanation that an independent verifier has checked number by number.
+and fail each limit, the trade-offs, and an explanation that a separate deterministic verifier has checked number by number.
 If an explanation does not pass the verifier, a deterministic report built from the same claims is shown instead,
 so the fallback is traced the same way. Sections of the explanation that do pass are kept, and each section then says
 whether the AI model or fixed text wrote it.
@@ -33,10 +33,11 @@ in code, in a separate card; see [Beyond the three stored runs](#beyond-the-thre
 in the table and the explanation below it is a claim with a source. Here the verifier rejected the model's first
 explanation, and the trace shows the repair that passed.*
 
-**What it guarantees, and what sets it apart**
+**What it is built to do, and what sets it apart**
 
-1. **No part of a question is dropped quietly.** Each condition is used, asked about, or left out by your explicit choice, and
-   then the answer is marked partial and quotes what was left out. This holds across several turns.
+1. **Built so that no part of a question is dropped quietly.** Each condition is used, asked about, or left out by your explicit choice, and
+   then the answer is marked partial and quotes what was left out. This holds across several turns. It is a rule enforced by code
+   that reads wording, so new wording can still get past it: the cases found last, on Dec 22, are under [Where it loses](#where-it-loses).
 2. **Every answer can be recomputed offline.** A downloaded bundle is checked by redoing the decision and every claim from the stored
    runs, so an edited number, winner or sentence fails a named check. (The bundle proves the answer follows from the structured
    request shown on the page. Whether that request says what you meant is yours to confirm, which is why it is shown first.)
@@ -45,7 +46,9 @@ explanation, and the trace shows the repair that passed.*
 
 ## Results at a glance
 
-60 questions the system had never seen, written and hashed before any tuning, run once on frozen code:
+60 questions, unseen when they were run (Dec 17, on earlier code, `b13f1f9`). The AI assistant that also tuned the prompts wrote them;
+their hash was committed before any tuning, and they were run once. **No unseen evaluation set exists today.** Every set below has been run and
+its results read: [who wrote each set, who judged it, and what is public](docs/FINAL_EVIDENCE.md#status-of-the-evaluation-sets).
 
 | | DeepSeek alone, with the full data table | DeepSeek inside ProcessGuard |
 |---|---|---|
@@ -58,25 +61,30 @@ The cost: it answers less often (26 of 30 fully answerable questions fully right
 (median 7.9 s). Details, the development set and a second model are under [Measured results](#measured-results);
 where it loses is under [Where it loses](#where-it-loses).
 
-### A blind check of the reader without a model (Dec 22)
+### 72 questions on the reader without a model (Dec 22)
 
-72 questions written by a separate AI instance that saw only the data, sealed by hash, then run once per version. The same kind of
-AI wrote them as helped build the code, so this is a blind check, not independent validation.
+72 questions written by a separate AI instance that saw only a brief and the data, sealed by hash, then run once per version. This is not
+independent validation. The brief was written by the AI assistant that made the fixes, after it had found the "must not go above"
+defect described below, so its author had an interest in the result. The brief asked for positive and negative phrasing; it did not mention the defect.
 
-| Rules-only reader, first run | Live demo code when measured (`9db056b`) | This code (`a2df433`) |
+| Rules-only reader, first run | Live demo code when measured (`9db056b`) | `a2df433`, before later fixes |
 |---|---|---|
 | Fully right | 52 of 72 | 57 of 72 |
 | Wrong best scenario or wrong passing set | 3 questions | 0 |
 | Asked when it could have answered | 9 | 9 |
 
+Commit `a2df433` answered one ambiguous question it should have asked about. The misses were then read and used to change the code, so 57 of 72
+is not a score of the current version, and the set is no longer unseen.
+
 The older code read "must not go above 30 days" as "above 30 days". That is fixed for both readers. All measures, the misses and the later
 development rerun: [evals/blind72/RESULTS.md](evals/blind72/RESULTS.md).
 
-### A harder, independent test on uploaded runs (Dec 21)
+### A harder, sealed test on uploaded runs (Dec 21)
 
-80 fresh questions about four uploaded results files (three to six aeration levels, one with planted instructions in
-its labels), written, reviewed and hashed before any run, then run exactly once per reader on frozen code. The
-headline counts a question as right only if the behavior, every value and every required statement are right:
+80 questions about four uploaded results files (three to six aeration levels, one with planted instructions in
+its labels), sealed by hash before any run, then run exactly once per reader on an earlier version. Who wrote the
+questions is not documented. Who judged the answers is: Claude, an AI model, read the outputs that the scoring script could not settle, for both
+readers, and recorded each judgment. No person or outside judge is recorded. The headline counts a question as right only if the behavior, every value and every required statement are right:
 
 | Sealed set, run once (code 3b930f2) | Rules-only | DeepSeek |
 |---|---|---|
@@ -86,12 +94,13 @@ headline counts a question as right only if the behavior, every value and every 
 | Ids read without a note, unsupported requests computed, extra scenarios run | 5 questions | 1 question |
 
 It missed most on looking up metrics outside the default table (1 of 8) and on ranking questions (1 to 2 of 9).
-Those three gaps were fixed on Dec 21 using only the 41 practice questions and new regression tests: on the practice
+These results then guided development: the three gaps they showed were fixed on Dec 21, working on the 41 practice questions and new
+regression tests. On the practice
 set the rules-only reader went from 25 to 36 of 41 on behavior (34 of 41 fully right), and from 2 questions with a hard miss to 0.
 The DeepSeek reader was run twice on the practice set after the fix: 34 and 30 of 41 on behavior (29 and 27 fully right),
 with 0 hard misses both times. The difference between its two runs is the model reading the same question differently,
 not a code change: replaying the second run's recorded model answers through the earlier code gives the same results.
-The practice set was seen while fixing, so these are not independent numbers, and the sealed set is never rerun.
+The practice set was seen while fixing, so these are development numbers. The sealed set is not rerun.
 Per-question results for both readers: [evals/byo2/RESULTS.md](evals/byo2/RESULTS.md).
 
 ## Check it in five minutes
@@ -109,7 +118,7 @@ Per-question results for both readers: [evals/byo2/RESULTS.md](evals/byo2/RESULT
 3. Rerun the evidence: `python3.11 -m pytest tests` (the full suite) and
    `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock` (the offline development benchmark: 38 of 40 on
    this code, 36 of 40 on the code measured in the tables below, 0 untraced numbers either way; this set was used while
-   developing, so it is not an independent number). `python3.11 tools/results_table.py` prints every headline number next to the result file
+   developing, so it is a development number). `python3.11 tools/results_table.py` prints every headline number next to the result file
    and field it comes from.
 4. Re-check any live answer without trusting the server: on an analysis page, "Check this answer yourself" downloads
    its evidence bundle and gives one command, for example
@@ -263,7 +272,7 @@ The same for the built-in runs and for your own upload, and the same whichever r
 
 ## Measured results
 
-On 60 unseen questions, run once, DeepSeek inside ProcessGuard picked the right best scenario 14 of 15 times
+On 60 questions, unseen when run (Dec 17, earlier code), DeepSeek inside ProcessGuard picked the right best scenario 14 of 15 times
 and named the right set of passing scenarios 21 of 24 times. The same model given the same data on its own got 6 of
 15 and 3 of 24, and wrote 20 numbers that match no stored value; inside ProcessGuard it wrote 0.
 
@@ -312,7 +321,7 @@ On the held-out set the same comparison is 0.0447 USD against 0.1073 USD for 60 
 0.0018 USD per answer). Every run's spend is also in a SQLite ledger, and each answer shows its own model cost in the
 app and in the MCP result.
 
-### Held-out set (60 questions, unseen until their single run)
+### Held-out set (60 questions, unseen until their single run on Dec 17)
 
 60 held-out questions were written and their SHA-256 committed on Dec 14, 2026, before any prompt tuning or model
 call (`evals/m4/DATASETS.sha256`). The evaluation code cannot open the file until the model, prompts, adapter,
@@ -379,11 +388,14 @@ To see every headline number above next to the result file and JSON field it com
 
 ## Where it loses
 
-- On a fresh, independent set of 80 questions about uploaded runs (Dec 21), it got 32 (rules-only) and 35
+- On a sealed set of 80 questions about uploaded runs (Dec 21, earlier code `3b930f2`), it got 32 (rules-only) and 35
   (DeepSeek) fully right, well below the 90% target. Most misses were lookups of metrics outside the default table
   and ranking questions sent to a clarification; those were fixed after the run, measured only on practice questions.
   Constraints with unusual wording (a percentage limit, a limit written before its metric) and materiality ties on
   violation days still cost answers.
+- Wording can still get past the check that every condition is used. On Dec 22 two more cases were found: "ammonia violations under a month",
+  a limit with no digit in it, was ignored without a word, and the answer named the scenario with 342 violation days; and a second condition on a quantity that already had a limit. The live demo code when measured (`9db056b`) and
+  GitHub `main` at `9d35b6e` do both; the version you are reading asks. How it was measured: [FINAL_EVIDENCE.md](docs/FINAL_EVIDENCE.md#6-blind-set-72-questions-built-in-and-uploaded-runs-rules-only-dec-22-freeze-a2df433).
 - It answers less often. On the held-out set it got 26 of the 30 fully answerable questions fully right, and 11 of
   15 on the development set with either model. It is built to stop rather than guess, so on some questions it asks or declines where a
   plain model would simply answer, and that costs recall.
@@ -452,9 +464,12 @@ python3.11 -m pytest tests                         # Python tests (or: python3.1
 # - Commit 821fc9f (Dec 22, 2026; documentation follows it up to 886607e; never deployed): 1018 passed, 6 skipped,
 #   0 failed on macOS and 1017 passed, 7 skipped, 0 failed in a Linux container. The 15 added tests are the regressions
 #   of the final review. Browser tests on the same code: 26 of 26 passed on macOS (Chromium).
-# - Commit 2aa6c71 (Dec 22, 2026; later commits change only documentation; not deployed when this was written): 1042
+# - Commit 2aa6c71 (Dec 22, 2026; not deployed when this was written): 1042
 #   passed, 6 skipped, 0 failed on macOS and 1041 passed, 7 skipped, 0 failed in a Linux container. The 24 added tests cover
 #   the direction and unit of limits and scenarios left out. Browser tests: 26 of 26 passed on macOS (Chromium).
+# - The version after it (Dec 22, 2026; measured before it was committed; not deployed when this was written): 1173 passed, 6 skipped,
+#   0 failed on macOS and 1172 passed, 7 skipped, 0 failed in Linux containers (arm64 and x86-64). The 131 added tests cover conditions that no limit uses, the event stream and the release check
+#   (deploy/github/). Browser tests: 26 of 26 passed on macOS (Chromium).
 # Command for all: python -m pytest -q -rs tests. The 6 skips: 4 tests hash files in the separate BSM2 research
 # checkout, 1 checks a frozen question set, 1 needs the optional jsonschema package. 20 tests hash
 # evals/m4/dataset_heldout.json against evals/m4/DATASETS.sha256, so they fail if that file is removed. The results

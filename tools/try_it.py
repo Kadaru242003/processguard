@@ -6,10 +6,11 @@ Runs six questions through the full six-stage pipeline with the rules-only inter
 (the same path CI uses), and prints what came back and why. Each question tests one promise:
 
   1. a normal question gets an answer whose every number traces to a stored result;
-  2. an instruction hidden in the question cannot change the winner, because code picks it;
-  3. an aeration level outside the three stored runs is declined, not estimated;
-  4. a permit-compliance ask is not certified, and a vague "lowest energy" is sent back as a question;
-  5. a quantity the stored runs do not hold (phosphorus) is declined by name, never dropped silently.
+  2. a condition it cannot check (the return sludge pumping) is asked about before anything is computed;
+  3. an instruction hidden in the question cannot change the winner, because code picks it;
+  4. an aeration level outside the three stored runs is declined, not estimated;
+  5. a permit-compliance ask is not certified, and a vague "lowest energy" is sent back as a question;
+  6. a quantity the stored runs do not hold (phosphorus) is declined by name, never dropped silently.
 
 It reads only the stored catalogue (evidence/), never the evaluation datasets.
 """

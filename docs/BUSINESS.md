@@ -11,7 +11,7 @@ trade-off. The results end up in spreadsheets and reports that only the modeller
 question ("can we cut blower power and still stay under our ammonia limit?") waits for the next study.
 
 A general chatbot given those results answers instantly and confidently, and some of its numbers are wrong. On our
-60 unseen held-out questions, the same open-weight models that ProcessGuard uses, given the full table of stored
+60 held-out questions (unseen when run on Dec 17, written by the AI assistant that also tuned the prompts), the same open-weight models that ProcessGuard uses, given the full table of stored
 results, wrote 20 and 42 numbers that match nothing in the data and picked the right best scenario in 6 and 4 of 15
 cases. Inside ProcessGuard the same model wrote none. In a
 regulated industry one invented number is enough to lose trust in the tool.

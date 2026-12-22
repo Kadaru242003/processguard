@@ -15,8 +15,8 @@ Research prototype. Simulation only. Not for operating a real plant.
 
 Ask a question about three previously simulated BSM2 aeration scenarios (S075, S100, S125). An interpreter turns it
 into a structured request, code rules validate it, deterministic tools read the stored results, and every number in
-the answer is a claim traced to its source file, JSON path and hash. An independent verifier checks the explanation
-before you see it.
+the answer is a claim traced to its source file, JSON path and hash. A separate deterministic verifier checks the
+explanation before you see it.
 
 Use it from an AI assistant: this Space is also an MCP server (Streamable HTTP, JSON responses) at `/mcp`, with
 two tools, `list_scenarios` and `ask_processguard`. For example, in Claude Code:

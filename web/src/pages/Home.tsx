@@ -43,7 +43,7 @@ const EXAMPLES: { group: string; items: string[] }[] = [
 ]
 
 // Held-out results as reported in README.md "Results at a glance" and docs/RESULTS.md: 60 questions written and
-// hashed before any tuning, run once on frozen code. Copied, never computed here; change them only with the README.
+// hashed before any tuning, run once on an earlier code version (Dec 17, b13f1f9). Copied, never computed here; change them only with the README.
 const PROOF: { value: string; label: string; alone: string }[] = [
   { value: '14 of 15', label: 'right best scenario', alone: '6 of 15' },
   { value: '21 of 24', label: 'right set of passing scenarios', alone: '3 of 24' },
@@ -102,7 +102,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
               Screen aeration scenarios against your limits. Every number is verified.
             </h1>
             <p className="max-w-[62ch] text-[17px] leading-relaxed text-ink-2">
-              Answers come only from precomputed BSM2 simulations and pass an independent verifier before you see them.
+              Answers come only from precomputed BSM2 simulations and pass a separate deterministic verifier before you see them.
             </p>
           </div>
 
@@ -117,7 +117,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
               ))}
             </dl>
             <p className="text-xs leading-relaxed text-muted">
-              60 held-out questions, hashed before any tuning and run once on frozen code, scored the same way for DeepSeek alone (given the full data table) and DeepSeek inside ProcessGuard. The cost: it answers less often (26 of 30 fully answerable questions fully right).
+              60 held-out questions, hashed before any tuning and evaluated once, on Dec 17, 2026, against an earlier code version. Scored the same way for DeepSeek alone (given the full data table) and DeepSeek inside ProcessGuard. The cost: it answers less often (26 of 30 fully answerable questions fully right).
             </p>
           </div>
 

@@ -117,7 +117,7 @@ export const STAGES: { id: string; title: string; blurb: string }[] = [
   { id: 'tools', title: 'Compute', blurb: 'Deterministic tools read precomputed BSM2 results. Nothing is simulated or interpolated.' },
   { id: 'outcome', title: 'Decide', blurb: 'Feasibility, ranking and sensitivity are decided in code, then frozen as claims.' },
   { id: 'explain', title: 'Explain', blurb: 'The explainer may only reference claims. It cannot write its own numbers.' },
-  { id: 'verify', title: 'Verify', blurb: 'Twelve independent checks. Any failure means repair or a deterministic fallback.' },
+  { id: 'verify', title: 'Verify', blurb: 'Twelve separate deterministic checks. Any failure means repair or a deterministic fallback.' },
 ]
 
 // M5: who actually produced each stage of an analysis, from the server's per-analysis model_usage. Never assumed.

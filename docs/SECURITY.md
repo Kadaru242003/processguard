@@ -53,7 +53,7 @@ between questions, so most agentic attack paths have nothing to reach.
 
 The held-out set's hash was committed before any prompt tuning or model call. The evaluation code refuses to open
 it until the model, prompts, adapter, validator, verifier and scoring are frozen in `evals/m4/FREEZE.json` and that
-file is committed, and a second run needs a written reason. The public demo image never includes `evals/`.
+file is committed, and a second run needs a written reason. The set has been used and is public now, with its answers. The public demo image never includes `evals/`.
 
 ## Reporting a problem
 

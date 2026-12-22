@@ -297,7 +297,11 @@ class UnreadParts(Flow):
         for q in both("legitimate"):
             with self.subTest(question=q):
                 done = self.store_state(q) == "COMPLETED"
-                self.assertEqual(done, q not in CASES["known_needless_questions"])
+                # Dec 22: these two used to "run" with a part dropped and not mentioned: the first named the scenario with 342
+                # violation days, the second only the EQI winner. Both are asked about now (tests/test_unused_quantities.py)
+                asked = q in ("Which scenario meets an ammonia limit of 40 violation days with the least aeration energy?",
+                              "Which scenario has the lowest EQI and which has the lowest OCI?")
+                self.assertEqual(done, not asked and q not in CASES["known_needless_questions"])
 
     def store_state(self, q):
         aid = self.ask(q)

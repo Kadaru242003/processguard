@@ -3,7 +3,7 @@
 How the set was made, and what "blind" does and does not mean here: [METHOD.md](METHOD.md). The questions, their hash, the scorer and
 the code were committed together (`a2df433`) before the questions were opened. Each version ran once.
 
-| Measure (each counted on its own) | Live demo code `9db056b` | Earlier candidate `886607e` | Candidate, **first run** `a2df433` | Development rerun `2aa6c71` |
+| Measure (each counted on its own) | Live demo code `9db056b` | Earlier candidate `886607e` | **First run** on `a2df433`, before later fixes | Development rerun `2aa6c71` |
 |---|---|---|---|---|
 | Fully right | 52 of 72 | 51 of 72 | **57 of 72** | 64 of 72 |
 | Right behaviour (answer, ask or decline) | 60 | 58 | **60** | 64 |
@@ -19,6 +19,9 @@ the code were committed together (`a2df433`) before the questions were opened. E
 | Limit dropped with no notice | 0 | 0 | **0** | 0 |
 | Numbers with no stored source (built-in data only) | 0 | 0 | **0** | 0 |
 
+- **57 of 72 belongs to `a2df433` only.** The misses were read and the code changed after it. This set informed later development
+  and is no longer an unseen evaluation, whether or not this version has been published yet.
+- **Not independent.** The brief was written by the AI assistant that made the fixes, after it had found the negation defect ([METHOD.md](METHOD.md)).
 - **Only the first run is a blind result.** The last column was measured after the misses had been read and fixed. It is a
   development number and says nothing about unseen questions.
 - **The first run still held three wrong readings** (B13, B18, B42). In each the recommended scenario happened to be the right one, or the

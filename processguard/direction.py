@@ -144,6 +144,7 @@ def problem(con: dict, text: str, goal: bool = False) -> tuple[str, str] | None:
     span = con.get("source_span") or ""
     if con.get("origin", "text") != "text" or not span or span not in text or con.get("metric") not in METRICS:
         return None
+    from .question import find_metrics
     lower = METRICS[con["metric"]].direction == "lower"
     verdicts = []
     for i in (m.start() for m in re.finditer(re.escape(span), text)):
@@ -159,6 +160,14 @@ def problem(con: dict, text: str, goal: bool = False) -> tuple[str, str] | None:
                                                                    text[max(0, f.start - 80):f.end + 40], re.I):
                 verdicts.append(("LIMIT_UNIT_MISSING", f'"{span}" gives no unit: it could be days of violation or a concentration in '
                                  "mg/L, so it was not applied. Please set the limit in the structured builder."))
+                continue
+            # "lowest aeration energy with at most 35 ammonia violations": the number counts what is written after it
+            of = re.match(r"\s*(?:days?\s+(?:of|with|for)\s+)?(?:the\s+)?", text[f.end:]).end() + f.end
+            named = next((q for q in find_metrics(text) if q.start == of), None)
+            if named and not con["metric"].endswith(named.comp or named.metric or ""):
+                verdicts.append(("LIMIT_QUANTITY_MISMATCH", f'"{text[f.start:named.end]}": the number stands beside {named.phrase}, but it was '
+                                 f"read as a limit on {METRICS[con['metric']].label}, so it was not applied. Please set the limit in the "
+                                 "structured builder."))
                 continue
             op = stated(text, f, lower)
             a = max([m.end() for m in _SENTENCE.finditer(text, 0, f.start)], default=0)

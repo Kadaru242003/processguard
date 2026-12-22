@@ -256,14 +256,32 @@ class App:
             if self.pending >= self.capacity:
                 raise Busy()
             self.pending += 1
+            jobs = self.__dict__.setdefault("_jobs", {})
+            aid = next((x for x in args if isinstance(x, str) and x.startswith("an_")), None)
+            jobs[aid] = jobs.get(aid, 0) + 1
+
+        def over():
+            with self._lock:
+                self.pending -= 1
+                jobs[aid] -= 1
+                if not jobs[aid]:
+                    del jobs[aid]
 
         def run():
             try:
                 fn(*args)
             finally:
-                with self._lock:
-                    self.pending -= 1
-        return self.pool.submit(run)
+                over()
+        try:
+            return self.pool.submit(run)
+        except BaseException:
+            over()
+            raise
+
+    def working(self, aid: str) -> bool:
+        """True while a job for this analysis is queued or running, also before it has written anything."""
+        with self._lock:
+            return aid in self.__dict__.get("_jobs", {})
 
     def model_usage(self, aid: str) -> dict:
         """M4: which source produced each stage's output, from the event order. The last producer wins:
@@ -614,6 +632,9 @@ def make_handler(app: App):
             self.end_headers()
             deadline, keep = time.time() + min(timeout_s, 300), time.time()
             while True:
+                # asked before the state is read: an accepted answer is still queued when the page reconnects, and the state
+                # then says "waiting for you" (Dec 22)
+                working = app.working(aid)
                 evs = app.store.events(aid, last)
                 for e in evs:
                     self.wfile.write(f"id: {e['seq']}\nevent: {e['type']}\ndata: {json.dumps(e, default=str)}\n\n".encode())
@@ -622,7 +643,7 @@ def make_handler(app: App):
                 a = app.store.get(aid)
                 idle = a["state"] in TERMINAL or a["state"] == "AWAITING_CLARIFICATION" or \
                     (a["state"] == "VALIDATED" and a["review_before_run"] and not a["confirmed"])
-                if idle and not app.store.events(aid, last):
+                if idle and not working and not app.store.events(aid, last):
                     self.wfile.write(f"event: stream.end\ndata: {json.dumps({'state': a['state']})}\n\n".encode())
                     self.wfile.flush()
                     return

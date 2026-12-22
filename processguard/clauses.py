@@ -25,6 +25,7 @@ from .numbers import find_numbers
 from .request import OPERATORS, ClauseNote, RequestValidationError
 
 KEY = "clause_ledger"
+ANSWERED = completeness.ANSWERED     # [metric, words] of each question about a limit that a builder limit answered
 OPEN, SETTLED, EXCLUDED = "open", "settled", "excluded"
 SCENARIO_KINDS = ("scenarios", "scenario_id")
 ACTIONS = ("limit", "goal", "exclude")
@@ -60,9 +61,9 @@ def excluded_items(interp: dict | None) -> list[dict]:
 
 
 def strip(interp):
-    """A reader's output never carries a ledger: only the server writes one."""
-    if isinstance(interp, dict) and KEY in interp:
-        interp = {k: v for k, v in interp.items() if k != KEY}
+    """A reader's output never carries a ledger, or what the user answered: only the server writes those."""
+    if isinstance(interp, dict) and (KEY in interp or ANSWERED in interp):
+        interp = {k: v for k, v in interp.items() if k not in (KEY, ANSWERED)}
     return interp
 
 
@@ -200,6 +201,9 @@ def collect(interp: dict, text: str, clar: list[dict], trusted_spans, described)
     for a, b, _ in completeness.unaccounted_clause_spans(text, bare, trusted_spans):
         if not any(x <= a and b <= y for x, y in ref_ranges):
             found += [("clause", *r, "") for r in pieces(text, a, b)]
+    for a, b, said in completeness.unused_quantities(text, bare, trusted_spans):
+        if not said and not any(f[1] is not None and f[1] < b and a < f[2] for f in found):
+            found.append(("clause", a, b, ""))
     for a, b, _ in completeness.unaccounted_number_spans(text, bare, trusted_spans):
         if not any(x <= a and b <= y for x, y in ref_ranges):   # else part of a scenario reference with its own item
             found.append(("number", *piece(text, a, b), ""))
@@ -513,6 +517,11 @@ def apply_form(interp: dict, form: dict, text: str) -> dict:
     # the builder questions are rebuilt from the ledger by the validator; a question about which quantity to rank is
     # answered by a goal; every other question stays
     limited = {c["metric"] for c in added}      # "what maximum should apply?" is answered by a limit on that quantity
+    # ... at the place it asked about, which is kept: another condition on the same quantity stays open
+    asked = [[(c.get("pending") or {}).get("metric"), c.get("source_span")] for c in interp.get("clarifications") or []
+             if str(c.get("field")).startswith("threshold:") and (c.get("pending") or {}).get("metric") in limited and c.get("source_span")]
+    if asked:
+        new[ANSWERED] = [*(interp.get(ANSWERED) or []), *asked]
     new["clarifications"] = [c for c in interp.get("clarifications") or [] if c.get("field") != "form" and not (
         str(c.get("field")).startswith("threshold:") and (c.get("pending") or {}).get("metric") in limited) and not (
         form.get("objective") and (c.get("pending") or {}).get("kind") in ("objective", CRITERION))]
@@ -553,6 +562,8 @@ def rebase(old: dict, fresh: dict, text: str) -> dict:
     mine = [dict(c) for c in old.get("constraints") or [] if isinstance(c, dict) and c.get("origin", "text") != "text"]
     new["constraints"] = [c for c in fresh.get("constraints") or [] if not decided(c.get("source_span") or "", _brief(c))
                           and not any(_key(c) == _key(m) for m in mine)] + mine
+    if old.get(ANSWERED):
+        new[ANSWERED] = old[ANSWERED]
     goal = old.get("objective")
     if isinstance(goal, dict) and goal.get("origin", "text") != "text":
         new["objective"] = goal

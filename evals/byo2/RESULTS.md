@@ -1,4 +1,9 @@
-# byo-fresh-1: independent evaluation results
+# byo-fresh-1: results of the sealed 80-question set
+
+What this is: a sealed set, run once per reader on an earlier version (`3b930f2`). Who wrote the questions is not documented, so this is not
+called an independent evaluation. Who judged the answers is documented: Claude, an AI model, read the stored outputs that the script could not
+settle (25 of 80 rules-only, 31 of 80 DeepSeek), as both judgments files record. No human or outside judge is recorded. The results were later used in development, and the set is public with its answers. The results
+below are unchanged. (Note added Dec 22, 2026.)
 
 Set frozen Dec 21, 2026 at commit a10de70 (FREEZE.json). Code under test 3b930f2, unchanged. Each reader ran the 80 sealed
 questions exactly once; nothing was tuned or rerun. Scoring rules: set/SCORING.md, written Dec 20 before any run.

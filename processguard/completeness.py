@@ -400,6 +400,133 @@ def unaccounted_clause_spans(text: str, interp: dict, extra_spans=()) -> list[tu
     return out
 
 
+#: Server-only field of a reading, see clauses.ANSWERED
+ANSWERED = "answered"
+#: Words that make a mention of a quantity a condition on it, with or without a number ("under a week", "no", "acceptable")
+_BOUND = re.compile(r"\b(?:under|below|over|above|beyond|within|less|fewer|more|greater|higher|lower|at (?:most|least)|up to|max\w*|min\w*|cap\w*|"
+                    r"limit(?:s|ed|ing)?\s+(?!violation)|restrict\w*|exceed\w*|no|not|never|none|zero|without|avoid\w*|prevent\w*|few|low|"
+                    r"worse|better|acceptable|reasonable|tolerable|decent|good|safe|fine|ok|okay|under control|in check|must|should|"
+                    r"keep\w*|stay\w*|remain\w*|hold\w*|ensure|maintain\w*)\b|n['’]t\b", re.I)
+
+
+#: An amount in words that no reader turns into a number ("under a week", "less than a couple of days", "below half a year")
+_WORD_AMOUNT = re.compile(r"\b(?:under|below|above|beyond|within|(?:less|fewer|more|longer|shorter)\s+than|at (?:most|least)|up to|exceed\w*)\s+"
+                          r"(?:a|an|half|several|some|about|around)\s+(?:(?:a|an|of|single|full|whole|couple|few|dozen|handful|half)\s+)*"
+                          r"(?:day|week|fortnight|month|quarter|season|year|hour|couple|few|dozen|handful|milligram|gram|kilowatt|megawatt)", re.I)
+#: Words that say what to choose by. Beside a quantity that is not the goal they ask for a second goal
+_CHOOSE_BY = re.compile(r"\b(?:lowest|least|fewest|smallest|highest|most|largest|best|cheapest|minimi[sz]\w*|maximi[sz]\w*|rank\w*)\b", re.I)
+#: The only words beside a quantity in a part that just asks to see it ("and show me the ammonia violations too")
+_TO_SEE = set("""
+a about all also an and are as by did do does each for from get give gives has have how i in include including is it its let list many me much my need of on
+or our plus please present provide regardless irrespective report say see show showing tell that the their them then these they this those to
+together too us using value values want was we were what whats which with would you your along compare compared comparison between versus vs than against
+scenario scenarios run runs option options both number numbers figure figures day days time total effluent modeled kwh per limit violate violates
+violated exceed exceeds exceeded over above level levels result results trade trade-off tradeoff trade-offs tradeoffs relationship
+""".split())
+#: "Ammonia matters most", which a reader takes as the priority
+_PRIORITY = re.compile(r"\b(?:priorit\w+|matters? (?:the )?most|most important|comes? first|first)\b", re.I)
+#: The user sets a quantity aside: "ignore ammonia", "not EQI", "regardless of ammonia violations", "ammonia doesn't matter"
+_WAIVED_BEFORE = re.compile(r"\b(?:ignor(?:e|ing)|disregard(?:ing)?|never mind|regardless of|irrespective of|not)\s+(?:about\s+)?(?:the\s+)?$", re.I)
+_WAIVED_AFTER = re.compile(r"\s+(?:does|do|is|are)(?:n['’]t|\s+not)\s+(?:matter|important|relevant|a (?:concern|worry|problem|priority))\s*[.!;]?\s*$", re.I)
+#: "nitrogen" alone: the data holds several kinds, so a reader does not map it, but it is still a quantity the question names
+_NITROGEN = re.compile(r"\bnitrogen\b", re.I)
+
+
+def unused_quantities(text: str, interp: dict, extra_spans=()) -> list[tuple[int, int, bool]]:
+    """(start, end, is background) of the parts that name a quantity the data holds and that no limit, goal, lookup or question
+    uses (Dec 22). Each mention counts on its own: a limit read in one place says nothing about the same quantity in another. "Ammonia violations under a week, lowest OCI" holds only words this module knows, so the check on unknown
+    words passed it and the answer ignored the week. Here it is the quantity that must be used, not the words that must be known.
+
+    A mention is used where a reader's own limit, goal or question quotes it, or where
+    the request ranks or shows it and the part puts no condition on it. A statement of its own that puts none ("Ammonia is a
+    worry here.") or asks to be told more is background: the answer quotes it and does not ask."""
+    from .interpret import exclusion_ranges, instruction_spans, quoted_spans
+    from .numbers import find_numbers
+    from .question import find_metrics
+    t = text or ""
+    cons, obj = interp.get("constraints") or [], interp.get("objective") or {}
+    parts_of = lambda m: next((m[len(p):] for p in COMPONENT_PREFIXES if m.startswith(p)), m)  # noqa: E731
+    comps = lambda m: {"AE", "PE", "ME"} if m == "energy_subtotal_AE_PE_ME" else {parts_of(m or "")}  # noqa: E731
+    shown = {parts_of(m or "") for m in [obj.get("metric"), *(interp.get("extra_metrics") or [])]}
+    places = lambda spans: [(m.start(), m.end()) for sp in spans if len((sp or "").strip()) > 1  # noqa: E731
+                            for m in re.finditer(re.escape(sp.strip()), t)]
+    used = places([*(c.get("source_span") for key in ("clarifications", "assumptions") for c in interp.get(key) or []
+                     if isinstance(c, dict)), *extra_spans])
+    # a goal accounts for its own quantity only: its quote can run across another one ("need hardly any ammonia violations; pick
+    # the lowest aeration energy")
+    read = lambda d: [d.get("source_span")] if d.get("origin", "text") in ("text", "clarification") else []  # noqa: E731
+    goal_at, goal = places(read(obj)), comps(obj.get("metric"))
+    skip = list(instruction_spans(t)) + list(quoted_spans(t)) + exclusion_ranges(t)
+    pieces, pos = [], 0
+    for m in list(_CLAUSE_SPLIT.finditer(t)) + [None]:
+        end = m.start() if m else len(t)
+        pieces += _parts(t, pos, end) if t[pos:end].strip() else []
+        pos = m.end() if m else len(t)
+    out = []
+    # "under 60 days, days over the ammonia limit": the first "days" belongs to the number before it
+    own = lambda f: f.start + (m.end() if (m := re.match(r"days?\s*(?:[,;]|and\b)\s*", t[f.start:f.end], re.I)) else 0)  # noqa: E731
+    found = [(own(f), f.end, {f.comp} if f.comp else comps(f.metric)) for f in find_metrics(t, skip)]
+    found += [(m.start(), m.end(), {"Ntot", "TKN", "SNO"}) for m in _NITROGEN.finditer(t)
+              if not any(a < m.end() and m.start() < b for a, b, *_ in [*found, *skip])]
+    part = lambda x: next(((a, b) for a, b in pieces if a <= x < b), (x, x))  # noqa: E731
+    # a limit accounts for the place it was read from, not for its quantity everywhere: "under 35 days, and no ammonia violations at
+    # all" is two conditions. Where the same words stand twice, the place with the number is the limit. A reader may quote only
+    # "below 35 days": the nearest mention in that part is then what it limits
+    limits_at = []
+    for c in cons:
+        m, spots = comps(c.get("metric")), places(read(c))
+        if len(spots) > 1 and not find_numbers(t[slice(*spots[0])]):     # one limit was read from one place
+            spots = ([s for s in spots if any(f.value == c.get("value") for f in find_numbers(t[slice(*part(s[0]))]))] or spots)[:1]
+        for a, b in spots:
+            if not any(what & m and x < b and a < y for x, y, what in found):
+                near = [(x, y) for x, y, what in found if what & m and part(x) == part(a)]
+                if near:
+                    x, y = min(near, key=lambda r: (r[0] >= b, min(abs(a - r[1]), abs(r[0] - b))))
+                    a, b = min(a, x), max(b, y)
+            limits_at.append((a, b, m))
+    # a question about this mention that the user answered with a limit in the builder (clauses.apply_form)
+    held = [comps(c.get("metric")) for c in cons]
+    limits_at += [(a, b, comps(m)) for m, span in interp.get(ANSWERED) or [] if comps(m) in held for a, b in places([span])]
+    first = comps((interp.get("priority_order") or [""])[0])
+    for start, end, what in found:
+        if any(a < end and start < b for a, b in used) or any(what & m and a < end and start < b for a, b, m in limits_at) or \
+                what & goal and any(a < end and start < b for a, b in goal_at):
+            continue
+        a, b = next(((x, y) for x, y in pieces if x <= start < y), (start, end))
+        amount = bool(_WORD_AMOUNT.search(t[a:b]))
+        if not amount and not find_numbers(t[a:b]) and (_WAIVED_BEFORE.search(t[a:start]) or _WAIVED_AFTER.match(t[end:b])):
+            if not any(x < b and a < y for x, y in goal_at):    # its own part: quoted. Beside the goal it changes nothing
+                a += len(t[a:b]) - len(t[a:b].lstrip())
+                out.append((a, a + len(t[a:b].rstrip()), True))
+            continue
+        beside = [(x, y) for x, y, m in limits_at if what & m and x < b and a < y]
+        if beside:      # the same part also holds a limit on it that was read: only the words on this side of that limit are left
+            lo, hi = max([y for x, y in beside if y <= start], default=a), min([x for x, y in beside if x >= end], default=b)
+            rest = re.sub(r"\b(?:the|a|an|this|that|our|its)\s*$", "", t[lo:start]) + " " + re.sub(r"^\s*limits?\b", "", t[end:hi])
+            same = any(re.fullmatch(r"[\s(,:]*", t[end:x]) for x, y in beside)      # "the energy subtotal (aeration + pumping + mixing)"
+            if same or not (_WORD_AMOUNT.search(t[lo:hi]) or _BOUND.search(rest)):
+                continue
+        if what & first and _PRIORITY.search(t[a:b]) and not amount and not _BOUND.search(t[a:b]):     # it was read as the priority
+            continue
+        if not (cons or obj or amount):     # a comparison or a lookup decides nothing, so only a limit in words is missed there
+            continue
+        bound = amount or bool(_BOUND.search(t[a:b])) or not what & goal and bool(_CHOOSE_BY.search(t[a:b])) and \
+            not (what & shown and re.search(r"\b(?:which|what)\b", t[a:b], re.I))      # "... and which has the lowest OCI?": shown
+        if what & shown and not what & goal and not bound:     # shown because the part asks to see it, or because a condition was missed?
+            rest = "".join(" " if any(x <= i < y for x, y in [(start, end), *goal_at]) else t[i] for i in range(a, b))
+            bound = any(w not in _TO_SEE and not find_numbers(w) and not _CHOOSE_BY.fullmatch(w) for w in _words(ID_TOKEN.sub(" ", rest))) or \
+                bool(re.search(r"\bat\s+[A-Z]\d{2,3}\s+levels?\b", rest))
+        if what & shown and not bound or any(x < b and a < y for x, y in used if t[x:y] in extra_spans):
+            continue
+        a += len(t[a:b]) - len(t[a:b].lstrip())
+        b -= len(t[a:b]) - len(t[a:b].rstrip())
+        # a limit on it was read elsewhere, and this mention adds no word that could be another condition: quoted, not asked about
+        again = any(what & m for *_, m in limits_at) and all(
+            w in _TO_SEE or w in ("meet", "meets", "limits") for w in _words(ID_TOKEN.sub(" x ", t[a:start] + " " + t[end:b])))
+        out.append((a, b, bool(again or _STATES.search(t[a:b]) or _PRESENT.match(t[a:b])) and not bound))
+    return list(dict.fromkeys(out))
+
+
 def unused_parts(text: str, interp: dict, extra_spans=(), known=()) -> list[str]:
     """The parts of the question from which nothing was read, in order. An answer that runs quotes them, so no part is
     passed over in silence: background ("The effluent colour is clear. Which scenario ..."), or a condition that the checks
@@ -415,12 +542,16 @@ def unused_parts(text: str, interp: dict, extra_spans=(), known=()) -> list[str]
         if i >= 0:
             rng.append((i, i + len(k)))
     out, pos = [], 0
+    background = [(a, b) for a, b, said in unused_quantities(t, interp, extra_spans) if said and not any(k and k in t[a:b] for k in known)]
     unread = lambda a, b: any(m.group(0).lower() not in _PLAIN and not find_numbers(m.group(0))  # noqa: E731
                               and not any(x < m.end() + a and m.start() + a < y for x, y in rng)
                               for m in re.finditer(r"[A-Za-z][A-Za-z'-]+", t[a:b]))
     for m in list(_CLAUSE_SPLIT.finditer(t)) + [None]:
         end = m.start() if m else len(t)
         for lo, hi in _parts(t, pos, end) if t[pos:end].strip() else ():
+            if any(lo <= a and b <= hi for a, b in background):
+                out.append(t[lo:hi])
+                continue
             if not unread(lo, hi):
                 continue
             hits = [(x, y) for x, y in rng if x < hi and lo < y]

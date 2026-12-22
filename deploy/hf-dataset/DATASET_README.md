@@ -29,7 +29,7 @@ results below. Answers with an untraced number are rejected before they are show
 | `questions/dataset_dev.json` | The 40 development questions with their accepted answers. |
 | `results/` | Development and held-out results for ProcessGuard, the same models answering alone, the structured-output probe and the freeze manifest that fixed the model, prompts and scoring before the held-out run. |
 
-The held-out questions file is not included here; its hash is in the freeze manifest.
+The held-out questions file is not included here; its hash is in the freeze manifest. It is public, with its answers, in the GitHub repository.
 
 ## How the simulations were made
 
@@ -43,4 +43,5 @@ The held-out questions file is not included here; its hash is in the freeze mani
 - Simulation only. Not for operating a real plant.
 - One influent file and one plant layout. Other plants need their own runs, built into a catalogue the same way.
 - 1-minute solver convergence has not been established; only 1- and 15-minute steps were run.
-- The development set was used to tune the rules, so the held-out results are the fair measure.
+- The development set was used to tune the rules, so its numbers are optimistic. The held-out questions were unseen when run once
+  on Dec 17, on earlier code, and were written by the AI assistant that also tuned the prompts. They are not independent validation.

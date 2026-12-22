@@ -11,7 +11,7 @@ Four different versions are spoken of in this document. A result belongs only to
 |---|---|---|
 | **Live demo** (Hugging Face Space, https://kadaru-processguard.hf.space) | built from `9db056b`; Space revision `e9a80c7` | What a visitor uses today. It has none of the fixes made after `9db056b` |
 | **Public GitHub** (`main`) | `9d35b6e` | What a reader of the repository sees. It was never deployed |
-| **Local candidate** (branch `final-submission`) | code `2aa6c71`, then documentation only | Not pushed and not deployed. Neither are the earlier local versions `821fc9f` (branch `hardening`), `53884d4`, `9a7b9a6`, `99c7fff`, `7117ee3` and `31e336c` |
+| **Local candidate** (branch `final-submission`) | code `2aa6c71`, then documents, app text, the release check, and three more fixes (dropped conditions and a page that could get stuck, below) | Not pushed and not deployed. Neither are the earlier local versions `821fc9f` (branch `hardening`), `53884d4`, `9a7b9a6`, `99c7fff`, `7117ee3` and `31e336c` |
 | **Historical results** | the code named with each result: `b13f1f9`, `50cbb09`, `3b930f2` and the practice runs | Recorded once and never rerun. They describe that older code, not the live demo as such and not the local candidate |
 
 - **How it was checked:** `git ls-remote origin` for GitHub, and the Space's public API for its revision. The files of that
@@ -25,7 +25,34 @@ Four different versions are spoken of in this document. A result belongs only to
 
 Each set was run on the code named, and its numbers are not mixed with any other set's.
 
+### Status of the evaluation sets
+
+**No genuinely unseen evaluation set exists today.** Every set has been run and its results read. A new claim about unseen questions would need
+new questions, kept private until they are run.
+
+**What is public:**
+- **On public GitHub `main` (`9d35b6e`), questions and answers:** the 60, the 50, the 80, the 40 development and the 41 practice questions.
+- **Added by this version of the repository:** the 72 questions, their data and answers. This version was not yet published when this was written (Dec 22, 2026); if you are reading this on GitHub, they are public too.
+
+| Set | State at its first run | Who wrote it | Used in development since? |
+|---|---|---|---|
+| Held-out, 60 (`evals/m4/dataset_heldout.json`) | Unseen; Dec 17, on `b13f1f9` | The AI assistant that also tuned the prompts | Yes: one miss led to a safeguard |
+| Challenge, 50 (`evals/byo/questions.json`) | Frozen first; Dec 20, freeze `50cbb09` | C01 to C42: the author of ProcessGuard's code; C43 to C50: the project's owner (`evals/byo/METHOD.md`) | Not traced here; treat it as seen |
+| Sealed, 80 (`evals/byo2/set/sealed.json`) | Sealed by hash; Dec 21, on `3b930f2` | Not documented | Yes: its misses set the goals of the Dec 21 work |
+| Blind, 72 (`evals/blind72/questions.json`) | Unopened until the freeze commit; Dec 22, first run on `a2df433` | A separate AI instance, from a brief by the AI assistant that made the fixes | Yes: its misses were fixed, and 7 questions became regression tests |
+| Development, 40, and practice, 41 | Seen while developing | Not covered here | Yes |
+
+- **None is independent validation.** No outside party has evaluated this project.
+- **Who wrote the 80 and who judged them are two different things.** No record says who wrote the questions. The judge is recorded: both judgment
+  files name "Claude (Thread Claude), by reading each stored output after the single run". Claude judged 25 of the 80 rules-only answers and
+  31 of the 80 DeepSeek answers, with a written entry for each; the scoring script settled the rest. No human or outside judge is recorded.
+- **The brief for the 72** was written after its author had found the negation defect ("must not go above 30 days" read as "above"), so that
+  author had an interest in the result. It asked for positive and negative phrasing and did not mention the defect.
+- **Order of events:** it rests on this repository's commits and local logs. No outside party timestamped it.
+
 ### 1. Held-out set: 60 questions, built-in runs, run once (Dec 17, freeze b13f1f9)
+
+Unseen at the time of that run, on code earlier than today's. Written by the AI assistant that also tuned the prompts.
 
 - **DeepSeek inside ProcessGuard:**
   - 53 of 60 right overall.
@@ -44,9 +71,11 @@ Each set was run on the code named, and its numbers are not mixed with any other
 - **DeepSeek:** 32 of 50.
 - **Source:** `evals/byo2/RESULTS.md`, and the challenge-set commits af27f81 and 607a3c4.
 
-### 3. Sealed fresh set: 80 questions, uploaded runs, run once per reader (Dec 21, freeze a10de70, code 3b930f2)
+### 3. Sealed set: 80 questions, uploaded runs, run once per reader (Dec 21, freeze a10de70, code 3b930f2)
 
-This is the independent test. It was run once per reader before the sprint and is never rerun or used for tuning.
+Sealed by hash and run once per reader, on a version earlier than today's. Who wrote the questions is not documented; the answers that needed reading were judged by Claude, an AI model, for
+both readers ([details](#status-of-the-evaluation-sets)). Its results were then used in
+development: the misses set the goals of the Dec 21 sprint, which worked on the practice set below. It has not been rerun.
 
 | Measure | Rules-only | DeepSeek |
 |---|---|---|
@@ -65,7 +94,7 @@ Sources:
 
 ### 4. Practice set: 41 questions, uploaded runs, seen while fixing (Dec 21)
 
-These are development numbers, not independent ones.
+These are development numbers. Their judgment files do not record who judged the answers.
 
 | Run | Code | Right behavior | Fully right | Hard misses | False acceptance | Cost |
 |---|---|---|---|---|---|---|
@@ -111,15 +140,39 @@ Notes:
 
 ### 6. Blind set: 72 questions, built-in and uploaded runs, rules-only (Dec 22, freeze a2df433)
 
-- **First run, once per version:** 57 of 72 fully right on `a2df433`, 52 on `9db056b` (live demo), 51 on `886607e`.
+- **First run, once per version:** 57 of 72 fully right on `a2df433`, before the fixes that followed, 52 on `9db056b` (live demo), 51 on `886607e`.
 - **Wrong best scenario:** 0, 3 and 2. **Wrong passing set:** 0, 3 and 2.
 - **Development rerun** after the misses were read and fixed (`2aa6c71`): 64 of 72. Not a blind number.
-- **Independence:** written by a separate instance of an AI model of the same family that helped write the code. Blind, not independent.
+- **Authorship:** a separate instance of an AI model of the same family that helped write the code, working from a brief by an interested
+  author ([status of the sets](#status-of-the-evaluation-sets)). Not independent.
+- **No longer unseen:** the misses informed later development, so no later score on this set is evidence about new questions.
 - **Source:** `evals/blind72/RESULTS.md`, `evals/blind72/results/`.
 
 **A defect this audit found in the live demo and on GitHub.** "Ammonia violations must not go above 30 days" ran as "above 30 days" with
 the rules-only reader and recommended S075, which breaks the limit. "Excluding S075" could still answer S075. The validator did not
 catch either reading, whichever reader made it. Whether DeepSeek misreads such wording was not measured. Fixed in `a2df433`.
+
+**A second defect, found after that audit, in every version up to `2aa6c71`.** "Ammonia violations under a month, lowest aeration energy" has no
+digit, and every word in it is known. No limit was read, no check noticed, and the answer recommended S075, which has 342 violation days,
+without a word about the month. Reproduced with the rules-only reader on `9db056b` (live demo code), `9d35b6e` (GitHub) and `2aa6c71`. The
+validator had the same gap for both readers; whether DeepSeek leaves such a limit unread was not measured. Now each mention of a quantity
+must be used by a limit, a goal, a lookup or a question, or the part is asked about (`unused_quantities` in `processguard/completeness.py`).
+
+**The first version of that fix had its own gap, found in review.** It let one limit account for its quantity everywhere, so "ammonia violations at
+most 35 days, lowest aeration energy, and no ammonia violations at all" ran with the 35 days only (so do all the versions above). A limit now accounts only for the
+place it was read from. A second mention is a limit of its own, a question, or, when it is only background or set aside ("ignore ammonia otherwise"), quoted.
+
+- **How it was measured:** two sets of generated phrasings, written by the author of the fix and used while fixing, so they show the gap is closed for
+  these forms, not for all wording. In both, an answer that quotes the condition as unused counts as "without it".
+  - One limit, 1,015 phrasings: 254 ran without it on `2aa6c71`, 0 now. 315 ran with it, as before; 700 are asked about (446 before).
+  - Two limits on one quantity, 435 phrasings: 105 ran without the second on `2aa6c71`, 0 now. 135 ran with both, as before; 300 are asked about (195 before).
+- **What it cost:** two of the project's own test questions that used to run are now asked about. One of them had been running with its limit
+  dropped ("an ammonia limit of 40 violation days"), the other answered only the first of two goals. Two explanation sentences, sent as if
+  they were questions, are asked about too. The other results below did not change.
+
+**A page that could get stuck.** After an answer or a confirmation, the server could close the page's event stream before its worker had started, on a busy
+machine. The page then kept saying "waiting for your answer" until it was reloaded; no result was wrong. Found when a browser test failed under load. The code of the
+live demo (`9db056b`) has the same gap. The stream now ends only when no work is queued or running for that analysis.
 
 ## Tests
 
@@ -139,8 +192,10 @@ and numpy installed (as in CI):
 | `7117ee3`, Dec 21 | fresh clone, Linux container; one more test skips inside a container | 1002 | 7 | 0 |
 | `821fc9f`, Dec 22 | fresh clone, macOS | 1018 | 6 | 0 |
 | `821fc9f`, Dec 22 | fresh clone, Linux container; one more test skips inside a container | 1017 | 7 | 0 |
-| `2aa6c71`, Dec 22, the local candidate; four groups of files side by side | fresh clone, macOS | 1042 | 6 | 0 |
+| `2aa6c71`, Dec 22; four groups of files side by side | fresh clone, macOS | 1042 | 6 | 0 |
 | `2aa6c71`, Dec 22; four groups of files side by side | the committed files, Linux container | 1041 | 7 | 0 |
+| The version after `2aa6c71`, Dec 22, before it was committed; four groups | working folder, macOS | 1173 | 6 | 0 |
+| The same; one more test skips inside a container | the same files, Linux containers (arm64, and x86-64 under emulation) | 1172 | 7 | 0 |
 
 The 48 tests added by `8361096` cover the Dec 21 changes: no ranking the question did not ask for (explanation, report and
 "All metrics" table), the two report formats, a builder answer that closes the question it answers, and cost and
@@ -169,6 +224,9 @@ or refused, the units of MP, SP and EC, every registered unit, and the fixed exp
 Browser tests on `821fc9f`: 26 of 26 passed on macOS (Chromium). The production build passes on macOS and in a Linux
 container (node 22).
 
+The 131 tests added after `2aa6c71`: 11 for conditions that no limit uses (`tests/test_unused_quantities.py`; one of them runs 168 phrasings),
+4 for the event stream (`tests/test_event_stream.py`) and 116 for the release check (`tests/test_publish_check.py`). Browser tests on that version: 26 of 26 passed on macOS (Chromium).
+
 **Test order:** `test_byo_verification.py` and `test_m4_boundaries.py` each import a different module named `freeze`. Run
 alone together in one process, one test fails; this is so on `9db056b` too. In the normal order, as CI runs it, all pass.
 
@@ -186,7 +244,8 @@ Dec 22 in scratch copies with the same fixtures:
 | `fbbaecd` | 58 of 60 | R26, R35 | 2 | 0 of 80 |
 | `31e336c` | 58 of 60 | R26, R35 | 3 | 0 of 80 |
 | `821fc9f` | 58 of 60 | R26, R35 | 3 | 0 of 80 |
-| `2aa6c71` (local candidate) | 58 of 60 | not listed again | 3 | 0 of 80 |
+| `2aa6c71` | 58 of 60 | not listed again | 3 | 0 of 80 |
+| The version after it (local candidate) | 58 of 60 | R26, R35 | 3 | 0 of 80 |
 
 - **The gate asks for 60 of 60, so it does not pass on any of these versions.** The other eight gates pass on all of them.
 - **R15** ("... ammonia is my top priority") was asked about instead of answered. `fbbaecd` answers it again.

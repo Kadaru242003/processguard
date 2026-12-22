@@ -1,15 +1,18 @@
 # ProcessGuard results on one page
 
-**60 unseen questions, run once: DeepSeek alone wrote 20 numbers nobody can check. Inside ProcessGuard it wrote none, and 53 of 60 answers were right.**
+**60 questions, unseen when run once on Dec 17: DeepSeek alone wrote 20 numbers nobody can check. Inside ProcessGuard it wrote none, and 53 of 60 answers were right.**
 
 With the same data, the same model picked the right best scenario 6 of 15 times on its own and 14 of 15 times inside
 ProcessGuard.
+
+The run used earlier code (`b13f1f9`). The questions were written by the AI assistant that also tuned the prompts. They are public
+now, with their answers, and no unseen evaluation set exists today: [status of each set](FINAL_EVIDENCE.md#status-of-the-evaluation-sets).
 
 ProcessGuard answers plain-language questions about simulated wastewater aeration strategies (stored BSM2 runs).
 A model reads the question and phrases the answer; code validates the request, computes every outcome and builds
 every number as a claim with its source file, JSON path and SHA-256; a verifier checks the answer before it is shown.
 
-## Held-out set, 60 unseen questions, run once
+## Held-out set, 60 questions, unseen until their one run
 
 Hash committed Dec 14, 2026, before any prompt tuning or model call. Locked by code until the model, prompts and
 scoring were frozen and committed (Dec 17, commit `b13f1f9`), then run once. Reported as measured.
