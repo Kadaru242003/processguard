@@ -79,7 +79,7 @@ Per-question results for both readers: [evals/byo2/RESULTS.md](evals/byo2/RESULT
    ```
    python3.11 tools/try_it.py
    ```
-   These are the same five questions as the judge tour. It shows an instruction hidden in a question failing to
+   These are the same six questions as the judge tour. It shows an instruction hidden in a question failing to
    change the winner, an aeration level outside the three stored runs being declined, a permit-compliance ask not
    being certified, and a phosphorus limit (not in the stored runs) being declined by name instead of dropped.
 3. Rerun the evidence: `python3.11 -m pytest tests` (the full suite) and
@@ -121,7 +121,7 @@ the source file and its SHA-256, the JSON path and the simulation runs it came f
 
 ![The judge tour: five one-click questions, each built to break one promise](docs/img/screen-tour.png)
 
-*The judge tour at /tour runs five questions in about two minutes; `python3.11 tools/try_it.py` runs the same five
+*The judge tour at /tour runs six questions in about two minutes; `python3.11 tools/try_it.py` runs the same six
 offline.*
 
 ## Why it exists

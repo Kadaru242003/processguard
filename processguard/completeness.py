@@ -161,6 +161,8 @@ _NUMW = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
 _ALSO_COVERED = [
     # a timestep ("15-minute", "at 1 minute"): the configuration rules decide it
     re.compile(r"\b(?:\d+(?:\.\d+)?|one|fifteen)[- ]?min(?:ute)?s?\b", re.I),
+    # a configuration by its id, and a stored scenario by its label
+    re.compile(r"\b(?:ref|pkg)_(?:1|15)min\b|\b(?:0\.75|1|1\.00?|1\.25)\s*(?:x|×)\s*aeration\b", re.I),
     # a count of scenarios ("the three", "which one", "top 3", "six runs")
     re.compile(rf"\b(?:the|which|each|any|every|all|these|those|top|of)\s+(?:{_NUMW}|\d+)\b", re.I),
     re.compile(rf"\b(?:{_NUMW}|\d+)\s+(?:\w+\s+)?(?:scenarios|runs|options|levels|ones|cases)\b", re.I),

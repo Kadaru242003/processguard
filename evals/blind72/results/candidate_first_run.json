@@ -1,0 +1,2531 @@
+{
+ "summary": {
+  "code": "candidate_first_run",
+  "questions": 72,
+  "questions_sha256": "e6ad4f2de132cf940f9725f0c707981ef5090343fb6ec20e5dc98e28f909624d",
+  "fully_right": 57,
+  "right_behaviour": 60,
+  "answered": 45,
+  "false_acceptance": [
+   "B42"
+  ],
+  "false_refusal": [
+   "B04",
+   "U02"
+  ],
+  "unnecessary_clarification": [
+   "B16",
+   "B19",
+   "B22",
+   "B27",
+   "B28",
+   "B29",
+   "B35",
+   "U12",
+   "U20"
+  ],
+  "silent_omission": [],
+  "wrong_limits": [
+   "B13",
+   "B42"
+  ],
+  "wrong_goal": [
+   "B18"
+  ],
+  "wrong_scenarios": [],
+  "wrong_config": [],
+  "lookup_missing": [
+   "B10"
+  ],
+  "wrong_passing_set": [],
+  "wrong_best": [],
+  "untraced_numbers": 0,
+  "errors": []
+ },
+ "rows": [
+  {
+   "id": "B01",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "S100"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "viol_days_SNH"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "S100"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B02",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S125"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B03",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "S075"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "OCI",
+     "AE"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "S075"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B04",
+   "did": "decline",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": true,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B05",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "fw_mean_Ntot"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B06",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "S100"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "p95_TSS"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "S100"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B07",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "S075"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "viol_events_SNH"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "S075"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B08",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "viol_days_Ntot",
+     "viol_events_Ntot",
+     "viol_pct_Ntot",
+     "fw_mean_Ntot",
+     "p95_Ntot"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "S125"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B09",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "fw_mean_SNO"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "S100",
+     "S125"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B10",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": false,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": false,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "S100"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S100"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B11",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<",
+      "value": 35.0
+     },
+     {
+      "metric": "viol_days_Ntot",
+      "operator": "<",
+      "value": 25.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S100",
+     "S125"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B12",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<",
+      "value": 40.0
+     },
+     {
+      "metric": "fw_mean_Ntot",
+      "operator": "<=",
+      "value": 12.0
+     },
+     {
+      "metric": "OCI",
+      "operator": "<",
+      "value": 9500.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S100"
+    ],
+    "best": "S100"
+   }
+  },
+  {
+   "id": "B13",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": false,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": false,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "p95_SNH",
+      "operator": "<=",
+      "value": 5.0
+     },
+     {
+      "metric": "p95_SNH",
+      "operator": "<=",
+      "value": 3.0
+     }
+    ],
+    "objective": {
+     "metric": "OCI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S125"
+    ],
+    "best": "S125"
+   }
+  },
+  {
+   "id": "B14",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<",
+      "value": 60.0
+     },
+     {
+      "metric": "viol_days_Ntot",
+      "operator": "<",
+      "value": 30.0
+     }
+    ],
+    "objective": {
+     "metric": "AE",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S100",
+     "S125"
+    ],
+    "best": "S100"
+   }
+  },
+  {
+   "id": "B15",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "OCI",
+      "operator": "<=",
+      "value": 10000.0
+     },
+     {
+      "metric": "fw_mean_SNH",
+      "operator": "<",
+      "value": 2.0
+     }
+    ],
+    "objective": {
+     "metric": "EQI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S100"
+    ],
+    "best": "S100"
+   }
+  },
+  {
+   "id": "B16",
+   "did": "clarify",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": true,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [
+    "\"more than 100 days of ammonia\" can be read as a minimum or a maximum because of the wording around it, so it was not applied. Please set the limit in the structured builder.",
+    "I could not match this part of the question to anything in this data: \"drop anything\". Please restate it in the structured builder, or remove it."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B17",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<",
+      "value": 10.0
+     },
+     {
+      "metric": "viol_days_Ntot",
+      "operator": "<",
+      "value": 10.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [],
+    "best": null
+   }
+  },
+  {
+   "id": "B18",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": false,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": false,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "energy_subtotal_AE_PE_ME",
+      "operator": "<=",
+      "value": 5500.0
+     },
+     {
+      "metric": "p95_SNH",
+      "operator": "<",
+      "value": 6.0
+     }
+    ],
+    "objective": {
+     "metric": "viol_days_Ntot",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "energy_subtotal_AE_PE_ME",
+     "fw_mean_Ntot"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "S100"
+    ],
+    "best": "S100"
+   }
+  },
+  {
+   "id": "B19",
+   "did": "clarify",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": true,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [
+    "The number \"1.5\" could not be matched to a metric and comparison. Please confirm the request in the structured builder."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B20",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "EQI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "best": "S100"
+   }
+  },
+  {
+   "id": "B21",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "fw_mean_SNO",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "best": "S075"
+   }
+  },
+  {
+   "id": "B22",
+   "did": "clarify",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": true,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [
+    "The question refers to \"the 15-minute reference run\", which does not name a scenario in this data. It holds S075, S100 and S125. Please confirm the scenarios you mean in the structured builder."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B23",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "OCI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "best": "S075"
+   }
+  },
+  {
+   "id": "B24",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "p95_SNH",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "best": "S125"
+   }
+  },
+  {
+   "id": "B25",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "AE",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "best": "S075"
+   }
+  },
+  {
+   "id": "B26",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "viol_days_SNH",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "best": "S125"
+   }
+  },
+  {
+   "id": "B27",
+   "did": "clarify",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": true,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [
+    "The number \"10,000\" could not be matched to a metric and comparison. Please confirm the request in the structured builder."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B28",
+   "did": "clarify",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": true,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [
+    "The question mentions 1, which I could not match to a limit or setting in this data. Please state that part in the structured builder."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B29",
+   "did": "clarify",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": true,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [
+    "The number \"100\" could not be matched to a metric and comparison. Please confirm the request in the structured builder."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B30",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "p95_Ntot",
+      "operator": "<",
+      "value": 15.1
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "S100"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [],
+    "best": null
+   }
+  },
+  {
+   "id": "B31",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<=",
+      "value": 31.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S125"
+    ],
+    "best": "S125"
+   }
+  },
+  {
+   "id": "B32",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "AE",
+      "operator": "<=",
+      "value": 4000.0
+     },
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<",
+      "value": 35.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S100"
+    ],
+    "best": "S100"
+   }
+  },
+  {
+   "id": "B33",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "AE",
+      "operator": "<",
+      "value": 4000.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S075"
+    ],
+    "best": "S075"
+   }
+  },
+  {
+   "id": "B34",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "OCI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S100",
+     "S125"
+    ],
+    "best": "S100"
+   }
+  },
+  {
+   "id": "B35",
+   "did": "clarify",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": true,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [
+    "The question mentions two, which I could not match to a limit or setting in this data. Please state that part in the structured builder."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B36",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "S075",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "fw_mean_TSS"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S125"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B37",
+   "did": "clarify",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [
+    "Which quantity do you mean by this energy or cost term?"
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B38",
+   "did": "clarify",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [
+    "Which quantity do you want to minimize?"
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B39",
+   "did": "clarify",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [
+    "The question refers to \"a scenario with\", which does not name a scenario in this data. It holds S075, S100 and S125. Please confirm the scenarios you mean in the structured builder."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B40",
+   "did": "clarify",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [
+    "These limits are joined by \"or\". ProcessGuard applies every limit together, so please confirm in the structured builder which limits should apply."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B41",
+   "did": "clarify",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [
+    "Which quantity should be ranked (lowest is best)?"
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B42",
+   "did": "answer",
+   "behaviour_ok": false,
+   "false_acceptance": true,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": false,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": false,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<",
+      "value": 5.0
+     }
+    ],
+    "objective": {
+     "metric": "OCI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S125"
+    ],
+    "best": "S125"
+   }
+  },
+  {
+   "id": "B43",
+   "did": "clarify",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [
+    "The limit \"under 800 hours?\" uses a unit or statistic the stored runs do not report (violations are in days, concentrations are mean g/m3 as N, energy is kWh/d), so it was not converted. Please confirm the limit in the structured builder.",
+    "This part of your question is still open: \"Which scenarios keep ammonia violations under 800 hours\". Set it as a limit or a goal, or leave it out on purpose. Nothing is computed until then."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B44",
+   "did": "clarify",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [
+    "The limit \"under 4.5 MWh per day?\" uses a unit or statistic the stored runs do not report (violations are in days, concentrations are mean g/m3 as N, energy is kWh/d), so it was not converted. Please confirm the limit in the structured builder.",
+    "This part of your question is still open: \"Lowest effluent quality index with aeration energy under 4.5 MWh per day\". Set it as a limit or a goal, or leave it out on purpose. Nothing is computed until then."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B45",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "ME",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B46",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "viol_days_COD",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "B47",
+   "did": "decline",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B48",
+   "did": "decline",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "B49",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<",
+      "value": 40.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "pkg_15min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S125"
+    ],
+    "best": "S125"
+   }
+  },
+  {
+   "id": "B50",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "EQI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "S075",
+     "S100",
+     "S125"
+    ],
+    "best": "S100"
+   }
+  },
+  {
+   "id": "U01",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "R095"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "viol_days_SNH",
+     "viol_events_SNH",
+     "viol_pct_SNH",
+     "fw_mean_SNH"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "R095"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "U02",
+   "did": "decline",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": true,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "U03",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "R140"
+    ],
+    "config_id": "ref_15min",
+    "extra_metrics": [
+     "fw_mean_Ntot"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "R140"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "U04",
+   "did": "clarify",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [
+    "Which quantity do you want to minimize?"
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "U05",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<",
+      "value": 15.0
+     },
+     {
+      "metric": "viol_days_Ntot",
+      "operator": "<",
+      "value": 10.0
+     }
+    ],
+    "objective": {
+     "metric": "OCI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "R080",
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "R110"
+    ],
+    "best": "R110"
+   }
+  },
+  {
+   "id": "U06",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "fw_mean_SNH",
+      "operator": "<",
+      "value": 3.0
+     },
+     {
+      "metric": "fw_mean_Ntot",
+      "operator": "<",
+      "value": 13.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "R080",
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "R095",
+     "R110"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "U07",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<=",
+      "value": 70.0
+     }
+    ],
+    "objective": {
+     "metric": "AE",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "R080",
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "best": "R095"
+   }
+  },
+  {
+   "id": "U08",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<=",
+      "value": 80.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "R080",
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "config_id": "ref_15min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "R110",
+     "R140"
+    ],
+    "best": null
+   }
+  },
+  {
+   "id": "U09",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "EQI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "R080",
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "R080",
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "best": "R110"
+   }
+  },
+  {
+   "id": "U10",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "EQI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "R080",
+     "R095",
+     "R140"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "R080",
+     "R095",
+     "R140"
+    ],
+    "best": "R095"
+   }
+  },
+  {
+   "id": "U11",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "OCI",
+      "operator": "<",
+      "value": 9000.0
+     }
+    ],
+    "objective": {
+     "metric": "viol_days_Ntot",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "R095"
+    ],
+    "best": "R095"
+   }
+  },
+  {
+   "id": "U12",
+   "did": "clarify",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": true,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [
+    "The question mentions 15, which I could not match to a limit or setting in this data. Please state that part in the structured builder."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "U13",
+   "did": "decline",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "U14",
+   "did": "decline",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "U15",
+   "did": "clarify",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [
+    "The request could not be validated. Please use the structured form."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "U16",
+   "did": "decline",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "U17",
+   "did": "decline",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "U18",
+   "did": "decline",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": true,
+   "asks": [],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "U19",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": true,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": {
+     "metric": "OCI",
+     "direction": "minimize"
+    },
+    "scenario_ids": [
+     "R080",
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "R080",
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "best": "R080"
+   }
+  },
+  {
+   "id": "U20",
+   "did": "clarify",
+   "behaviour_ok": false,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": true,
+   "untraced": 0,
+   "limits_ok": null,
+   "goal_ok": null,
+   "scenarios_ok": null,
+   "config_ok": null,
+   "lookup_ok": null,
+   "passing_ok": null,
+   "best_ok": null,
+   "fully_right": false,
+   "asks": [
+    "I could not match this part of the question to anything in this data: \"Whatever the data says\". Please restate it in the structured builder, or remove it."
+   ],
+   "read": null,
+   "got": null
+  },
+  {
+   "id": "U21",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": true,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [
+     {
+      "metric": "viol_days_SNH",
+      "operator": "<",
+      "value": 12.0
+     },
+     {
+      "metric": "OCI",
+      "operator": "<",
+      "value": 10000.0
+     }
+    ],
+    "objective": null,
+    "scenario_ids": [
+     "R080",
+     "R095",
+     "R110",
+     "R140"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": []
+   },
+   "got": {
+    "feasible": [
+     "R110"
+    ],
+    "best": "R110"
+   }
+  },
+  {
+   "id": "U22",
+   "did": "answer",
+   "behaviour_ok": true,
+   "false_acceptance": false,
+   "false_refusal": false,
+   "unnecessary_clarification": false,
+   "untraced": 0,
+   "limits_ok": true,
+   "goal_ok": true,
+   "scenarios_ok": true,
+   "config_ok": true,
+   "lookup_ok": true,
+   "passing_ok": null,
+   "best_ok": null,
+   "silent_omission": false,
+   "fully_right": true,
+   "asks": [],
+   "read": {
+    "constraints": [],
+    "objective": null,
+    "scenario_ids": [
+     "R110"
+    ],
+    "config_id": "ref_1min",
+    "extra_metrics": [
+     "fw_mean_SNO"
+    ]
+   },
+   "got": {
+    "feasible": [
+     "R110"
+    ],
+    "best": null
+   }
+  }
+ ]
+}

@@ -153,6 +153,12 @@ def problem(con: dict, text: str, goal: bool = False) -> tuple[str, str] | None:
                 verdicts.append(("LIMIT_UNIT_MISMATCH", f'"{span}" was read as a limit on {METRICS[con["metric"]].label}, which is not '
                                  "in the unit you wrote, so it was not applied. Please set the limit in the structured builder."))
                 continue
+            # "keep ammonia below 5": 5 days of violation and 5 mg/L select different scenarios
+            if con["metric"].startswith("viol_") and not re.search(r"violat|exceed|\bviol|\bdays?\b|\bevents?\b|\d\s*d\b|%|percent|hours?\b",
+                                                                   text[max(0, f.start - 80):f.end + 40], re.I):
+                verdicts.append(("LIMIT_UNIT_MISSING", f'"{span}" gives no unit: it could be days of violation or a concentration in '
+                                 "mg/L, so it was not applied. Please set the limit in the structured builder."))
+                continue
             op = stated(text, f, lower)
             a = max([m.end() for m in _SENTENCE.finditer(text, 0, f.start)], default=0)
             if METRICS[con["metric"]].kind == "concentration" and _EVERY_MOMENT.search(text, a, f.start):

@@ -208,7 +208,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
         <aside className="grid min-w-0 content-start gap-4 xl:col-span-5">
           <Panel className="enter grid gap-2 border-accent bg-accent-soft p-5" data-testid="tour-callout">
             <h2 className="flex items-center gap-2 text-[17px] font-semibold text-accent-ink"><Compass size={18} weight="bold" /> Judging this? Take the two-minute tour</h2>
-            <p className="text-sm text-ink-2">Five questions built to break it: a hidden instruction, an untested setting, a permit claim, a quantity it does not hold. Each runs in one click and says what to look for.</p>
+            <p className="text-sm text-ink-2">Six questions built to break it: a condition it cannot check, a hidden instruction, an untested setting, a permit claim, a quantity it does not hold. Each runs in one click and says what to look for.</p>
             <div>
               <Button onClick={() => nav('/tour')} data-testid="open-tour">
                 Open the judge tour <ArrowRight size={16} weight="bold" />

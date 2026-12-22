@@ -608,6 +608,12 @@ def _r11_statistics(text, kept, obj, unsupported, clar):
         comp = _component(item["metric"])
         near = [m for m in mentions_near(text, item.get("source_span") or "", mentions) if m.comp == comp] \
             if comp and item.get("origin", "text") == "text" else []
+        # Dec 22: "at most 5 days of ammonia violation and a 95th percentile ammonia of 3 mg/L": a violation limit is changed
+        # only by a statistic inside its own words, never by the next limit's
+        span = item.get("source_span") or ""
+        if item["metric"].startswith("viol_") and re.search(r"violat|exceed|\bviol\b|\bdays?\b", span, re.I):
+            i = text.find(span)
+            near = [m for m in near if m.start < i + len(span) and i < m.end]
         if not near:
             return item
         m = near[0]

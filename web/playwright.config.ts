@@ -6,15 +6,17 @@ import { join } from 'node:path'
 // Each run starts the real Python API (mock model, stdlib only) on a fresh, throwaway data directory,
 // serving the production build in web/dist. Nothing is deployed; the server binds 127.0.0.1 only.
 const dataDir = mkdtempSync(join(tmpdir(), 'pg-e2e-'))
-const PORT = 8799
+// Shards can run side by side, each with its own server, data and port: tools/browser_tests.sh
+const PORT = Number(process.env.PG_E2E_PORT ?? 8799)
 
 export default defineConfig({
   testDir: './e2e',
+  outputDir: `test-results/${PORT}`,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
-  reporter: [['list'], ['json', { outputFile: '../evals/results/playwright.json' }]],
+  reporter: [['list'], ['json', { outputFile: process.env.PG_E2E_JSON ?? '../evals/results/playwright.json' }]],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     viewport: { width: 1440, height: 900 },

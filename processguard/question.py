@@ -278,6 +278,18 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
             interp["scenario_ids"] = rest
             notes.append({"code": "SCENARIOS_LEFT_OUT", "message": ", ".join(i for i in ids if i not in rest)})
 
+    # Dec 22: "the 1.25x aeration case" is a stored scenario by its label; calling it "not simulated" is wrong. The user confirms the id
+    labels = {"0.75": "S075", "1": "S100", "1.0": "S100", "1.00": "S100", "1.25": "S125"}
+    for u in list(unsupported):
+        m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:x|×)\s*aeration", (u.get("source_span") or "").strip(), re.I)
+        if m and u.get("code") == "UNSIMULATED_SETTING" and labels.get(m.group(1)) in ids:
+            unsupported.remove(u)
+            if not (isinstance(sel, dict) and sel.get("scenario_ids") == "form"):
+                clar.append({"field": "form", "options": [], "source_span": u["source_span"], "pending": {"kind": "scenarios",
+                             "named": [labels[m.group(1)]], "would_run": list(ids)},
+                             "question": f'"{u["source_span"]}" is scenario {labels[m.group(1)]}. Please select it in the structured builder.'})
+                notes.append({"code": "SCENARIO_BY_LABEL", "message": labels[m.group(1)]})
+
     # metrics the question names, outside instructions, quotes and parts already declined
     found = [f for f in find_metrics(text, skip) if not any(a <= f.start < b for a, b in unsup_ranges)]
     cons = interp.get("constraints") or []
@@ -321,6 +333,12 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
         if whole and all(f.metric == obj.get("metric") for f in whole):
             fs = whole
             obj = interp["objective"] = {**obj, "source_span": text[i:max(f.end for f in whole)]}
+        # Dec 22: "the lowest mean total nitrogen" names one stored quantity; a reader's other choice (violation days) is not it
+        said = {f.metric for f in fs}
+        if len(said) == 1 and None not in said and obj.get("metric") not in said and dataset_context.has_metric(next(iter(said))) \
+                and METRICS[next(iter(said))].direction is not None:
+            notes.append({"code": "GOAL_CORRECTED", "message": f"{obj.get('metric')} -> {next(iter(said))}"})
+            obj = interp["objective"] = {**obj, "metric": next(iter(said))}
         if fs and all(f.metric is None for f in fs) and fs[0].comp and len(component_options(fs[0].comp)) > 1:
             opts = component_options(fs[0].comp)
             clar = [c for c in clar if c.get("question") not in GENERIC_OBJECTIVE_QUESTIONS]
@@ -442,7 +460,15 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
     # Dec 22: "compare S075 and S125 on methane production": a quantity outside the standard table is shown, not passed over
     from .planner import STANDARD_METRICS
     unusual = any(f.metric not in STANDARD_METRICS for f in held) and re.search(r"\bcompar\w*", blank, re.I)
-    lookup = bool(held or vague) and (bool(LOOKUP_CUE.search(blank)) or bool(rank_metric) or bool(unusual))
+    # "Methane production for S100 in kg CH4/d?": naming quantities and nothing to choose, limit or compare is a lookup
+    # (only when nothing else is written: "S100 beats S125 on OCI, right?" is not one)
+    rest = blank
+    for f in held:
+        rest = rest[:f.start] + " " * (f.end - f.start) + rest[f.end:]
+    bare = not obj and not cons and not pairs and not vague and all(
+        w.lower() in ("and", "for", "of", "in", "the", "term", "scenario", "scenarios", "kg", "ch", "d", "kwh", "day", "per", "g", "m", "mg", "l")
+        for w in re.findall(r"[A-Za-z]+", re.sub(r"\b(?:" + "|".join(map(re.escape, ids)) + r")\b", " ", rest)))
+    lookup = bool(held or vague) and (bool(LOOKUP_CUE.search(blank)) or bool(rank_metric) or bool(unusual) or (bare and bool(held)))
     extra = [f.metric for f in held if f.metric != objective.get("metric")]
     for f in vague:
         # a pollutant named with no statistic or count is shown with every quantity the data holds for it

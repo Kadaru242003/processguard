@@ -1,4 +1,4 @@
-"""The judge tour in the web app asks exactly the five questions tools/try_it.py runs offline, and /tour is a page."""
+"""The judge tour in the web app asks exactly the six questions tools/try_it.py runs offline, and /tour is a page."""
 import re
 import sys
 import tempfile

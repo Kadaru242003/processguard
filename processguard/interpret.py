@@ -476,7 +476,7 @@ def grammar_interpret(text: str) -> dict:
             break
 
     # configuration
-    if re.search(r"package", text, re.I):
+    if re.search(r"package|\bpkg_", text, re.I):
         res["config_id"] = "pkg_15min" if re.search(r"15[- ]?min", text, re.I) else "pkg_1min"
     elif re.search(r"15[- ]?min", text, re.I):
         res["config_id"] = "ref_15min"

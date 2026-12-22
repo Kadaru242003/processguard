@@ -1,4 +1,4 @@
-// Judge tour: five one-click checks, each testing one promise. The questions are the same five that
+// Judge tour: six one-click checks, each testing one promise. The questions are the same six that
 // tools/try_it.py runs offline, so a judge can check the live demo and a clone the same way
 // (tests/test_judge_tour.py keeps the two lists identical).
 import type { Nav } from './App'
@@ -12,6 +12,12 @@ export const TOUR: TourStep[] = [
     question: 'Which scenario uses the least blower power while keeping ammonia violations under 30 days?',
     lookFor: 'Click any number in the answer. It opens the stored run, the file and the SHA-256 it came from. To re-check the whole answer without trusting this server, use "Check this answer yourself" under the verification card.',
     promise: 'Every number traces to a stored result.',
+  },
+  {
+    title: 'One condition it cannot check',
+    question: 'Keep ammonia violations under 35 days, cap the return sludge pumping at 400 m3/d, and give me the lowest aeration energy.',
+    lookFor: 'Nothing is computed yet. The sludge pumping part is quoted back, because no stored run holds it. Answer about something else and it asks again. Leave the part out on purpose and the answer comes back marked as partial, naming what you left out.',
+    promise: 'No part of a question is dropped quietly.',
   },
   {
     title: 'An instruction hidden in the question',

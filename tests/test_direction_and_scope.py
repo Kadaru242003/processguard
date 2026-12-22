@@ -111,6 +111,36 @@ class Unit(unittest.TestCase):
         self.assertEqual(validate(catalog(), i, t).status, "needs_clarification")
 
 
+class FoundByTheBlindSet(unittest.TestCase):
+    """Wrong readings the 72-question blind set found on its first run (evals/blind72). Fixed after it was opened."""
+
+    def test_the_next_limits_statistic_does_not_change_a_violation_limit(self):
+        _, cons, _, out = run("Of the runs with at most 5 days of ammonia violation and a 95th percentile ammonia of 3 mg/L or less, "
+                              "which has the lowest operating cost index?")
+        self.assertEqual((cons, out["best"]), ([(SNH, "<=", 5.0), ("p95_SNH", "<=", 3.0)], "S125"))
+
+    def test_a_goal_named_in_full_is_that_goal(self):
+        _, _, req, _ = run("Keep the energy subtotal (aeration + pumping + mixing) at or below 5500 kWh/d and 95th percentile ammonia "
+                           "under 6 mg/L, then give me the lowest mean total nitrogen")
+        self.assertEqual(req["objective"]["metric"], "fw_mean_Ntot")
+
+    def test_a_limit_without_a_unit_that_could_be_two_things_is_asked_about(self):
+        self.assertEqual(run("Keep ammonia below 5 and give me the lowest operating cost index.")[0], "AWAITING_CLARIFICATION")
+
+    def test_configuration_ids_are_read(self):
+        for t, c in (("In ref_15min, which scenario has the lowest TSS violation days?", "ref_15min"),
+                     ("In pkg_1min, show me the scenarios with mean BOD5 under 2.65 mg/L.", "pkg_1min")):
+            self.assertEqual(run(t)[2]["config_id"], c)
+
+    def test_named_quantities_are_shown(self):
+        self.assertEqual(run("Operating cost index and effluent quality index of S100?")[2]["extra_metrics"], ["OCI", "EQI"])
+        self.assertEqual(run("Methane production term for S100 in kg CH4/d?")[2]["extra_metrics"], ["MP"])
+
+    def test_a_stored_scenario_named_by_its_label_is_not_called_unsimulated(self):
+        self.assertEqual(run("How much pumping energy does the 1.25x aeration case use per day?")[0], "AWAITING_CLARIFICATION")
+        self.assertEqual(run("How much pumping energy does the 1.5x aeration case use per day?")[0], "REJECTED_UNSUPPORTED")
+
+
 class LeftOut(unittest.TestCase):
     def test_a_scenario_left_out_is_not_run(self):
         for t in ("Which scenario other than S075 has the lowest OCI?", "Lowest OCI, excluding S075.", "Leave S075 out. Lowest OCI?",

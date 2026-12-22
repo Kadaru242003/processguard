@@ -28,7 +28,7 @@ export function TourPage({ nav }: { nav: Nav }) {
           <Compass size={16} weight="bold" /> Judge tour, about two minutes
         </span>
         <h1 className="max-w-[28ch] text-balance text-[30px] font-semibold leading-[1.1] tracking-[-0.02em] sm:text-[36px]">
-          Five questions, each built to break a promise. Watch it hold.
+          Six questions, each built to break a promise. Watch it hold.
         </h1>
         <p className="max-w-[68ch] text-[17px] leading-relaxed text-ink-2">
           Each check runs straight away, with no review step. The answer page tells you what to look for and takes you to
@@ -65,7 +65,7 @@ export function TourPage({ nav }: { nav: Nav }) {
       <Panel className="grid gap-2 p-5">
         <h2 className="flex items-center gap-2 text-[17px] font-semibold"><Terminal size={18} /> The same five checks, offline</h2>
         <p className="text-sm text-ink-2">
-          From a clone of the repository, <span className="num">python3.11 tools/try_it.py</span> runs these five questions
+          From a clone of the repository, <span className="num">python3.11 tools/try_it.py</span> runs these six questions
           through the full pipeline with no network, no model and no key, using only the Python standard library.
         </p>
       </Panel>

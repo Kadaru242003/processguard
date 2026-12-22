@@ -179,7 +179,7 @@ test('M5 P0: model identity is shown as it is, comparisons are not feasibility c
 
 test('Unplaced limit number falls back to the structured builder', async ({ page }) => {
   await page.goto('/')
-  await page.getByTestId('request-text').fill('Ammonia violations must not exceed 10 days.')
+  await page.getByTestId('request-text').fill('Ammonia violations capped at 10 days.')
   await page.getByTestId('review-toggle').uncheck()
   await page.getByTestId('run-button').click()
   const formQ = page.getByTestId('clarify-form')
