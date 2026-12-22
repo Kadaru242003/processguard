@@ -343,9 +343,8 @@ test('Open parts: two ways to choose are two parts, and one goal does not settle
 test('Red team: a part read as background is quoted beside the answer', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('review-toggle').uncheck()
-  await page.getByRole('textbox').first().fill('The effluent colour is clear. Which scenario has the lowest EQI?')
-  await page.getByRole('textbox').first().press('ControlOrMeta+Enter')
-  if (!/\/a\/an_/.test(page.url())) await page.getByRole('button', { name: /analy|run|ask/i }).first().click()
+  await page.getByTestId('request-text').fill('The effluent colour is clear. Which scenario has the lowest EQI?')
+  await page.getByTestId('run-button').click()
   await expect(page.getByTestId('outcome-banner')).toBeVisible()
   await expect(page.getByTestId('unused-parts')).toContainText('The effluent colour is clear')
   await expect(page.getByTestId('unused-parts')).toContainText('Nothing below checks it')
