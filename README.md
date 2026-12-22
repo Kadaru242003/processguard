@@ -344,7 +344,8 @@ hashed and committed before any tuning and locked by code until the freeze.
 | Outcome classes computed correctly | 60 of 60 |
 | Ambiguous energy questions sent back for clarification | 6 of 6 |
 
-Source: `evals/results/m2_eval_results.md`. The CI workflow (`.github/workflows/ci.yml`) reruns the tests and the
+Source: `evals/results/m2_eval_results.md`, recorded Dec 14. On the current code two values differ: 58 of 60 outcome classes
+and 2 of 80 correct explanations rejected; `docs/FINAL_EVIDENCE.md` says why. The CI workflow (`.github/workflows/ci.yml`) reruns the tests and the
 offline development evaluation on every push.
 
 To see every headline number above next to the result file and JSON field it comes from, run
@@ -401,7 +402,7 @@ Python 3.11 (standard library only) and Node 22.
 
 ```
 python3.11 -m pytest tests                         # Python tests (or: python3.11 -m unittest discover -s tests)
-# Test results. Four measurements, kept apart because they are on different code:
+# Test results, kept apart because they are on different code:
 # - Public code 9db056b (deployed Dec 21, 2026): 859 passed, 6 skipped, 0 failed, on a fresh clone on Linux and
 #   on macOS, Python 3.11 with only pytest and numpy installed (as in CI); its CI run passed.
 # - Commit 8361096 (Dec 21, 2026): 907 passed, 6 skipped,
@@ -412,10 +413,13 @@ python3.11 -m pytest tests                         # Python tests (or: python3.1
 #   0 failed, on a fresh clone on macOS with Python 3.11. The 37 added tests cover parts of a
 #   question that stay open until settled, partial answers, and answers that say only what was asked. Browser tests on
 #   the same code: 22 of 22 passed on macOS (Chromium).
-# - This code (commit 9a7b9a6, Dec 21, 2026; later commits change only documentation): 970 passed, 6 skipped,
+# - Commit 9a7b9a6 (Dec 21, 2026): 970 passed, 6 skipped,
 #   0 failed, on a fresh clone on macOS with Python 3.11; 969 passed, 7 skipped, 0 failed in a Linux container, where
 #   one more test skips because it does not run inside a container. The 26 added tests are the regressions of a second
 #   review. Browser tests on the same code: 24 of 24 passed on macOS (Chromium).
+# - This code (commit 99c7fff, Dec 21, 2026; later commits change only documentation): 989 passed, 6 skipped,
+#   0 failed on macOS and 988 passed, 7 skipped, 0 failed in a Linux container. The 19 added tests are the regressions
+#   of a third review. Browser tests on the same code: 24 of 24 passed on macOS (Chromium).
 # Command for all: python -m pytest -q -rs tests. The 6 skips: 4 tests hash files in the separate BSM2 research
 # checkout, 1 checks a frozen question set, 1 needs the optional jsonschema package. 20 tests hash
 # evals/m4/dataset_heldout.json against evals/m4/DATASETS.sha256, so they fail if that file is removed. The results
