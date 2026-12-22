@@ -91,7 +91,8 @@ def stated(text: str, num: FoundNumber, lower_is_better: bool = True) -> str | N
     reach = max([m.end() for m in _STOP.finditer(t, s0, at)], default=s0)
     negs = list(_NEG.finditer(t, reach, at))
     tail = t[num.end:s1]
-    if re.search(r"\b(?:is|are|would be|was)\s*(?:not|n['’]t)\b", tail.split(",")[0], re.I) or _REFUSED.search(tail):
+    if re.search(r"\b(?:is|are|would be|was)\s*(?:not|n['’]t)\b", 
+                 re.split(r",|\b(?:if|where|when|with|and|but|while|unless|as|so|provided|given|assuming|although|except|for)\b", tail)[0], re.I) or _REFUSED.search(tail):
         return UNCLEAR
     if not negs:
         # "more than 30 violation days" is rarely what anyone wants: with a negation or refusal anywhere in its sentence

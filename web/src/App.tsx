@@ -109,7 +109,7 @@ function TopBar({ health, nav, path, theme, toggleTheme }: { health: Health | nu
   const model = health ? headerModelLabel(health) : { label: '', title: '', tone: 'neutral' as const }
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-2 px-3 sm:gap-6 sm:px-6">
         <button onClick={() => nav('/')} className="flex shrink-0 items-center gap-2.5" aria-label="ProcessGuard home">
           <span className="grid size-8 place-items-center rounded-[var(--radius-control)] bg-accent text-on-accent">
             <SealCheck size={20} weight="bold" />

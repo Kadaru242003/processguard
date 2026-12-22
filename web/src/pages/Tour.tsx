@@ -63,7 +63,7 @@ export function TourPage({ nav }: { nav: Nav }) {
       </ol>
 
       <Panel className="grid gap-2 p-5">
-        <h2 className="flex items-center gap-2 text-[17px] font-semibold"><Terminal size={18} /> The same five checks, offline</h2>
+        <h2 className="flex items-center gap-2 text-[17px] font-semibold"><Terminal size={18} /> The same six checks, offline</h2>
         <p className="text-sm text-ink-2">
           From a clone of the repository, <span className="num">python3.11 tools/try_it.py</span> runs these six questions
           through the full pipeline with no network, no model and no key, using only the Python standard library.

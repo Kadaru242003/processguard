@@ -71,6 +71,11 @@ class Direction(unittest.TestCase):
             with self.subTest(t):
                 self.assertEqual(run(t)[0], "AWAITING_CLARIFICATION")
 
+    def test_a_not_about_something_else_does_not_touch_the_limit(self):
+        for t in ("Keep ammonia violations under 90 days if the night shift is not needed.",
+                  "Keep no more than 40 days of ammonia violations with the blowers are not overloaded?"):
+            self.assertIn(direction.stated(t, find_numbers(t)[0]), ("<", "<="))
+
     def test_an_above_limit_beside_a_goal_is_asked_about(self):
         # structural, not a word list: nobody has to foresee how "keep it below" is worded
         for t in ("Keep ammonia violations from going over 30 days; which has the lowest OCI?",
