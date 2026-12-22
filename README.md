@@ -14,7 +14,8 @@ answer can be traced to a stored simulation result. A plant engineer asks someth
 least blower power while keeping ammonia violations under 30 days?" and gets the answer, the scenarios that pass
 and fail each limit, the trade-offs, and an explanation that an independent verifier has checked number by number.
 If an explanation does not pass the verifier, a deterministic report built from the same claims is shown instead,
-so the fallback is traced the same way.
+so the fallback is traced the same way. Sections of the explanation that do pass are kept, and each section then says
+whether the AI model or fixed text wrote it.
 
 The data is a set of stored BSM2 (Benchmark Simulation Model No. 2) runs: three aeration levels (S075, S100, S125,
 meaning 0.75x, 1.00x and 1.25x the default aeration) under four simulation configurations (1-minute and 15-minute
@@ -417,9 +418,12 @@ python3.11 -m pytest tests                         # Python tests (or: python3.1
 #   0 failed, on a fresh clone on macOS with Python 3.11; 969 passed, 7 skipped, 0 failed in a Linux container, where
 #   one more test skips because it does not run inside a container. The 26 added tests are the regressions of a second
 #   review. Browser tests on the same code: 24 of 24 passed on macOS (Chromium).
-# - This code (commit 99c7fff, Dec 21, 2026; later commits change only documentation): 989 passed, 6 skipped,
+# - Commit 99c7fff (Dec 21, 2026): 989 passed, 6 skipped,
 #   0 failed on macOS and 988 passed, 7 skipped, 0 failed in a Linux container. The 19 added tests are the regressions
 #   of a third review. Browser tests on the same code: 24 of 24 passed on macOS (Chromium).
+# - This code (commit 7117ee3, Dec 21, 2026; later commits change only documentation): 1003 passed, 6 skipped,
+#   0 failed on macOS and 1002 passed, 7 skipped, 0 failed in a Linux container. The 14 added tests are the regressions
+#   of a red-team audit. Browser tests on the same code: 26 of 26 passed on macOS (Chromium).
 # Command for all: python -m pytest -q -rs tests. The 6 skips: 4 tests hash files in the separate BSM2 research
 # checkout, 1 checks a frozen question set, 1 needs the optional jsonschema package. 20 tests hash
 # evals/m4/dataset_heldout.json against evals/m4/DATASETS.sha256, so they fail if that file is removed. The results

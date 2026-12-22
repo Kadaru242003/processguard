@@ -97,7 +97,7 @@ Notes:
 - **Untraced numbers:** 0 on both.
 - **Independence:** this set was used while developing.
 - **Command:** `python3.11 evals/m4/run_m4_eval.py --set dev --provider mock`. It was run on main 1483b2e, on 3b930f2,
-  on 9db056b, on 8361096, on 53884d4, on 9a7b9a6 and on 99c7fff.
+  on 9db056b, on 8361096, on 53884d4, on 9a7b9a6, on 99c7fff and on 7117ee3.
 
 ## Tests
 
@@ -111,8 +111,10 @@ and numpy installed (as in CI):
 | `53884d4`, Dec 21 | fresh clone, macOS | 944 | 6 | 0 |
 | `9a7b9a6`, Dec 21 | fresh clone, macOS | 970 | 6 | 0 |
 | `9a7b9a6`, Dec 21 | fresh clone, Linux container; one more test skips inside a container | 969 | 7 | 0 |
-| `99c7fff`, Dec 21 (later commits change only documentation) | fresh clone, macOS | 989 | 6 | 0 |
+| `99c7fff`, Dec 21 | fresh clone, macOS | 989 | 6 | 0 |
 | `99c7fff`, Dec 21 | fresh clone, Linux container; one more test skips inside a container | 988 | 7 | 0 |
+| `7117ee3`, Dec 21 (later commits change only documentation) | fresh clone, macOS | 1003 | 6 | 0 |
+| `7117ee3`, Dec 21 | fresh clone, Linux container; one more test skips inside a container | 1002 | 7 | 0 |
 
 The 48 tests added by `8361096` cover the Dec 21 changes: no ranking the question did not ask for (explanation, report and
 "All metrics" table), the two report formats, a builder answer that closes the question it answers, and cost and
@@ -131,9 +133,15 @@ The 19 tests added by `99c7fff` are the regressions of a third review: a disclos
 with a personal word ("your effluent colour"), and scenarios that are described instead of named. Browser tests on
 `99c7fff`: 24 of 24 passed on macOS (Chromium).
 
-The M2 fixture gates (`python3.11 evals/run_eval.py`) are recorded in `evals/results/` for the code of Dec 14. On `99c7fff`
-two values differ: 58 of 60 outcome classes match their fixtures (recorded: 60 of 60), so that gate does not pass, and 2 of
-80 correct explanations are rejected (recorded: 0; the gate allows 4). The two outcome cases, R26 and R35, are declined with
+The 14 tests added by `7117ee3` are the regressions of a red-team audit: a value written beside another scenario, quantity
+or unit, a limit written as a result, pass and fail statements that name no scenario, ranking statements about "every
+other scenario", unread parts that were not shown, and the sections kept from a withheld explanation. Browser tests on
+`7117ee3`: 26 of 26 passed on macOS (Chromium).
+
+The M2 fixture gates (`python3.11 evals/run_eval.py`) are recorded in `evals/results/` for the code of Dec 14. On `7117ee3`
+two values differ: 58 of 60 outcome classes match their fixtures (recorded: 60 of 60), so that gate does not pass, and 3 of
+80 correct explanations are rejected (recorded: 0; the gate allows 4). One of the 3 (P-T5) lists two values in the opposite
+order of the two scenarios named just before. The two outcome cases, R26 and R35, are declined with
 nothing computed, as expected, but the answer names one more reason than the fixture lists.
 
 The 6 skips: 4 tests hash files in the separate BSM2 research checkout, 1 checks a frozen question set, 1 needs the
