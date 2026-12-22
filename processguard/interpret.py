@@ -249,8 +249,19 @@ def grammar_interpret(text: str) -> dict:
     # Dec 18 (adversarial U18, dev D04): a limit in words ("no more than twelve days") is read like one in digits,
     # but only with a unit right after it, so "more than one scenario" never becomes a limit
     patterns += [(rf"(?:{_word_boundary_alts(rx)})\s*{WORD_NUMBER}{WORD_UNIT}", op) for rx, op in COMPARATORS]
-    for rx, op in patterns + or_less:
+    # Dec 21 (review 3): "limit ammonia violations to 40 days and total nitrogen violations to 25 days"
+    capped: list[int] = []
+    for rx, op in patterns + or_less + [(rf"\bto\s+{NUMBER}{UNIT}", "to")]:
         for m in re.finditer(rx, text, re.I):
+            if op == "to":
+                at = next((s for s in spans if s[1] <= m.start() and re.fullmatch(
+                    r"\s*(?:(?:limit )?(?:violations?|exceedances?))?\s*(?:days?|duration|time)?\s*", text[s[1]:m.start()], re.I)), None)
+                if not at or not (re.search(r"\b(?:limit|cap|restrict)\s+(?:the\s+)?$", text[:at[0]], re.I) or
+                                  (capped and re.fullmatch(r"\s*,?\s*(?:and\s+)?(?:the\s+)?", text[capped[-1]:at[0]], re.I))):
+                    continue
+                if at[3] == "violation" and not m.group(2) and not text[at[1]:m.start()].strip():
+                    continue        # "limit ammonia to 40": days or mg/L? asked, not assumed
+                capped.append(m.end())
             if any(a <= m.start() < b for a, b in unsupported_spans):
                 continue
             after = text[m.end():m.end() + 8]
@@ -302,11 +313,11 @@ def grammar_interpret(text: str) -> dict:
                 res["clarifications"].append({"field": "energy_metric", "question":
                                               "Which quantity do you mean by this energy or cost term?",
                                               "options": list(ENERGY_OPTIONS), "source_span": span,
-                                              "pending": {"kind": "constraint", "operator": op, "value": value}})
+                                              "pending": {"kind": "constraint", "operator": "<=" if op == "to" else op, "value": value}})
                 used_metric_spans.add(s0)
                 continue
             metric = _violation_metric(mid, m.group(2)) if fam == "violation" else mid
-            res["constraints"].append({"metric": metric, "operator": op, "value": value, "unit": (m.group(2) or ""),
+            res["constraints"].append({"metric": metric, "operator": "<=" if op == "to" else op, "value": value, "unit": (m.group(2) or ""),
                                        "source_span": span, "origin": "text", "_span": (min(s0, m.start()), m.end())})
             used_metric_spans.add(s0)
     res["constraints"].sort(key=lambda c: c["_span"][0])
@@ -410,6 +421,13 @@ def grammar_interpret(text: str) -> dict:
 
     # any remaining ambiguous energy/cost mention -> clarification
     for s0, s1, mid, fam in spans:
+        # "Energy is expensive here, so rank by aeration energy": a remark, when the goal names its own energy quantity
+        if fam == "ambiguous" and res["objective"] and res["objective"]["metric"] in (*ENERGY_OPTIONS, "PE", "ME") and \
+                re.match(r"\s+(?:is|are|costs?)\b[^.?!;,]*,?\s*(?:so|therefore|hence)\b", text[s1:], re.I) and \
+                not re.search(r"\d|\b(?:low\w*|limit\w*|priorit\w*|important|goal|objective|must|should|under|below|cap\w*)\b",
+                              re.split(r"\bso\b|\btherefore\b|\bhence\b", text[s1:])[0], re.I) and \
+                not text[:s0].strip():
+            used_metric_spans.add(s0)
         if fam == "ambiguous" and s0 not in used_metric_spans:
             res["clarifications"].append({"field": "energy_metric",
                                           "question": "Which quantity do you mean by this energy or cost term?",

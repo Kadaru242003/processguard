@@ -78,7 +78,7 @@ narrow narrows identify identifies confirm confirming meaning reflecting reflect
 alongside candidate candidates carry carries evaluates even example making make makes yield yields yielding impose imposes
 operator sole unique quantified warrant monitoring noting sense non-zero notable assessments defining leaving inspection
 moving definitions count counts current either needs need top-priority inconclusive becomes possible claimed
-means mean misses miss missed treat recommend simply explains choosing meaningful alone
+means mean misses miss missed including energies infeasibility treat recommend simply explains choosing meaningful alone
 """.split()
 _DENIED_WORDS = set("rank ranks ranked ranking rankings best first ahead top winner winners preferred recommended overall "
                     "order ordered called singled out picked chosen tied identified declared single".split())
@@ -112,14 +112,14 @@ def _label_words() -> frozenset[str]:
             list(CONFIG_PHRASE.values()) + list(UNSUPPORTED_WORDS.values()):
         for w in _WORD.findall(t.lower()):
             out |= {w, *w.split("-"), *w.split("_")}
-    # words that carry a comparison when they stand alone are read only inside the full label (see _strip_labels)
+    # words that carry a comparison when they stand alone are read only inside the full label (see strip_labels)
     return frozenset(out - {"upper", "best", "possible", "real", "world", "real-world", "outside", "another"})
 
 
 _LABELS: list = []
 
 
-def _strip_labels(t: str) -> str:
+def strip_labels(t: str) -> str:
     """The text without scenario ids' neighbours: full metric labels and unsupported-topic phrases removed as units."""
     if not _LABELS:
         from .explain import UNSUPPORTED_WORDS, prose_label
@@ -134,7 +134,7 @@ BASE, LIMIT = frozenset(_BASE), frozenset(_BASE) | frozenset(_LIMIT_WORDS)
 
 def unknown_words(clause: str, scope: str, ids_rx, denied: bool = False) -> list[str]:
     """Words of one clause that the scope's vocabulary does not hold."""
-    t = _PHRASES.sub(" ", _strip_labels(ids_rx.sub(" ", _PH.sub(" ", clause))))
+    t = _PHRASES.sub(" ", strip_labels(ids_rx.sub(" ", _PH.sub(" ", clause))))
     allowed = BASE if scope == VALUES else LIMIT
     out = []
     for w in _WORD.findall(t):

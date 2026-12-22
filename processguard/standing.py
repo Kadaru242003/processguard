@@ -37,7 +37,7 @@ _FIELD = re.compile(rf"(?<!ahead )(?<!front )\b(?:of|among|amongst|between|out o
 _LINK = re.compile(rf"^\W*(?:(?:than|of|over|to|by|against|is|are|was|were|than is|the|scenario|both)\b\W*){{0,4}}({_LIST})", re.I)
 _THEN = re.compile(rf"^[^#]*(?:\b(?:then|followed by|before|ahead of)\b)[^#]*#", re.I)
 _NAMED_BY_DESCRIPTION = re.compile(r"\b(?:the|this|that)\s+(?:[\w-]+\s+){1,4}?(?:scenario|run|option|setting|case|level|one)\b", re.I)
-_PRONOUN = re.compile(r"^\W*(?:(?:and|also|so|thus|therefore|here|overall)\W+)*(?:it|this scenario|this run|this one|that one|which|this|"
+_PRONOUN = re.compile(r"^\W*(?:(?:and|also|so|thus|therefore|here|overall)\W+)*(?:it|(?:this|that|the same) (?:scenario|run|one|option|case|setting)|which|this|they|these|those|both|their|its|"
                       r"the latter|the former)\b", re.I)
 
 
@@ -144,6 +144,24 @@ _EMPTY = frozenset("a an the this that it its is are was were be has have had do
 def says_nothing(clause: str) -> bool:
     """The clause has no word that reports something: what it means is left to the reader, so it cannot be checked."""
     return all(w.lower() in _EMPTY for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause))
+
+
+_DESCRIBED = re.compile(r"\b(?:the|this|that|a|an|our|your)\s+((?:[\w.%-]+\s+){1,4}?)(?:scenario|run|option|setting|case|level|one)\b", re.I)
+#: Words before "scenario" that say which place it has, or which set it is from, and describe nothing else
+_SELECTS = re.compile(rf"(?:{FRONT}|{BACK}|{'|'.join(_ORDINAL)}|same|only|other|one|two|three|single|tested|compared|stored|simulated|"
+                      r"named|requested|ranked|feasible|passing|next|and|in|on|of|for|to|with|by|is|was|each|every|any|no|the)", re.I)
+
+
+#: "less aeration", "at low air": a scenario named by its setting, when no metric label holds the word
+SETTING = re.compile(r"\b(?:aeration|air|airflow|kla)\b", re.I)
+
+
+def described(clause: str) -> str | None:
+    """A scenario named by a description instead of its id ("the low-air run"). Nothing here says which one that is."""
+    for m in _DESCRIBED.finditer(clause):
+        if any(not _SELECTS.fullmatch(w) for w in m.group(1).split()):
+            return m.group(0)
+    return None
 
 
 def points_at_a_run(clause: str) -> bool:

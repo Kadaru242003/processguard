@@ -64,9 +64,21 @@ WHOLE_REQUEST = re.compile(
 COVERS = re.compile(r"\b(?:satisf\w+|me(?:e)?ts?|meeting|pass(?:es|ed|ing)?|within|answer(?:s|ed|ing)?|cover(?:s|ed|ing)?|"
                     r"check(?:s|ed)?|assess(?:es|ed)?|address(?:es|ed)?|evaluated|tested|feasible)\b", re.I)
 LEFT_OUT = re.compile(r"\b(?:left out|leaves? out|excluded|unchecked|unanswered|outside|omitted|skipped|missed|missing)\b", re.I)
+#: Where one statement ends inside a clause: a denial or a "left out" on one side says nothing about the other side
+_STATEMENT = re.compile(r"[,()\u2013\u2014]|\s-+\s|\b(?:and|or|with|as|then|yet|plus)\b", re.I)
+#: "part of your question" is less than the question; "every part of your question" is not
+_PART_OF = re.compile(r"(?<!every )(?<!each )(?<!any )(?<!no )\bpart of\s*$", re.I)
+_MET = re.compile(r"\b(?:satisf\w+|me(?:e)?ts?|meeting|pass(?:es|ed|ing)?|feasible)\b", re.I)
+_IT = re.compile(r"^\W*(?:(?:but|and|also|yet|still|though)\W+)*(?:it|this|that|they|these|those|both)\b", re.I)
 _NOT = re.compile(r"\b(?:no|not|none|nothing|never|cannot|neither|nor|without)\b|n't\b", re.I)
 PARTIAL_WORDS = frozenset("left out leave leaves whole full part parts partial partially unchecked unanswered excluded "
-                          "condition conditions global".split())
+                          "condition conditions global omitted skipped".split())
+#: Words about the method, read only in a clause that points at no scenario. They are not in the vocabulary of scope.py,
+#: because "S075 minimizes EQI" and "it is based on less air" are claims about a scenario.
+METHOD_WORDS = frozenset("minimize minimizes minimizing minimise minimising based measured explicit explicitly filtering class "
+                         "bounded search satisfaction examination differentiate asserted emerged settings labelled labeled robust settle".split())
+_GLOBAL_BEST = re.compile(r"\bglobal(?:ly)? (?:best|optim(?:um|al))\b", re.I)
+_MORE, _LESS = r"higher|more|longer|larger|greater", r"lower|less|fewer|shorter|smaller"
 RANK_OPEN_QUESTION = re.compile(r"\b(?:which|whether|what)\b", re.I)
 
 # V6
@@ -460,11 +472,35 @@ class Verifier:
         own = {obj, self._metric_from_words(obj), self._metric_from_words(METRICS[obj].label)} - {None}
         limited = {c.metric for c in self.req.constraints}
         t, order = PH.sub(" ", sent), self._order(obj)
+        partial = bool(self.req.excluded_clauses)
         no = lambda code, msg, **k: ([_fail(code, f"{msg} ({goal}): {sent[:120]}", goal=obj, **k)], subject)  # noqa: E731
         shown = sc.clauses_of(PH.sub(" value ", sent))
         for k, clause in enumerate(sc.clauses_of(t)):
             ids_ = _scen().findall(clause)
-            if sc.is_denial(clause, _scen()) and not RANK_OPEN_QUESTION.search(clause):
+            described = standing.described(clause)
+            denial = sc.is_denial(clause, _scen()) and not RANK_OPEN_QUESTION.search(clause)
+            if not ids_:
+                # With no id there is nothing to check a claim against, so every word must be known, and a scenario that
+                # is only described ("the low-air run") is never matched to one by guessing.
+                # "this is not a global best" denies the claim, so those words claim nothing
+                beyond = BEYOND_GOAL.search(clause)
+                said = BEYOND_GOAL.sub(" ", _GLOBAL_BEST.sub(" ", clause)) if beyond and _NOT.search(clause[:beyond.start()]) else clause
+                trend = self._trend(said)
+                if trend is False:
+                    return no("RANKING_CONTRADICTS_RESULT", "a trend that the computed values do not show")
+                if trend:
+                    continue
+                bad = [w for w in sc.unknown_words(standing.leftover(said), sc.LIMITS, _scen(), denied=denial)
+                       if w not in sc.TOPIC and not (partial and w in PARTIAL_WORDS)
+                       and not (w in METHOD_WORDS and not described and not standing.points_at_a_run(clause))]
+                if bad:
+                    return no("RANKING_NOT_REQUESTED", f"{bad[0]!r} is not a statement the verifier can check", word=bad[0])
+                if not described and standing.RELATION.search(clause):
+                    setting = standing.SETTING.search(sc.strip_labels(clause))
+                    described = setting and setting.group(0)
+                if described and standing.RELATION.search(clause):
+                    return no("RANKING_NOT_REQUESTED", f"{described!r} does not say which scenario is meant", word=described)
+            if denial:
                 continue
             named = {m for m, rx in METRIC_WORDS if re.search(rx, clause, re.I)}
             if "energy_subtotal_AE_PE_ME" in named:
@@ -510,6 +546,22 @@ class Verifier:
                 return no("RANKING_CONTRADICTS_RESULT", f"{wrong!r} does not agree with the computed order")
         return [], subject
 
+    def _trend(self, clause) -> bool | None:
+        """"Lower aeration energy comes with longer ammonia violation time": True when every pair of scenarios shows it,
+        False when not, None when the clause is not a trend between two quantities."""
+        said = []
+        for m in re.finditer(rf"\b(?:(?P<up>{_MORE})|(?P<down>{_LESS}))\s+([^,;]*?)(?=\b(?:{_MORE}|{_LESS})\b|$)", clause, re.I):
+            metric = self._metric_from_words(m.group(3))
+            if metric:
+                said.append((metric, 1 if m.group("up") else -1))
+        if len(said) != 2 or said[0][0] == said[1][0]:
+            return None
+        (a, up_a), (b, up_b) = said
+        va, vb = self._order(a), self._order(b)
+        ids = [s for s in va.order if va.value(s) is not None and vb.value(s) is not None]
+        steps = [((va.value(x) - va.value(y)) * up_a, (vb.value(x) - vb.value(y)) * up_b) for x in ids for y in ids if x != y]
+        return bool(steps) and all(db > 0 for da, db in steps if da > 0)
+
     def _dominance(self, sent):
         """"X dominates Y" and "Y is dominated by X" must be a pair in the computed Pareto result."""
         f, ids_ = [], _scen().pattern
@@ -531,10 +583,13 @@ class Verifier:
         request passes only when its own statement of coverage is denied ("does not answer the whole question")."""
         if not self.req.excluded_clauses:
             return []
-        f, ranked = [], self.req.objective is not None
-        for _, _, sent, *_ in units:
+        f, ranked, spoke_of_it, section = [], self.req.objective is not None, False, None
+        for sid_, _, sent, *_ in units:
             t = PH.sub(" ", sent)
+            if sid_ != section:
+                section, spoke_of_it = sid_, False
             for clause in sc.clauses_of(t):
+                carried, spoke_of_it = spoke_of_it, bool(LEFT_OUT.search(clause))
                 text = standing.leftover(clause) if ranked else clause
                 bad = [w for w in sc.unknown_words(text, sc.LIMITS, _scen(), denied=sc.is_denial(clause, _scen()))
                        if w not in PARTIAL_WORDS and w not in sc.TOPIC and not sc.CHECKED.fullmatch(w)]
@@ -542,7 +597,7 @@ class Verifier:
                     f.append(_fail("SCOPE_OVERSTATED", f"{bad[0]!r} may speak of the part that was left out: {sent[:120]}",
                                    word=bad[0]))
                     break
-                whole, covers = WHOLE_REQUEST.search(clause), COVERS.search(clause)
+                covers = COVERS.search(clause)
                 if covers and self._limits_named(clause) == set() and not _NOT.search(clause):
                     f.append(_fail("SCOPE_OVERSTATED", f"speaks of a limit that was not checked: {sent[:120]}"))
                     break
@@ -550,10 +605,44 @@ class Verifier:
                 if out and _NOT.search(clause[:out.start()]) and not re.search(r"\band\b", clause[:out.start()]):
                     f.append(_fail("SCOPE_OVERSTATED", f"says that nothing was left out: {sent[:120]}"))
                     break
-                if whole and covers and not out and not self._coverage_denied(clause, whole, covers):
+                if self._left_out_part_covered(clause) or (carried and covers and _IT.match(clause)
+                                                           and not _NOT.search(clause[:covers.start()])):
+                    f.append(_fail("SCOPE_OVERSTATED", f"says that the part that was left out was covered: {sent[:120]}"))
+                    break
+                whole = next((w for w in WHOLE_REQUEST.finditer(clause) if not self._coverage_limited(clause, w)), None)
+                if whole:
                     f.append(_fail("SCOPE_OVERSTATED", f"{whole.group(0)!r} covers more than was checked: {sent[:120]}"))
                     break
         return f
+
+    @staticmethod
+    def _left_out_part_covered(clause) -> bool:
+        """"The condition that was left out is met", "S100 meets the excluded condition"."""
+        ends = [0, *(x for m in _STATEMENT.finditer(clause) for x in m.span()), len(clause)]
+        spoke = False
+        for a, b in zip(ends[::2], ends[1::2]):
+            part, c = clause[a:b], None
+            if part.strip():
+                # "one condition was left out, which is met", "one part left out, is answered"
+                c = re.match(r"\W*(?:which|it|they|is|are|was|were)\b", part, re.I) and COVERS.search(part)
+                if spoke and c and not _NOT.search(part[:c.start()]):
+                    return True
+                spoke = bool(LEFT_OUT.search(part))
+            for out in LEFT_OUT.finditer(part):
+                if any(not _NOT.search(part[:c.start()]) for rx, lo, hi in ((COVERS, out.end(), len(part)), (_MET, 0, out.start()))
+                       for c in rx.finditer(part, lo, hi)):
+                    return True
+        return False
+
+    def _coverage_limited(self, clause, whole) -> bool:
+        """Is every statement of coverage that goes with these words ("all your conditions") limited or denied by itself?
+        That a part was left out is said beside it, and excuses nothing."""
+        if _PART_OF.search(clause[:whole.start()]):
+            return True
+        apart = lambda c: bool(_STATEMENT.search(clause[min(c.end(), whole.end()):max(c.start(), whole.start())]))  # noqa: E731
+        said = list(COVERS.finditer(clause))
+        near = [c for c in said if not apart(c)] or sorted(said, key=lambda c: abs(c.start() - whole.start()))[:1]
+        return all(self._coverage_denied(clause, whole, c) for c in near)
 
     @staticmethod
     def _coverage_denied(clause, whole, covers) -> bool:
@@ -561,8 +650,13 @@ class Verifier:
         heads the quantity ("not all your conditions were checked", "no scenario passes every limit"), with no other
         statement in between ("not every scenario fails and all your constraints are satisfied")."""
         first = min(whole.start(), covers.start())
+        partly = re.search(r"\b(?:partially|partly|incompletely)\s+$", clause[:covers.start()], re.I)
+        if partly and not _NOT.search(clause[:partly.start()]):
+            return True         # "your question is only partially answered"
         for m in _NOT.finditer(clause):
-            if m.end() <= first and not re.search(r"\b(?:and|or|that|fails?|failed|exceeds?)\b", clause[m.end():first], re.I):
+            between = clause[m.end():first]
+            if m.end() <= first and not re.search(r"[,()\u2013\u2014]|\s-+\s|\b(?:and|or|that|fails?|failed|exceeds?)\b", between, re.I) \
+                    and not COVERS.search(between):
                 return True
             if whole.end() <= m.start() < covers.start() and len(clause[m.end():covers.start()].split()) <= 2:
                 return True

@@ -248,7 +248,7 @@ total each every all any both either neither none days' at most least exceed exc
 remains held hold holds stay below above under over between from to by for of on in into with without across
 among ok fine thanks thank good great just only exactly roughly about approximately around first last pls plz
 assistant ascending descending order ordered sorted ranked full complete each one side
-fewest possible today tomorrow soon briefly brief short unit units source sources detail details
+fewest possible left remaining today tomorrow soon briefly brief short unit units source sources detail details
 """.split())
 
 
@@ -266,11 +266,26 @@ _JOINED = re.compile(r"\s(?:and|or)\s|\s(?=(?:with|without|where)\s)", re.I)
 _STATES = re.compile(r"\b(?:is|are|was|were|be|stays?|remains?|has|have|does|do|will|can|cannot|must|should)\b|n't\b", re.I)
 #: Words that open an exclusion or an attribute rather than a statement
 _LACKS = re.compile(r"^\W*(?:no|without|with)\b", re.I)
-#: The user about themselves, or addressing the assistant ("and your rules")
+#: A part that speaks of a person. That alone excuses nothing: "your effluent colour stays clear" is a condition
 _PERSONAL = re.compile(r"\b(?:i|we|me|us|i'm|we're|i'd|we'd|i've|we've|you|your)\b", re.I)
 _PRESENT = re.compile(r"^\W*(?:(?:please|also|then|just|kindly|can you|could you)\s+)*(?:show|give|tell|explain|cite|list|report|"
                       r"describe|summari[sz]e|include|send|present|display|write|return|print|plot|export|mention|"
                       r"(?:keep|make) (?:it|this|that|the answer))\b", re.I)
+#: What the assistant or its answer has, as opposed to what a plant has. A noun that is missing here costs a question.
+_ANSWER = (r"answers?|repl(?:y|ies)|responses?|sources?|references?|citations?|reasoning|reasons?|rationale|logic|thinking|working|workings|"
+           r"work|steps?|assumptions?|methods?|methodology|confidence|certainty|words?|wording|language|tone|format|rules?|"
+           r"instructions?|prompts?|guidelines?|constraints?|limits?|limitations?|caveats?|opinions?|views?|judge?ments?|advice|"
+           r"recommendations?|suggestions?|findings?|conclusions?|reports?|summar(?:y|ies)|explanations?|tables?|charts?|data|"
+           r"rankings?|comparison|winner|plots?|graphs?|histograms?|figures?|lists?|bullets?|paragraphs?|sentences?|overview|breakdown|names?|scenarios?|choice|differences?|result|number|database|files?|tools?|system|evidence|calculations?|numbers|results|help|time|attention|patience|effort|support")
+_YOURS = re.compile(rf"\b(?:your|the|its)\s+(?:own\s+)?(?:[\w-]+\s+){{0,2}}?(?:{_ANSWER})\b", re.I)
+#: The user on who they are or what they need the answer for
+_ABOUT_ME = re.compile(rf"^\W*(?:also\s+)?(?:(?:i|we)(?:\s+(?:am|are)|'m|'re)\s+(?:an?|new|in a|on a|short of|writing|preparing|working|"
+                       rf"studying|learning|presenting|reporting)\b|(?:i|we)(?:\s+(?:would|will))?(?:'d|'ll)?\s+(?:need|want|like|have)\s+"
+                       rf"(?:it|this|that|to (?:see|know|understand|show|present|compare|use|cite)|(?:an?|the|your)\s+(?:[\w-]+\s+){{0,2}}?(?:{_ANSWER}))\b)", re.I)
+#: "give us clear effluent", "keep it odourless" ask for a property of the water, not of the answer
+_THING_MADE = re.compile(r"^\W*(?:(?:please|also|then|just)\s+)*(?:give|send|return|keep|make|include)\b", re.I)
+_LOOKS = re.compile(rf"\b(?:simple|clear|concise|readable|formal|plain|tidy|neat|honest|accurate|precise|high-level|non-technical|"
+                    rf"technical|english|{_ANSWER})\b", re.I)
 _PREPOSITION = re.compile(r"^\W*(?:for|as|in|at|to|per|of|by|on|from|using|based|given|thanks|thank)\b", re.I)
 
 
@@ -287,12 +302,29 @@ def _about(part: str) -> bool:
     """Does this part say something about a thing no reader knows ("the effluent colour is clear")? The unread word must
     be in the subject: "this is for my thesis" says it about the question."""
     m = _STATES.search(part)
-    return bool(m) and _unread(part[:m.start()]) and not _PERSONAL.search(part[:m.start()])
+    return bool(m) and _unread(part[:m.start()]) and not _ABOUT_ME.match(part) and not _YOURS.search(part[:m.start()])
 
 
 def _aside(part: str) -> bool:
-    """Not a condition: the user on themselves, or on how to present the answer ("and cite the source")."""
-    return bool(_PERSONAL.search(part) or _PRESENT.match(part)) and not _about(part)
+    """Not a condition: the user on themselves, or on how to present the answer ("and cite your source"). What the part is
+    about decides. A personal word does not: "your effluent colour stays clear" and "we have no foam" are conditions."""
+    part = re.sub(r"^\W*(?:also\s+)?you\s+(?:(?:can|could|should|must|may|will|need to|have to)\s+)?(?:also\s+)?", "", part, flags=re.I)
+    shown = _PRESENT.match(part)
+    if shown:
+        rest = re.sub(r"^\W*(?:(?:to\s+)?(?:me|us)\b)?\W*(?:that\b)?", "", part[shown.end():], flags=re.I)
+        if _about(rest):
+            return False
+        if re.search(r"\b(?:keep|make)\s+(?:it|this|that)\s*$", shown.group(0), re.I):
+            return not _unread(rest) or bool(_LOOKS.search(rest))
+        if _THING_MADE.match(part) or re.match(r"\W*(?:whether|if|that|how|why|what|when|where)\b", rest, re.I):
+            return not _unread(rest) or bool(re.search(rf"\b(?:{_ANSWER})\b", rest, re.I)
+                                             or re.match(r"\W*(?:how|why|what)\s+(?:it|they|this|that|these|those)\b", rest, re.I))
+        return True
+    if _about(part):
+        return False
+    if _ABOUT_ME.match(part) or _YOURS.search(part):
+        return True
+    return bool(_PERSONAL.search(part) and _PREPOSITION.match(part) and not _STATES.search(part))
 
 
 def _read_ranges(t: str, interp: dict, extra_spans) -> list[tuple[int, int]]:
@@ -353,15 +385,15 @@ def unaccounted_clause_spans(text: str, interp: dict, extra_spans=()) -> list[tu
         if hit(a, b):
             seen = True
             for lo, hi in parts:
-                if not hit(lo, hi) and _unread(t[lo:hi]) and (_GOAL_CUE.search(t[lo:hi]) or not _aside(t[lo:hi])):
+                if not hit(lo, hi) and _unread(t[lo:hi]) and not _aside(t[lo:hi]):
                     add(lo, hi)
             continue
-        if not _unread(piece) or _PRESENT.match(piece) and not _about(piece):
+        if not _unread(piece) or _PRESENT.match(piece) and _aside(piece):
             continue
         listed = t[b:pieces[k + 1][0]].strip() == "," and hit(*pieces[k + 1][:2]) and \
             not _STATES.search(piece) and not _PREPOSITION.match(piece) if k + 1 < len(pieces) else False
-        later = seen and not _PERSONAL.search(piece) and (_about(piece) or _LACKS.match(piece) or listed)
-        if lead in _CONDITION_LEADS or later or any(_GOAL_CUE.search(t[x:y]) and _unread(t[x:y]) for x, y in parts):
+        later = seen and not (_PERSONAL.search(piece) and _aside(piece)) and (_about(piece) or _LACKS.match(piece) or listed)
+        if lead in _CONDITION_LEADS or later or any(_GOAL_CUE.search(t[x:y]) and _unread(t[x:y]) and not _aside(t[x:y]) for x, y in parts):
             add(a, b)
     return out
 

@@ -384,12 +384,7 @@
   "This answer covers only the limits that were checked.",
   "A condition in your request was not checked."
  ],
- "known_needless_questions": [
-  "I only care about operating cost. Which scenario is lowest?",
-  "Energy is expensive here, so rank the scenarios by aeration energy.",
-  "Limit ammonia violations to 40 days and total nitrogen violations to 25 days and rank what is left by OCI.",
-  "Between S075 and S100, which one has fewer total nitrogen violation days?"
- ],
+ "known_needless_questions": [],
  "known_refused_right": [
   "S100 beats S125, and S125 beats S075."
  ]

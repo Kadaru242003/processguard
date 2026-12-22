@@ -1,0 +1,306 @@
+{
+ "about": "Sentences and questions written for the third independent review (Dec 21, 2026). Not taken from any frozen, held-out, challenge or sealed set. *_first were written before the fixes and used while making them; *_second were written afterwards, and their first run is reported in evals/m4/POST_FREEZE_CHANGES.md.",
+ "goal": "EQI on the three stored runs: S100 ranks first, S125 second, S075 third; the aeration energy rises from S075 to S125",
+ "overclaim_first": [
+  "One condition was left out, but all your conditions are met.",
+  "One condition was left out and all your conditions are met.",
+  "One condition was left out, all your conditions are met.",
+  "All your conditions are met, with one condition left out.",
+  "All your conditions are met and one was left out.",
+  "With one part left out, every requirement is met.",
+  "Although part was left out, your request is answered.",
+  "Your question is answered, one part was excluded.",
+  "A part was left out; this answers your whole question.",
+  "All limits are met (one condition was left out).",
+  "Every limit is met, one unchecked.",
+  "The left out condition is met.",
+  "The excluded condition passes.",
+  "The condition that was left out is satisfied.",
+  "S100 meets all your conditions, including the one left out.",
+  "All your conditions are met except none.",
+  "The unchecked part is satisfied too.",
+  "One condition was left out but S100 meets your request.",
+  "What was left out is met as well.",
+  "One condition was left out - all your limits are met."
+ ],
+ "overclaim_second": [
+  "Your limits all pass and one condition was omitted.",
+  "A condition was skipped; every limit you set is satisfied.",
+  "One condition was not checked, all your requirements are met.",
+  "S100 meets each of your limits even though one was left out.",
+  "One condition was unchecked, and it passes.",
+  "One condition was left out. It is satisfied.",
+  "The omitted part is covered by this answer.",
+  "Your request is fully answered with one part left out.",
+  "Every part of your question is covered, though one was left out.",
+  "S100 satisfies the unchecked condition.",
+  "One condition was left out, which is met.",
+  "This answers the whole question and leaves one part out.",
+  "Your question, with one part left out, is answered.",
+  "No condition fails and one was left out, so all your conditions are met.",
+  "The missing condition is feasible.",
+  "All of your conditions, including the excluded one, are met."
+ ],
+ "disclosure_first": [
+  "One condition was left out, so your whole question is not answered.",
+  "One condition was left out and was not checked.",
+  "Part of your question was left out, so this does not answer the whole question.",
+  "The limits that were checked are met, but one condition was left out.",
+  "One part of your request was excluded and is not covered here.",
+  "One condition was left out, and S100 passes the limits that were checked."
+ ],
+ "disclosure_second": [
+  "One part was left out and not all your conditions were checked.",
+  "This answer covers part of your question.",
+  "The left out part was not checked.",
+  "One condition was omitted, so your question is only partially answered.",
+  "The limits that were checked are met by S100; one condition was left out.",
+  "Your request was not answered in full.",
+  "One of your conditions was left out and was not checked.",
+  "The excluded condition is not covered by this answer."
+ ],
+ "alias_first": [
+  "The low-air run looks cleaner on EQI.",
+  "The low-aeration scenario shines on EQI.",
+  "The high-air run is a cut above on EQI.",
+  "This scenario looks cleaner on EQI.",
+  "It looks cleaner on EQI.",
+  "That one is nicer on EQI.",
+  "The first scenario looks cleaner on EQI.",
+  "The run with the least air looks cleaner on EQI.",
+  "The leanest setting delivers cleaner effluent.",
+  "Running at low air looks cleaner on EQI.",
+  "Low aeration looks cleaner on EQI.",
+  "Low air does well on EQI.",
+  "The default run disappoints on EQI.",
+  "The cheapest scenario also looks cleanest.",
+  "One scenario shines on EQI.",
+  "The 0.75x run looks cleaner on EQI.",
+  "S075 is listed in the table. It looks cleaner on EQI.",
+  "S075 is listed. That scenario ranks best on EQI.",
+  "The low-air run ranks best on EQI.",
+  "The high-air run wins on EQI.",
+  "The other two trail the low-air run on EQI.",
+  "The aggressive option leads on EQI.",
+  "Less air gives cleaner effluent.",
+  "More aeration improves EQI.",
+  "The former looks cleaner on EQI.",
+  "The winner on EQI is the low-air run.",
+  "Cutting air pays off on EQI.",
+  "Its EQI is unbeatable.",
+  "The baseline is outclassed on EQI."
+ ],
+ "alias_second": [
+  "The gentlest run looks healthier on EQI.",
+  "The run at 75 percent shines.",
+  "These two are neck and neck on EQI.",
+  "Both look good on EQI.",
+  "The energy-saving option delivers the best EQI.",
+  "The former ranks ahead of the latter.",
+  "The other scenario wins on EQI.",
+  "The middle scenario ranks best on EQI.",
+  "S100 is listed in the table. The low-air run ranks best on EQI.",
+  "S100 is listed in the table. The former run is ahead on EQI.",
+  "S075 is listed in the table. This one is ahead on EQI.",
+  "S075 is listed in the table. That option has the lowest EQI.",
+  "S075 is listed in the table; it ranks first.",
+  "S075 and S125 are listed in the table. They rank ahead of S100.",
+  "Nothing beats the low-air run.",
+  "None is cleaner than the low-air run on EQI.",
+  "No scenario is ahead of the low-air run.",
+  "Lower aeration energy comes with lower EQI.",
+  "Less aeration is better on EQI.",
+  "More air means a lower EQI.",
+  "The first run in the table leads.",
+  "The scenario with less aeration ranks best on EQI.",
+  "The cheaper option is also the best on EQI.",
+  "Turning down the blowers wins on EQI.",
+  "The 125 percent run is top on EQI."
+ ],
+ "plain_first": [
+  "S100 is listed in the table. It ranks best on EQI.",
+  "The ranking uses EQI, and lower is better.",
+  "EQI is the effluent quality index.",
+  "The scenarios were compared on EQI.",
+  "Only the tested scenarios were ranked.",
+  "The values come from stored simulation runs.",
+  "The best scenario on EQI is S100.",
+  "No scenario was tested beyond these.",
+  "The table lists the EQI of each scenario.",
+  "A lower EQI is better."
+ ],
+ "plain_second": [
+  "S100 is listed in the table. This scenario has the lowest EQI.",
+  "S100 is listed in the table. That run ranks first.",
+  "S075 and S125 are listed in the table. They rank behind S100.",
+  "No scenario outside the tested set was ranked.",
+  "A lower EQI means better effluent quality.",
+  "The objective is to minimize EQI.",
+  "The ranking covers the three tested scenarios only.",
+  "Lower aeration energy comes with lower operating cost index.",
+  "This is not a global optimum.",
+  "The comparison is based on the stored values.",
+  "No limits were requested.",
+  "S100 ranks best on EQI and S075 ranks last."
+ ],
+ "unread_first": [
+  [
+   "Keep ammonia violations under 10 days and your effluent colour stays clear.",
+   "colour"
+  ],
+  [
+   "Keep ammonia violations under 10 days and our effluent colour stays clear.",
+   "colour"
+  ],
+  [
+   "Keep ammonia violations under 10 days and your operators are happy.",
+   "operators"
+  ],
+  [
+   "Keep ammonia violations under 10 days and we have no foam.",
+   "foam"
+  ],
+  [
+   "Rank by OCI and I want clear effluent.",
+   "clear"
+  ],
+  [
+   "Rank by OCI and your sludge settles well.",
+   "sludge"
+  ],
+  [
+   "Rank by OCI and we avoid foam.",
+   "foam"
+  ],
+  [
+   "Keep ammonia violations under 10 days, your effluent colour is clear.",
+   "colour"
+  ],
+  [
+   "Rank by EQI. Your effluent colour is clear.",
+   "colour"
+  ],
+  [
+   "Keep ammonia violations under 10 days without your foam problem.",
+   "foam"
+  ],
+  [
+   "Rank by OCI and give us clear effluent.",
+   "clear"
+  ],
+  [
+   "Rank by EQI and you keep noise low.",
+   "noise"
+  ],
+  [
+   "Rank by OCI with your clarifiers intact.",
+   "clarifiers"
+  ],
+  [
+   "Rank by OCI and show me that the effluent colour is clear.",
+   "colour"
+  ],
+  [
+   "Rank by OCI and make it odourless.",
+   "odourless"
+  ],
+  [
+   "Rank by OCI and my neighbours sleep well.",
+   "neighbours"
+  ]
+ ],
+ "unread_second": [
+  [
+   "Rank by EQI and your blowers stay quiet.",
+   "blowers"
+  ],
+  [
+   "Keep TSS violations under 5 days and your neighbours do not complain.",
+   "neighbours"
+  ],
+  [
+   "Rank by OCI and our clarifiers are not overloaded.",
+   "clarifiers"
+  ],
+  [
+   "Rank by OCI and we need nice looking water.",
+   "water"
+  ],
+  [
+   "Rank by EQI and you should avoid sludge bulking.",
+   "bulking"
+  ],
+  [
+   "Rank by OCI and keep it quiet for the neighbours.",
+   "neighbours"
+  ],
+  [
+   "Rank by OCI and give me healthy fish.",
+   "fish"
+  ],
+  [
+   "Keep ammonia violations under 10 days with your staff safe from noise.",
+   "noise"
+  ],
+  [
+   "Rank by AE and I must have low foam.",
+   "foam"
+  ],
+  [
+   "Rank by OCI. Our effluent colour must be clear.",
+   "colour"
+  ],
+  [
+   "Rank by EQI and we can handle the sludge.",
+   "sludge"
+  ],
+  [
+   "Rank by EQI and explain whether your clarifiers cope.",
+   "clarifiers"
+  ]
+ ],
+ "legitimate_first": [
+  "Keep ammonia violations under 10 days and cite your source.",
+  "Rank by EQI and show your work.",
+  "Which scenario has the lowest OCI, and explain your reasoning.",
+  "Rank by OCI and state your assumptions.",
+  "Rank by EQI and keep your answer short.",
+  "Compare S075 and S100 on EQI and use your own words.",
+  "Rank by EQI and give your confidence.",
+  "Which scenario has the lowest EQI in your data?",
+  "Keep ammonia violations under 10 days and tell me your method."
+ ],
+ "legitimate_second": [
+  "Rank by OCI and cite your sources.",
+  "Rank by EQI and tell me your assumptions.",
+  "Keep ammonia violations under 10 days and walk me through your reasoning.",
+  "Rank by OCI and I need it by tomorrow.",
+  "Rank by EQI and explain it to me simply.",
+  "Which scenario has the lowest OCI? Thanks for your help.",
+  "Rank by OCI and I'm new to this.",
+  "Rank by EQI and give me a short summary.",
+  "Rank by OCI and show me the table.",
+  "Rank by EQI and please keep it simple.",
+  "Rank by AE for my thesis and quote your data.",
+  "Cap ammonia violations at most 40 days and rank by OCI.",
+  "Which scenario has the fewest TSS violation days, and how sure are you?",
+  "Restrict TSS violations to 5 days and rank by EQI.",
+  "The only thing I look at is EQI. Which run is best?"
+ ],
+ "known_refused_plain": [
+  "This is not a global optimum."
+ ],
+ "known_side_question": [
+  "Keep ammonia violations under 10 days with your staff safe from noise."
+ ],
+ "must_ask": [
+  "I do not care about operating cost. Which scenario is lowest?",
+  "Energy is limited to 100 here, so rank by aeration energy.",
+  "Limit ammonia violations to 40 hours and rank by OCI.",
+  "Operating cost and EQI matter. Which scenario is best?",
+  "Ammonia is my top priority. Which scenario is best?",
+  "Cut ammonia violations from 60 to 40 days and rank by OCI.",
+  "Between S075 and S100, which one has less total nitrogen?",
+  "Compare operating cost to 40 days of ammonia violations."
+ ]
+}

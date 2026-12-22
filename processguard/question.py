@@ -305,6 +305,13 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
     # quantity for it: asked about instead
     if obj and obj.get("origin", "text") == "text" and obj.get("source_span"):
         fs = find_metrics(obj["source_span"])
+        # the reader may quote only the start of the phrase ("fewer total nitrogen" of "... violation days"): the whole
+        # phrase in the question decides
+        i = text.find(obj["source_span"])
+        whole = [f for f in found if f.start < i + len(obj["source_span"]) and i < f.end] if i >= 0 else []
+        if whole and all(f.metric == obj.get("metric") for f in whole):
+            fs = whole
+            obj = interp["objective"] = {**obj, "source_span": text[i:max(f.end for f in whole)]}
         if fs and all(f.metric is None for f in fs) and fs[0].comp and len(component_options(fs[0].comp)) > 1:
             opts = component_options(fs[0].comp)
             clar = [c for c in clar if c.get("question") not in GENERIC_OBJECTIVE_QUESTIONS]
@@ -317,12 +324,19 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
 
     # 2. rankings: each ranking word goes with the metric named next to it in its clause (after it, else just before
     # it). One metric: rank on it. Two or more: ask which comes first. A pollutant alone: ask which of its quantities.
+    from .interpret import PRIORITY, VIOL
+    limited = {c.get("metric") for c in cons}
+    ordered = [p.span() for comp, rx in VIOL.items() if f"viol_days_{comp}" in limited
+               and (interp.get("priority_order") or [None])[0] == f"viol_days_{comp}"
+               for p in re.finditer(PRIORITY.format(m=rx), text, re.I)]
     rank_metric, rank_span, cue = None, None, None
     pairs = []
     blank = _blank(text, skip)
     for m in RANK_CUE.finditer(blank):
         if any(a <= m.start() < b for a, b in cons_ranges):
             continue
+        if any(a <= m.start() < b for a, b in ordered):
+            continue        # "ammonia is my top priority" orders the limits; it is not a second goal
         a, b = _clause(text, m.start())
         after = [f for f in held + vague if a <= f.start < b and f.start >= m.end() and f.start - m.end() <= 60]
         before = [f for f in held + vague if a <= f.start and f.end <= m.start() and m.start() - f.end <= 40]
@@ -345,6 +359,20 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
             for g in held:
                 if g is not f and m.end() <= g.start < (stop.start() if stop else b):
                     pairs.append((m, g))
+    # "I only care about operating cost. Which scenario is lowest?": the only quantity in the question is the one meant
+    from .interpret import metric_phrase_spans
+    # (both phrase finders are asked: "operating cost and EQI matter" names two, and then the user picks)
+    only = held + [Found(a, b, mid, None, text[a:b]) for a, b, mid, fam in metric_phrase_spans(text)
+                   if fam == "direct" and mid in METRICS and dataset_context.has_metric(mid)
+                   and not any(f.start < b and a < f.end for f in held)]
+    named_once = len({f.metric for f in only}) == 1 and not any(fam != "direct" for *_, fam in metric_phrase_spans(text))
+    if pairs and all(f is None for _, f in pairs) and only and not vague and not cons \
+            and all((u.get("source_span") or "").strip() == text.strip()[:200] for u in unsupported) \
+            and all(METRICS[f.metric].direction is not None for f in only) and max(f.end for f in only) <= pairs[0][0].start() \
+            and all(re.fullmatch(r"lowest|least|smallest|best|highest|most|largest|worst", m.group(0), re.I) for m, _ in pairs) \
+            and not re.search(r"\b(?:not?|never|ignore|without|except|regardless|other than|besides)\b|n't\b", text[:max(f.end for f in only)], re.I):
+        pairs = [(m, f) for m, _ in pairs for f in (only[:1] if named_once else only)]
+        unsupported = []        # only "nothing could be read" was there, and now something is
     named = [(m, f) for m, f in pairs if f is not None and f.metric and METRICS[f.metric].direction is not None]
     distinct = list(dict.fromkeys(f.metric for _, f in named))
     vague_pairs = [(m, f) for m, f in pairs if f is not None and f.metric is None]
