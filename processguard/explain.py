@@ -222,6 +222,11 @@ def repair_hint(err: dict, claims: list[Claim]) -> str:
             if c.type != "pareto":
                 return f"{c.claim_id} is a {c.type} row. A {kind} assertion must cite the pareto row."
             return f"{c.claim_id}: the front and the dominance pairs are listed in its row. Use them exactly."
+    if err.get("scope") and re.search(r"configuration|smallest|largest|range|robustness check", msg):
+        return ("Say that something is stable, the same or unchanged only of the pass or fail result, and only for a scenario "
+                "whose row has stability STABLE_ACROSS_TESTED_CONFIGS. The values themselves differ between the configurations: "
+                "never call a duration, a value or all results stable or the same. For a scenario with a sensitivity row, name "
+                "the configurations that pass and those that fail, with {{Cn.A}} to {{Cn.D}}, or leave the sentence out.")
     if code == "CONTRADICTS_COMPUTED_RESULT":
         return "This sentence disagrees with the claim table. Rewrite it so it states only what the cited rows say."
     if code == "WRONG_PLACEHOLDER_FIELD":
@@ -266,7 +271,7 @@ def repair_hint(err: dict, claims: list[Claim]) -> str:
         return ("Remove every number written outside a placeholder, including spelled-out numbers. Refer to metrics by "
                 "their label.")
     if code == "UNSUPPORTED_CLAIM_TYPE":
-        if re.match(r"(pass|fail) statement about", msg) and not any(x.type == "constraint_result" for x in claims):
+        if re.match(r"(pass|fail) statement about|a pass or fail statement, but|speaks of a limit, but", msg) and not any(x.type == "constraint_result" for x in claims):
             # (post-freeze, Dec 18) A live run with no limits wrote "there are no pass or fail results to report for
             # S075, S100 or S125" three times in a row: the generic hint asks for a row that cannot exist.
             return ("This request set no limits, so the table has no constraint_result rows and nothing passes or "
@@ -284,6 +289,15 @@ def repair_hint(err: dict, claims: list[Claim]) -> str:
 
 
 # ------------------------------------------------------------------------------- mock template explainer
+def _configurations(keys: list[str]) -> str:
+    """Plain words for a set of configurations: A and C are the 1-minute ones, B and D the 15-minute ones."""
+    named = {"AC": "both 1-minute configurations", "BD": "both 15-minute configurations",
+             "AB": "both MATLAB-reference configurations", "CD": "both package configurations"}
+    ks = "".join(keys)
+    return named.get(ks) or ("configuration " if len(ks) == 1 else "configurations ") + (
+        ks if len(ks) == 1 else ", ".join(ks[:-1]) + " and " + ks[-1])
+
+
 def template_explanation(p: dict) -> dict:
     """Deterministic explanation built only from the claim table (used by MockProvider)."""
     out, rq, rows = p["outcome"], p["request"], p["claims"]
@@ -314,10 +328,21 @@ def template_explanation(p: dict) -> dict:
 
     for r in by(type="sensitivity"):
         con = rq["constraints"][r["constraint_index"]]
+        ok = [k for k in "ABCD" if r["per_config_pass"].get(k) is True]
+        bad = [k for k in "ABCD" if r["per_config_pass"].get(k) is False]
         sec["robustness"].append({"text": f"For {r['scenario']}, the {con['label']} result is "
-                                          f"{{{{{r['id']}}}}} across the tested configurations.",
-                                  "claim_refs": [r["id"]]})
+                                          f"{{{{{r['id']}}}}} across the tested configurations.", "claim_refs": [r["id"]]})
+        # which configurations change it, with the computed value of each; left out when two limits share the quantity,
+        # because the sentence would not say which of the two is meant
+        if ok and bad and sum(x["metric"] == con["metric"] for x in rq["constraints"]) == 1:
+            of = lambda ks: ", ".join(f"{{{{{r['id']}.{k}}}}}" for k in ks)  # noqa: E731
+            sec["robustness"].append({"text": f"On the {con['label']} limit, {r['scenario']} passes in {_configurations(ok)} ({of(ok)}) "
+                                              f"but fails in {_configurations(bad)} ({of(bad)}).", "claim_refs": [r["id"]]})
         asserts.append({"kind": "sensitive", "scenario_id": r["scenario"], "claim_ref": r["id"]})
+    checked = by(type="constraint_result")
+    if checked and all(r["stability"] == "STABLE_ACROSS_TESTED_CONFIGS" for r in checked):
+        sec["robustness"].append({"text": "The pass and fail results are the same in every tested configuration.",
+                                  "claim_refs": [r["id"] for r in checked]})
 
     obj = rq["objective"]
     if out["class"] == "FEASIBLE_BEST" and oc:
@@ -371,9 +396,12 @@ def template_explanation(p: dict) -> dict:
                                      "claim_refs": [par[0]["id"]]})
             asserts.append({"kind": "dominated_by", "scenario_id": d["dominated"], "by": d["by"],
                             "claim_ref": par[0]["id"]})
-    for r in by(type="unconstrained_concern"):
-        sec["robustness"].append({"text": f"{'No limit was checked here' if partial else 'Not constrained in your request'}: {r['scenario']} has {{{{{r['id']}}}}} "
-                                          f"of modeled {prose_label(r['metric'])}.", "claim_refs": [r["id"]]})
+    left = by(type="unconstrained_concern")
+    for s in dict.fromkeys(r["scenario"] for r in left):        # one sentence per scenario, not one per quantity
+        mine = [r for r in left if r["scenario"] == s]
+        sec["robustness"].append({"text": f"{'No limit was checked here' if partial else 'Not constrained in your request'}: {s} has " +
+                                  ", ".join(f"{{{{{r['id']}}}}} of modeled {prose_label(r['metric'])}" for r in mine) + ".",
+                                  "claim_refs": [r["id"] for r in mine]})
     if out["closest_under_priority"]:
         sec["next_steps"].append({"text": f"Under your stated priority, {out['closest_under_priority']} is the closest "
                                           "tested scenario, and it still violates a selected constraint.",
@@ -426,11 +454,39 @@ def render_explanation(expl: dict, claims: dict[str, Claim], headline: str, cata
     return "\n".join(lines)
 
 
-def render_parts(expl: dict, kept: list[str], claims: dict[str, Claim], headline: str) -> str:
-    """An explanation of which the model wrote only some sections (compose.py): each one says who wrote it."""
-    lines = ["## Explanation, section by section (verified)", "",
-             f"_{len(kept)} of {len(expl['sections'])} sections are the AI model's words. The others are fixed text, because the "
-             "model's version did not pass verification. The text below passed all checks as a whole._", ""]
+def _n(n: int) -> str:
+    """Counts of sections in words: a digit in the report always is a computed value (evals/harness.py number_trace)."""
+    return ("none", "one", "two", "three", "four", "five")[n] if n < 6 else "more than five"
+
+
+def parts_note(p: dict) -> str:
+    """Who wrote what is shown, from the counts of compose.compose: one paragraph, for the report and for the page."""
+    if not p["generated"]:
+        return ("There is no explanation by the AI model for this answer. All of the text below is fixed text, written by code from "
+                "the verified numbers.")
+    out = f"The AI model wrote {_n(p['generated'])} section{'' if p['generated'] == 1 else 's'}. Its explanation did not pass verification as a whole. "
+    if p["only_statements_failed"]:
+        out += ("Checked one at a time, all of its sections passed; what failed is the list of machine-readable statements it sent "
+                "with them, which is not used. ")
+    else:
+        out += (f"Checked one at a time, {_n(p['verified'])} passed and {_n(p['rejected'])} "
+                f"{'was' if p['rejected'] == 1 else 'were'} rejected. Rejected text is not shown. ")
+    if p["shown_as_written"] == p["shown"]:
+        return out + f"All {_n(p['shown'])} sections below are shown as the model wrote them."
+    if not p["shown_as_written"]:
+        return out + "All of the text below is fixed text, written by code from the verified numbers."
+    return out + (f"Of the {_n(p['shown'])} sections below, {_n(p['shown_as_written'])} {'is' if p['shown_as_written'] == 1 else 'are'} "
+                  f"shown as the model wrote {'it' if p['shown_as_written'] == 1 else 'them'} and {_n(p['fixed_text'])} "
+                  f"{'is' if p['fixed_text'] == 1 else 'are'} fixed text, written by code from the verified numbers.")
+
+
+def render_parts(expl: dict, kept: list[str], claims: dict[str, Claim], headline: str, provenance: dict | None = None) -> str:
+    """An explanation of which the model wrote only some sections (compose.py): each one says who wrote it.
+    `provenance` None renders a bundle made by an earlier version, for tools/verify_bundle.py."""
+    note = f"_{parts_note(provenance)} The text below passed all checks as a whole._" if provenance else \
+        (f"_{len(kept)} of {len(expl['sections'])} sections are the AI model's words. The others are fixed text, because the "
+         "model's version did not pass verification. The text below passed all checks as a whole._")
+    lines = ["## Explanation, section by section (verified)", "", note, ""]
     for s in expl["sections"]:
         lines += [f"### {SECTION_TITLES[s['id']]} ({'AI model' if s['id'] in kept else 'fixed text'})", "",
                   " ".join(render_text(seg["text"], claims, headline) for seg in s["segments"]), ""]

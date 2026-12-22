@@ -357,13 +357,17 @@ test('Red team: sections kept from a withheld explanation say who wrote them', a
     const body = await res.json().catch(() => null)
     if (!body || body.state !== 'COMPLETED') return route.fulfill({ response: res })
     const sections = body.explanation_tokens
-    return route.fulfill({ response: res, json: { ...body, state: 'COMPLETED_FALLBACK', explanation_tokens: null,
-      ...(sections ? { explanation_parts: { kept: [sections[0].id], sections } } : {}) } })
+    const usage = body.model_usage ? { model_usage: { ...body.model_usage, explain: { source: 'deterministic_fallback', provider: null, model: null,
+      fallback_reason: 'explanation failed verification after two repair attempts', calls_ok: 3, failure_codes: [] } } } : {}
+    return route.fulfill({ response: res, json: { ...body, ...usage, state: 'COMPLETED_FALLBACK', explanation_tokens: null,
+      ...(sections ? { explanation_parts: { kept: [sections[0].id], sections, note: 'The AI model wrote 4 sections. Checked one at a time, 1 passed and 3 were rejected.' } } : {}) } })
   })
   await runDemo(page, 'A', false)
   await expect(page.getByTestId('fallback')).toContainText('did not pass the verifier as a whole')
   const writers = page.getByTestId('section-writer')
   await expect(writers.first()).toHaveText('AI model')
   await expect(writers.nth(1)).toHaveText('fixed text')
-  await expect(page.getByTestId('explanation-writer')).toContainText('The AI model wrote 1 of these')
+  await expect(page.getByTestId('explanation-writer')).toContainText('1 passed and 3 were rejected')
+  await expect(page.getByText('AI model replied, but its explanation was not accepted as a whole')).toBeVisible()
+  await expect(page.getByText('AI model unavailable')).toHaveCount(0)      // it answered
 })

@@ -4,7 +4,8 @@
     python3.11 tools/redteam/run_all.py --code PATH --as fbbaecd   # another checkout of ProcessGuard
     python3.11 tools/redteam/run_all.py --write             # record what this run printed
 
-No network, no model call, no file written except recorded.json with --write. Exit code 1 when a count differs.
+No network, no model call, no file written except recorded.json with --write. Exit code 1 when a count differs from the record and
+from supplement_2026_12_22.json, which lists the outcomes that changed on purpose. The record itself stays as it was.
 """
 import argparse
 import hashlib
@@ -47,8 +48,11 @@ def main():
     f = HERE / "recorded.json"
     rec = json.loads(f.read_text()) if f.exists() else {"scripts": {}, "runs": {}}
     differ = [j for j in JOBS if rec["runs"].get(a.name, {}).get(j) != got[j]]
+    new = json.loads((HERE / "supplement_2026_12_22.json").read_text()).get(a.name, {})
+    explained = [j for j in differ if new.get(j, {}).get("lines") == got[j]]
     for j, lines in got.items():
-        print(f"== {j}{'  (differs from the record)' if j in differ and not a.write else ''}")
+        note = "" if j not in differ or a.write else "  (differs from the record, as supplement_2026_12_22.json explains)" if j in explained else "  (differs from the record)"
+        print(f"== {j}{note}")
         print("\n".join("   " + x[:220] for x in lines[:26]))
     if a.write:
         rec["scripts"] = scripts
@@ -58,7 +62,9 @@ def main():
     if rec["scripts"] != scripts:
         print("NOTE: a script changed since the record was made")
     print(f"{len(JOBS) - len(differ)} of {len(JOBS)} experiments print exactly what was recorded")
-    return 1 if differ else 0
+    if explained:
+        print(f"{len(explained)} print what supplement_2026_12_22.json expects instead: {', '.join(explained)}")
+    return 1 if len(differ) > len(explained) else 0
 
 
 if __name__ == "__main__":

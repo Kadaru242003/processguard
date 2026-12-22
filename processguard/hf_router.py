@@ -123,7 +123,7 @@ class HFRouterProvider:
         if stage == "interpret":
             text = payload["text"]
             if len(text) > REQUEST_TEXT_MAX_CHARS:
-                raise LLMError("LLM_INPUT_TOO_LARGE", f"request text over {REQUEST_TEXT_MAX_CHARS} characters")
+                raise LLMError("LLM_INPUT_TOO_LARGE", f"request text over {REQUEST_TEXT_MAX_CHARS} characters", sent=False)
             cat = payload["catalog"]
             msg = {"request_text": text,
                    "metrics": [{"id": m["id"], "label": m["label"], "unit": m["unit"]} for m in cat["metrics"]],
@@ -132,10 +132,10 @@ class HFRouterProvider:
         elif stage == "explain":
             msg = {k: payload[k] for k in ("outcome", "request", "claims", "verifier_errors")}
         else:
-            raise LLMError("LLM_SCHEMA_INVALID", f"unknown stage {stage}")
+            raise LLMError("LLM_SCHEMA_INVALID", f"unknown stage {stage}", sent=False)
         out = json.dumps(msg, sort_keys=True, ensure_ascii=False)
         if len(out) > MAX_INPUT_CHARS:
-            raise LLMError("LLM_INPUT_TOO_LARGE", f"stage input over {MAX_INPUT_CHARS} characters")
+            raise LLMError("LLM_INPUT_TOO_LARGE", f"stage input over {MAX_INPUT_CHARS} characters", sent=False)
         return out
 
     def request_body(self, stage: str, system: str, user: str) -> dict:
@@ -154,17 +154,17 @@ class HFRouterProvider:
     # ------------------------------------------------------------------ one physical attempt
     def generate_structured(self, stage, system, messages, json_schema=None, timeout_s=30, temperature=0) -> dict:
         if self.halted:
-            raise LLMError("LLM_CREDITS_EXHAUSTED", self.halted)
+            raise LLMError("LLM_CREDITS_EXHAUSTED", self.halted, sent=False)
         token = os.environ.get(self.token_env, "")
         if not token:
-            raise LLMError("LLM_AUTH_MISSING", f"{self.token_env} is not set")
+            raise LLMError("LLM_AUTH_MISSING", f"{self.token_env} is not set", sent=False)
         payload = json.loads(messages[-1]["content"])
         body = json.dumps(self.request_body(stage, system, self.user_message(stage, payload))).encode()
         try:
             rid = self.ledger.reserve(self.run_tag, stage, self.spec.model, self.spec.provider,
                                       self.worst_case_usd(body, stage))
         except BudgetExceeded as e:
-            raise LLMError("BUDGET_EXCEEDED", str(e)) from None
+            raise LLMError("BUDGET_EXCEEDED", str(e), sent=False) from None
         reserved = self.worst_case_usd(body, stage)
         headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/json"}
         t0 = self.clock()
@@ -183,7 +183,7 @@ class HFRouterProvider:
             raise LLMError("LLM_TIMEOUT", f"no response within {timeout_s} s") from None
         except NotSentError as e:
             settle("not_sent", 0.0, "not_sent")                      # reliable evidence: nothing reached the server
-            raise LLMError("LLM_UNAVAILABLE", f"not sent: {e}") from None
+            raise LLMError("LLM_UNAVAILABLE", f"not sent: {e}", sent=False) from None
         except OSError as e:
             settle("transport_error", reserved, "worst_case_unknown_usage")   # possibly processed: charge worst case
             raise LLMError("LLM_UNAVAILABLE", type(e).__name__) from None
@@ -228,16 +228,24 @@ class HFRouterProvider:
             cost, basis = reserved, "worst_case_invalid_or_missing_usage"
         settle("ok", cost, basis, status, usage, rmodel, rprov)
 
-        route = self.verify_route(rmodel, rprov, layer)
+        content = None
         try:
-            choice = resp["choices"][0]
-            content = choice["message"]["content"]
-        except (KeyError, IndexError, TypeError):
-            raise LLMError("LLM_SCHEMA_INVALID", "no message content") from None
-        if choice.get("finish_reason") == "length":
-            raise LLMError("LLM_SCHEMA_INVALID", "output truncated at max_tokens")
-        if not isinstance(content, str) or not content.strip():
-            raise LLMError("LLM_SCHEMA_INVALID", "empty message content")
+            try:
+                choice = resp["choices"][0]
+                content = choice["message"]["content"]
+            except (KeyError, IndexError, TypeError):
+                choice = None
+            route = self.verify_route(rmodel, rprov, layer)
+            if choice is None:
+                raise LLMError("LLM_SCHEMA_INVALID", "no message content")
+            if choice.get("finish_reason") == "length":
+                raise LLMError("LLM_SCHEMA_INVALID", "output truncated at max_tokens")
+            if not isinstance(content, str) or not content.strip():
+                raise LLMError("LLM_SCHEMA_INVALID", "empty message content")
+        except LLMError as e:       # refused, but answered and charged: the record keeps the reply and its usage
+            e.raw_text = content if isinstance(content, str) else None
+            e.input_tokens, e.output_tokens = (usage or {}).get("prompt_tokens"), (usage or {}).get("completion_tokens")
+            raise
         return {"raw_text": content, "input_tokens": (usage or {}).get("prompt_tokens", 0),
                 "output_tokens": (usage or {}).get("completion_tokens", 0), "cost_usd": cost, "cost_basis": basis,
                 "route": route}

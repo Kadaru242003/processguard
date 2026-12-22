@@ -67,7 +67,7 @@ decisions benchmark correspond corresponds kla open-loop loop evidence bsm such 
 _LIMIT_WORDS = """
 passing satisfy satisfies satisfied satisfying meet meets met meeting failing exceed exceeds exceeded exceeding exceedance
 exceedances violate violates violated violating margin margins threshold thresholds against under below above beyond over
-within infeasible feasibility empty stable stably sensitive sensitivities changes change changed differ differs different
+within infeasible feasibility empty stable stably consistent consistently unchanged sensitive sensitivities range ranges ranging vary varies varied varying changes change changed differ differs different
 same simultaneously together jointly material materiality near concern concerns unconstrained constrained tight tighten
 relax relaxed relaxing relaxation revisit marked other another single itself identified considered context separate
 than between difference differences compared compares compare comparing versus relative respect pair minus

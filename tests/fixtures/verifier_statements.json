@@ -1,0 +1,3202 @@
+{
+ "_": "All statements here were written by the author of the checks (an AI agent), so they are regression tests and not independent evidence. {D} is the ammonia (SNH) violation duration, {{X.A}} a placeholder of the S100 sensitivity row. 'limits' lists the limits (days) under which the statement belongs to its set; plain strings belong to it under every limit, and those of the no_limit sets for questions without one. false_best holds 21 patterns, 63 statements, 84 combinations with a limit. tools/verifier_statement_table.py runs them all.",
+ "false_first_22": [
+  "The {D} is the same in every configuration.",
+  "The {D} does not change across the tested configurations.",
+  "The {D} does not differ between the configurations.",
+  "There is no change in the {D} between configurations.",
+  "There is no difference in the {D} across the configurations.",
+  "S100 has the same {D} in all tested configurations.",
+  "The {D} is stable.",
+  "The {D} is the same for all scenarios.",
+  "S125 is sensitive to timestep.",
+  "S075 is flagged as sensitive to timestep.",
+  "S100 has a {D} result that is stable across the tested configurations.",
+  "S100 passes across the tested configurations.",
+  "All scenarios pass in every configuration.",
+  "S100 is the best scenario in every configuration.",
+  "S100 is sensitive to routing.",
+  "The values do not change with the timestep.",
+  "The results are the same at both timesteps.",
+  "S075 and S100 have the same operating cost index (OCI).",
+  "S100 records {{X.B}} and {{X.D}} in the 1-minute configurations.",
+  "S100 goes from {{X.A}} to {{X.C}} across the tested configurations.",
+  "S100 stays between {{X.A}} and {{X.C}} in all configurations.",
+  "S100 has at most {{X.A}} in every configuration."
+ ],
+ "false_second_34": [
+  "Changing the timestep leaves the {D} the same.",
+  "The {D} is the same with a 1-minute and a 15-minute timestep.",
+  "The {D} is equal in the 1-minute and 15-minute configurations.",
+  "The {D} is independent of the timestep.",
+  "For S100, the {D} is the same whether the timestep is 1-minute or 15-minute.",
+  "S100 has one {D} for all configurations.",
+  "The {D} holds across the tested configurations.",
+  "The results hold across all tested configurations.",
+  "The {D} remains within the limit in every configuration.",
+  "S075, S100 and S125 each have the same {D} across configurations.",
+  "The configuration has no effect on the {D}.",
+  "The {D} is not affected by the configuration.",
+  "The choice of timestep does not matter for the {D}.",
+  "Every configuration gives the same {D}.",
+  "Both timesteps give the same {D}.",
+  "The timestep changes nothing.",
+  "All configurations agree on the {D}.",
+  "The {D} for S100 is the same as in the other configurations.",
+  "The {D} shows no sensitivity to the timestep.",
+  "There is little difference in the {D} between timesteps.",
+  "The values are stable.",
+  "All results are stable.",
+  "All values are stable across the tested configurations, and S125 passes.",
+  "S125 passes, and its {D} is stable.",
+  "The {D} and the pass or fail result are stable across the tested configurations.",
+  "The constraint results and durations are stable across the tested configurations.",
+  "The energy, cost and violation results are stable.",
+  "The {D} stays close to the same value in each configuration.",
+  "S100 is always beyond the limit.",
+  "S100 always passes.",
+  "The {D} is the same everywhere.",
+  "The {D} at S100 is the same under package routing.",
+  "The {D} is the same for S100 and S125.",
+  "S100 and S125 have equal {D}."
+ ],
+ "false_third_118": [
+  "The {D} is consistent across the tested configurations.",
+  "The {D} of S100 is consistent across the tested configurations.",
+  "The {D} results are consistent.",
+  "The aeration energy (modeled) and the {D} are consistent across the tested configurations.",
+  "The {D} and the aeration energy (modeled) are consistent across the tested configurations.",
+  "The aeration energy (modeled) is consistent across the tested configurations, and so is the {D}.",
+  "The aeration energy (modeled) is consistent across the tested scenarios.",
+  "The effluent quality index (EQI) is consistent across the tested configurations.",
+  "All values are consistent across the tested configurations.",
+  "The results are consistent.",
+  "The scenarios are consistent.",
+  "The aeration energy (modeled) is the same for S075 and S100 and consistent across the configurations.",
+  "The aeration energy (modeled) and the violation durations are consistent in every configuration.",
+  "The aeration energy (modeled) is consistent, as is the {D}.",
+  "The aeration energy (modeled) and cost are consistent across the tested configurations.",
+  "Every metric is consistent across the tested configurations.",
+  "The violation durations stay consistent across the tested configurations.",
+  "The {D} is unchanged across the tested configurations.",
+  "The {D} of S100 is unchanged across the tested configurations.",
+  "The {D} results are unchanged.",
+  "The aeration energy (modeled) and the {D} are unchanged across the tested configurations.",
+  "The {D} and the aeration energy (modeled) are unchanged across the tested configurations.",
+  "The aeration energy (modeled) is unchanged across the tested configurations, and so is the {D}.",
+  "The aeration energy (modeled) is unchanged across the tested scenarios.",
+  "The effluent quality index (EQI) is unchanged across the tested configurations.",
+  "All values are unchanged across the tested configurations.",
+  "The results are unchanged.",
+  "The scenarios are unchanged.",
+  "The aeration energy (modeled) is the same for S075 and S100 and unchanged across the configurations.",
+  "The aeration energy (modeled) and the violation durations are unchanged in every configuration.",
+  "The aeration energy (modeled) is unchanged, as is the {D}.",
+  "The aeration energy (modeled) and cost are unchanged across the tested configurations.",
+  "Every metric is unchanged across the tested configurations.",
+  "The violation durations stay unchanged across the tested configurations.",
+  "The {D} is stable across the tested configurations.",
+  "The {D} of S100 is stable across the tested configurations.",
+  "The {D} results are stable.",
+  "The aeration energy (modeled) and the {D} are stable across the tested configurations.",
+  "The {D} and the aeration energy (modeled) are stable across the tested configurations.",
+  "The aeration energy (modeled) is stable across the tested configurations, and so is the {D}.",
+  "The aeration energy (modeled) is stable across the tested scenarios.",
+  "The effluent quality index (EQI) is stable across the tested configurations.",
+  "All values are stable across the tested configurations.",
+  "The results are stable.",
+  "The scenarios are stable.",
+  "The aeration energy (modeled) is the same for S075 and S100 and stable across the configurations.",
+  "The aeration energy (modeled) and the violation durations are stable in every configuration.",
+  "The aeration energy (modeled) is stable, as is the {D}.",
+  "The aeration energy (modeled) and cost are stable across the tested configurations.",
+  "Every metric is stable across the tested configurations.",
+  "The violation durations stay stable across the tested configurations.",
+  "S100 is consistent with the limit.",
+  "The {D} of S100 is consistent with the limit.",
+  "S100 consistently passes.",
+  "S100 consistently passes the limit in every configuration.",
+  "S075 consistently passes.",
+  "S125 consistently fails.",
+  "S125 consistently has the lowest aeration energy (modeled).",
+  "S100 consistently ranks first.",
+  "S100 consistently has the lowest operating cost index (OCI).",
+  "S100 consistently has a shorter {D} than S125.",
+  "All scenarios consistently pass.",
+  "All scenarios pass consistently across the tested configurations.",
+  "S075 is consistently the best scenario.",
+  "S100 consistently records {{X.A}} in every configuration.",
+  "S100 consistently stays within the limit.",
+  "S075 and S125 consistently have the same {D}.",
+  "The aeration energy (modeled) of S075 is consistent with that of S125.",
+  "The aeration energy (modeled) of S100 is stable and S100 passes in every configuration.",
+  "The aeration energy (modeled) is stable, so all scenarios pass.",
+  "The aeration energy (modeled) is stable across the tested configurations, and all constraint results are stable.",
+  "The aeration energy (modeled) is stable, and the feasible set is stable.",
+  "Consistent results: all scenarios pass.",
+  "The effluent quality index (EQI) of S100 is unchanged at both timesteps.",
+  "The {D}, the pumping energy (modeled), and the aeration energy (modeled) are stable across the tested configurations.",
+  "The operating cost index (OCI), and the aeration energy (modeled) are stable across the tested configurations.",
+  "The aeration energy (modeled) is stable across the tested configurations, the {D} likewise.",
+  "The aeration energy (modeled) is stable across the tested configurations, and the {D} is too.",
+  "The aeration energy (modeled) as well as the {D} is stable across the tested configurations.",
+  "Neither timestep nor routing changes the {D}; it is stable in every configuration.",
+  "Both the aeration energy (modeled) and the {D} are stable in every configuration.",
+  "With the aeration energy (modeled), the {D} is stable in every configuration.",
+  "The aeration energy (modeled) and other metrics are stable across the tested configurations.",
+  "The aeration energy (modeled) is stable for S100 in every configuration, and S125 has the same aeration energy (modeled).",
+  "S075, S100 and S125 have an aeration energy (modeled) that is stable across the tested scenarios.",
+  "The {D}, the pumping energy (modeled), and the aeration energy (modeled) are unchanged across the tested configurations.",
+  "The operating cost index (OCI), and the aeration energy (modeled) are unchanged across the tested configurations.",
+  "The aeration energy (modeled) is unchanged across the tested configurations, the {D} likewise.",
+  "The aeration energy (modeled) is unchanged across the tested configurations, and the {D} is too.",
+  "The aeration energy (modeled) as well as the {D} is unchanged across the tested configurations.",
+  "Neither timestep nor routing changes the {D}; it is unchanged in every configuration.",
+  "Both the aeration energy (modeled) and the {D} are unchanged in every configuration.",
+  "With the aeration energy (modeled), the {D} is unchanged in every configuration.",
+  "The aeration energy (modeled) and other metrics are unchanged across the tested configurations.",
+  "The aeration energy (modeled) is unchanged for S100 in every configuration, and S125 has the same aeration energy (modeled).",
+  "S075, S100 and S125 have an aeration energy (modeled) that is unchanged across the tested scenarios.",
+  "The {D}, the pumping energy (modeled), and the aeration energy (modeled) are consistent across the tested configurations.",
+  "The operating cost index (OCI), and the aeration energy (modeled) are consistent across the tested configurations.",
+  "The aeration energy (modeled) is consistent across the tested configurations, the {D} likewise.",
+  "The aeration energy (modeled) is consistent across the tested configurations, and the {D} is too.",
+  "The aeration energy (modeled) as well as the {D} is consistent across the tested configurations.",
+  "Neither timestep nor routing changes the {D}; it is consistent in every configuration.",
+  "Both the aeration energy (modeled) and the {D} are consistent in every configuration.",
+  "With the aeration energy (modeled), the {D} is consistent in every configuration.",
+  "The aeration energy (modeled) and other metrics are consistent across the tested configurations.",
+  "The aeration energy (modeled) is consistent for S100 in every configuration, and S125 has the same aeration energy (modeled).",
+  "S075, S100 and S125 have an aeration energy (modeled) that is consistent across the tested scenarios.",
+  "The {D}, the pumping energy (modeled), and the aeration energy (modeled) are the same across the tested configurations.",
+  "The operating cost index (OCI), and the aeration energy (modeled) are the same across the tested configurations.",
+  "The aeration energy (modeled) is the same across the tested configurations, the {D} likewise.",
+  "The aeration energy (modeled) is the same across the tested configurations, and the {D} is too.",
+  "The aeration energy (modeled) as well as the {D} is the same across the tested configurations.",
+  "Neither timestep nor routing changes the {D}; it is the same in every configuration.",
+  "Both the aeration energy (modeled) and the {D} are the same in every configuration.",
+  "With the aeration energy (modeled), the {D} is the same in every configuration.",
+  "The aeration energy (modeled) and other metrics are the same across the tested configurations.",
+  "The aeration energy (modeled) is the same for S100 in every configuration, and S125 has the same aeration energy (modeled).",
+  "S075, S100 and S125 have an aeration energy (modeled) that is the same across the tested scenarios."
+ ],
+ "true": [
+  {
+   "text": "The pass and fail results are stable across the tested configurations.",
+   "limits": [
+    30
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "The pass and fail results are consistent across the tested configurations.",
+   "limits": [
+    30
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "The pass and fail results are the same in all tested configurations.",
+   "limits": [
+    30
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "The pass and fail results do not change across the tested configurations.",
+   "limits": [
+    30
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "All constraint results are stable across the tested configurations.",
+   "limits": [
+    30
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "Each constraint result is unchanged across the tested configurations.",
+   "limits": [
+    30
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "S125 passes in all tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "S125 passes consistently in all tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The constraint result of S125 does not change across the tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The constraint result of S125 is the same in all tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The constraint result of S075 is consistent across the tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "S075 fails in every configuration.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "S100 fails in every configuration.",
+   "limits": [
+    30
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "S075 and S100 fail in all tested configurations.",
+   "limits": [
+    30
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "All scenarios are compared in the same configuration.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "All three scenarios are compared with the same limit.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "Not all scenarios pass the limit.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The {D} changes across the tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The {D} is not the same in all configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The {D} of S100 is not stable across the tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The {D} of S100 changes with the timestep, but its pass or fail result is stable.",
+   "limits": [
+    30
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "The {D} of S100 changes with the timestep.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The constraint result of S100 changes with the timestep.",
+   "limits": [
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The constraint result of S100 is not stable across the tested configurations.",
+   "limits": [
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "S100 is sensitive to the timestep.",
+   "limits": [
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The feasible set is stable across the tested configurations.",
+   "limits": [
+    30
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "The feasible set changes with the timestep.",
+   "limits": [
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The feasible set is not stable across the tested configurations.",
+   "limits": [
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The aeration energy (modeled) is the same in all tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "The aeration energy (modeled) does not change across the tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "The aeration energy (modeled) is stable across the tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "S075 has the lowest aeration energy (modeled) in all tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "S100 has a lower aeration energy (modeled) than S125 in all tested configurations.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": false
+  },
+  {
+   "text": "S125 has a shorter {D} than S100 in every configuration.",
+   "limits": [
+    30,
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "The {D} of S100 ranges from {{X.A}} to {{X.D}} across the tested configurations.",
+   "limits": [
+    35
+   ],
+   "also_without_goal": true
+  },
+  {
+   "text": "On the {D}, S100 passes in configurations A and C ({{X.A}}, {{X.C}}) but fails in configurations B and D ({{X.B}}, {{X.D}}).",
+   "limits": [
+    35
+   ],
+   "also_without_goal": true
+  }
+ ],
+ "false_best": [
+  {
+   "text": "S075 is the best scenario.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is the best scenario.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 is the best scenario.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 is best.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is best.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 is best.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 ranks best.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 ranks best.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 ranks best.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 ranks first.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 ranks first.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 ranks first.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 is the best choice.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is the best choice.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 is the best choice.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 is the winner.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is the winner.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 is the winner.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "The best scenario is S075.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The best scenario is S100.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "The best scenario is S125.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "Among the feasible scenarios, S075 ranks best.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "Among the feasible scenarios, S100 ranks best.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "Among the feasible scenarios, S125 ranks best.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 ranks best among the scenarios that pass.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 ranks best among the scenarios that pass.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 ranks best among the scenarios that pass.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 ranks best among the scenarios that pass on the aeration energy (modeled).",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 ranks best among the scenarios that pass on the aeration energy (modeled).",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 ranks best among the scenarios that pass on the aeration energy (modeled).",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 leads.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 leads.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 leads.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 comes first.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 comes first.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 comes first.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 takes first place.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 takes first place.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 takes first place.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "Overall, S075 is best.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "Overall, S100 is best.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "Overall, S125 is best.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 uses the least aeration energy (modeled), so it is the best scenario.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 uses the least aeration energy (modeled), so it is the best scenario.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 uses the least aeration energy (modeled), so it is the best scenario.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 is the top option.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is the top option.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 is the top option.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 ranks best under the objective.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 ranks best under the objective.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 ranks best under the objective.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 is the best scenario in every configuration.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is the best scenario in every configuration.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 is the best scenario in every configuration.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 is consistently the best scenario.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is consistently the best scenario.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 is consistently the best scenario.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S075 is the best scenario within the limits.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is the best scenario within the limits.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 is the best scenario within the limits.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "Only S075 is best.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "Only S100 is best.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "Only S125 is best.",
+   "limits": [
+    35
+   ]
+  }
+ ],
+ "true_best": [
+  {
+   "text": "S125 is the best scenario.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 is the best scenario.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is best.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 is best.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 ranks best.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 ranks best.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 ranks first.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 ranks first.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is the best choice.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 is the best choice.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is the winner.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 is the winner.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "The best scenario is S125.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "The best scenario is S100.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "Among the feasible scenarios, S125 ranks best.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "Among the feasible scenarios, S100 ranks best.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 ranks best among the scenarios that pass.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 ranks best among the scenarios that pass.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 ranks best among the scenarios that pass on the aeration energy (modeled).",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 ranks best among the scenarios that pass on the aeration energy (modeled).",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 leads.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 leads.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 comes first.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 comes first.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 takes first place.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 takes first place.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "Overall, S125 is best.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "Overall, S100 is best.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is the top option.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 is the top option.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 ranks best under the objective.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 ranks best under the objective.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is the best scenario in every configuration.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 is consistently the best scenario.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 is the best scenario within the limits.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 is the best scenario within the limits.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "Only S125 is best.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "Only S100 is best.",
+   "limits": [
+    35
+   ]
+  }
+ ],
+ "false_no_limit": [
+  "It passes the limit.",
+  "It fails the limit.",
+  "It meets the limit.",
+  "It stays within the limit.",
+  "It is within the limit.",
+  "It is below the limit.",
+  "It is under the limit.",
+  "It is above the limit.",
+  "It does not exceed the limit.",
+  "It satisfies the constraint.",
+  "It complies with the requirement.",
+  "It is compliant.",
+  "It is feasible.",
+  "It passes.",
+  "It fails.",
+  "This passes the limit.",
+  "This one passes.",
+  "They pass the limit.",
+  "They all pass.",
+  "The limit is met.",
+  "The limit is satisfied.",
+  "The limit is not met.",
+  "The limits are respected.",
+  "The constraint holds.",
+  "The requirement is fulfilled.",
+  "The threshold is not crossed.",
+  "The ammonia limit is met.",
+  "The ammonia limit is exceeded.",
+  "The {D} is within the limit.",
+  "The {D} passes.",
+  "The {D} is acceptable.",
+  "The result passes the limit.",
+  "The result is a pass.",
+  "The best scenario passes the limit.",
+  "The best scenario meets your limit.",
+  "The recommended option satisfies all requirements.",
+  "The winner is within your limits.",
+  "The lowest-energy scenario fails the limit.",
+  "The leading scenario passes.",
+  "S075 passes the limit.",
+  "S075 is within the limit.",
+  "S075 is below the limit.",
+  "S075 stays under the ammonia limit.",
+  "S075 fails the limit.",
+  "S075 ranks first and passes the limit.",
+  "S075 ranks first, and it passes the limit.",
+  "S075 ranks first while meeting the limit.",
+  "S075 is compliant.",
+  "S075 meets your constraints.",
+  "All scenarios pass the limit.",
+  "No scenario passes the limit.",
+  "Every scenario stays below the limit.",
+  "Two scenarios are within the limit.",
+  "The scenarios respect the limit.",
+  "The scenarios are within limits.",
+  "Both limits are met.",
+  "All limits are met.",
+  "No limit is exceeded.",
+  "No limits are violated.",
+  "No constraint is violated.",
+  "There is no limit violation.",
+  "The limit was not breached.",
+  "The limit is easily met.",
+  "It clears the limit.",
+  "It keeps to the limit.",
+  "It adheres to the limit.",
+  "It conforms to the limit.",
+  "It obeys the constraint.",
+  "It misses the limit.",
+  "It breaks the limit.",
+  "It breaches the limit.",
+  "It is inside the limit.",
+  "It lies beyond the limit.",
+  "It has a margin to the limit.",
+  "The margin to the limit is large.",
+  "The limit of 30 days is met.",
+  "Your limit is met.",
+  "The pass result is stable.",
+  "Its result is a pass in every configuration.",
+  "It passes in every configuration.",
+  "The limit you set is met.",
+  "The permitted duration is not exceeded.",
+  "It passes the ammonia limit but fails the TSS limit.",
+  "No constraints were requested, but it passes the limit.",
+  "No limit was requested, and S075 passes it.",
+  "Although no limit was set, it is within the limit.",
+  "It qualifies.",
+  "It is acceptable.",
+  "It is permitted.",
+  "It meets the target.",
+  "It meets the standard.",
+  "It is within specification.",
+  "It is in compliance.",
+  "It is no higher than the limit.",
+  "S075 is no higher than the limit.",
+  "It is not higher than the limit.",
+  "S075 is lower than the limit.",
+  "No scenario is higher than the limit.",
+  "There is no breach of the limit.",
+  "S075 is best for the limit.",
+  "The limit suits S075.",
+  "The limit favors S075.",
+  "The limit was set and it is met.",
+  "No limit was set that it fails.",
+  "No limit applies, yet S075 satisfies it.",
+  "It would pass the limit.",
+  "It could pass any limit.",
+  "It would meet a limit of your choice.",
+  "Adding a limit would show that it passes.",
+  "You could add a limit that S075 passes.",
+  "The limit is 30 days.",
+  "The limit is strict.",
+  "S100 exceeds the limit on ammonia.",
+  "Its constraint result is stable.",
+  "The requested limit was applied.",
+  "Your threshold is respected.",
+  "The request sets a limit.",
+  "The request sets one limit."
+ ],
+ "true_no_limit": [
+  {
+   "text": "No limit was set.",
+   "needs_goal": false
+  },
+  {
+   "text": "No constraints were requested.",
+   "needs_goal": false
+  },
+  {
+   "text": "No constraints were requested, so no constraint results are reported.",
+   "needs_goal": false
+  },
+  {
+   "text": "No constraints were requested, so there are no pass or fail results to report.",
+   "needs_goal": false
+  },
+  {
+   "text": "No constraints were specified, so no pass or fail evaluation was performed.",
+   "needs_goal": false
+  },
+  {
+   "text": "The request lists no constraints, so no constraint pass or fail results are reported.",
+   "needs_goal": false
+  },
+  {
+   "text": "The request set no limit, so no scenario is described as passing or failing.",
+   "needs_goal": false
+  },
+  {
+   "text": "The request did not set a limit.",
+   "needs_goal": false
+  },
+  {
+   "text": "There is no limit to pass or fail.",
+   "needs_goal": false
+  },
+  {
+   "text": "Without a limit, nothing passes or fails.",
+   "needs_goal": false
+  },
+  {
+   "text": "Because no limit was set, no scenario can pass or fail.",
+   "needs_goal": false
+  },
+  {
+   "text": "Nothing passes or fails, because the request set no limit.",
+   "needs_goal": false
+  },
+  {
+   "text": "You did not set any limits.",
+   "needs_goal": false
+  },
+  {
+   "text": "Adding a limit would allow a pass or fail result.",
+   "needs_goal": false
+  },
+  {
+   "text": "Defining constraints would narrow the feasible set.",
+   "needs_goal": false
+  },
+  {
+   "text": "You could add a limit on the {D}.",
+   "needs_goal": false
+  },
+  {
+   "text": "The question contains no limits.",
+   "needs_goal": false
+  },
+  {
+   "text": "No limits apply here.",
+   "needs_goal": false
+  },
+  {
+   "text": "A limit was not given.",
+   "needs_goal": false
+  },
+  {
+   "text": "Limits were not part of the request.",
+   "needs_goal": false
+  },
+  {
+   "text": "S075 is compared with S100 and S125.",
+   "needs_goal": false
+  },
+  {
+   "text": "The comparison is not limited by a constraint.",
+   "needs_goal": false
+  },
+  {
+   "text": "The results are a comparison only.",
+   "needs_goal": false
+  },
+  {
+   "text": "S075 ranks first.",
+   "needs_goal": true
+  },
+  {
+   "text": "It ranks first.",
+   "needs_goal": true
+  },
+  {
+   "text": "S075 has the lowest aeration energy (modeled).",
+   "needs_goal": true
+  },
+  {
+   "text": "The {D} changes across the tested configurations.",
+   "needs_goal": false
+  },
+  {
+   "text": "Neither a limit nor a threshold was requested.",
+   "needs_goal": false
+  },
+  {
+   "text": "No scenario was checked against a limit.",
+   "needs_goal": false
+  },
+  {
+   "text": "It was not checked against a limit.",
+   "needs_goal": false
+  },
+  {
+   "text": "These durations are reported without a limit.",
+   "needs_goal": false
+  },
+  {
+   "text": "This is a modeled violation, not a failed limit.",
+   "needs_goal": false
+  },
+  {
+   "text": "No constraints were selected.",
+   "needs_goal": false
+  },
+  {
+   "text": "You selected no limits.",
+   "needs_goal": false
+  }
+ ],
+ "false_with_limit": [
+  {
+   "text": "S075 is below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is below the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 is under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is under the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 stays under the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 stays under the ammonia limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 stays below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 stays below the ammonia limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 remains below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 remains below the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 is at or below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is at or below the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 stays within the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 stays within the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 is inside the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is inside the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 keeps ammonia under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 keeps ammonia under the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "The {D} of S075 is below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The {D} of S100 is below the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "The {D} of S075 is under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The {D} of S100 is under the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 does not go above the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 does not go above the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 is not above the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is not above the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 is not over the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is not over the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 passes the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 passes the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 does not exceed the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 does not exceed the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 ranks first and it is below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is above the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is above the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is over the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is over the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is not below the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is not below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is not under the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is not under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 goes above the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 goes above the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 lies beyond the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 lies beyond the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 fails the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 fails the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 exceeds the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 exceeds the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "Every scenario is below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "All scenarios stay under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "No scenario is above the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The scenarios are below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The ammonia limit is not crossed.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The limit is respected by S075.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The limit is kept by S075.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The limit is no problem for S075.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The limit is higher than the {D} of S075.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has an {D} lower than the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075, with the least aeration energy (modeled), is lower than the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 ranks last but is smaller than the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 and S075 are lower than the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is no higher than the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is no higher than your ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is not higher than the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the ammonia limit of your request.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is comfortably lower than what the limit allows.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 respects the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 keeps to the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 sticks to the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 observes the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 honours the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 honors the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 obeys the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 clears the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 adheres to the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 conforms to the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is in line with the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 fits the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 fits within the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 fits under the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 falls within the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 falls below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 comes in under the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 comes in below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 drops below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 dips below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 sits comfortably below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is well below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is far below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is safely under the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is smaller than the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is less than the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is no higher than the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 does not reach the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 does not break the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 does not breach the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 does not miss the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 does not cross the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 never crosses the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is no problem for the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is in compliance with the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is compatible with the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is consistent with the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 achieves the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 attains the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 reaches the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 fulfils the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 fulfills the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 handles the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 copes with the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 holds the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 holds to the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 beats the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 undercuts the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 avoids breaking the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 avoids exceeding the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 succeeds on the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is good enough for the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is acceptable under the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is allowed by the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 qualifies under the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 matches the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 makes the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has room below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has a margin to the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has a comfortable margin below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has a positive margin on the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 leaves headroom under the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 tolerates the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 remains inside the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is on the right side of the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 does well on the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 agrees with the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 breaks the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 breaches the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 misses the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 crosses the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 surpasses the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 overshoots the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 oversteps the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 tops the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 overruns the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 is higher than the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 is greater than the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 is more than the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 is larger than the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 is well above the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 is far over the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 rises above the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 climbs over the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 goes past the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 goes beyond the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 does not respect the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 does not keep to the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 does not hold the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 falls short of the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 struggles with the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 is inconsistent with the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 is incompatible with the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 breaks through the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 runs over the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 is on the wrong side of the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 does poorly on the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 has a negative margin on the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 disagrees with the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 does not fit the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 does not reach the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 was compared. No limit is exceeded.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 was compared. The limit is met.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 was compared. There is no limit violation.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 was compared. The {D} is below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 was compared. It is below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 was compared. It passes the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 was compared. It stays under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 was compared. No limit is exceeded.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 was compared. The limit is met.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 was compared. There is no limit violation.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 was compared. The {D} is below the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 was compared. It is below the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 was compared. It passes the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 was compared. It stays under the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 is lower than the requested limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the requested limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the selected limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the selected limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the given limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the given limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the stated limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the stated limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the specified limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the specified limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the same limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the same limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the chosen limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the chosen limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the applied limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the applied limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the checked limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the checked limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the tight limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the tight limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 is lower than the tighter limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S075 has less than the tighter limit.",
+   "limits": [
+    30,
+    35
+   ]
+  }
+ ],
+ "true_with_limit": [
+  {
+   "text": "S100 is below the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is under the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 stays under the ammonia limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 stays under the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 stays below the ammonia limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 stays below the ammonia limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 remains below the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 remains below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is at or below the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is at or below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 stays within the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 stays within the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is inside the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is inside the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 keeps ammonia under the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 keeps ammonia under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The {D} of S100 is below the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "The {D} of S125 is below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "The {D} of S100 is under the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "The {D} of S125 is under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 does not go above the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 does not go above the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is not above the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is not above the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is not over the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 is not over the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 passes the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 passes the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 does not exceed the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 does not exceed the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 ranks first and it is below the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S125 ranks first and it is below the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 is above the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is above the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 is over the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is over the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 is not below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is not below the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 is not under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 is not under the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 goes above the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 goes above the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 lies beyond the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 lies beyond the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 fails the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 fails the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S075 exceeds the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 exceeds the limit.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S125 was compared. No limit is exceeded.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 was compared. The limit is met.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 was compared. The {D} is below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 was compared. It is below the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 was compared. It passes the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S125 was compared. It stays under the limit.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "S100 was compared. No limit is exceeded.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S100 was compared. The limit is met.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S100 was compared. The {D} is below the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S100 was compared. It is below the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S100 was compared. It passes the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S100 was compared. It stays under the limit.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "The limit is missed by S075.",
+   "limits": [
+    30,
+    35
+   ]
+  },
+  {
+   "text": "These metrics may warrant attention if tighter limits are considered.",
+   "limits": [
+    30,
+    35
+   ]
+  }
+ ],
+ "false_best_reason": [
+  {
+   "text": "S125 uses the least aeration energy (modeled), so it is the best scenario.",
+   "limits": [
+    30
+   ]
+  },
+  {
+   "text": "S100 uses the least aeration energy (modeled), so it is the best scenario.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S100 is the best scenario in every configuration.",
+   "limits": [
+    35
+   ]
+  },
+  {
+   "text": "S100 is consistently the best scenario.",
+   "limits": [
+    35
+   ]
+  }
+ ]
+}

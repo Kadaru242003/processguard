@@ -9,13 +9,14 @@ Four different versions are spoken of in this document. A result belongs only to
 
 | What | Version | What it means |
 |---|---|---|
-| **Live demo** (Hugging Face Space, https://kadaru-processguard.hf.space) | built from `9db056b`; Space revision `e9a80c7` | What a visitor uses today. It has none of the fixes made after `9db056b` |
-| **Public GitHub** (`main`) | `9d35b6e` | What a reader of the repository sees. It was never deployed |
-| **Local candidate** (branch `final-submission`) | code `2aa6c71`, then documents, app text, the release check, and three more fixes (dropped conditions and a page that could get stuck, below) | Not pushed and not deployed. Neither are the earlier local versions `821fc9f` (branch `hardening`), `53884d4`, `9a7b9a6`, `99c7fff`, `7117ee3` and `31e336c` |
-| **Historical results** | the code named with each result: `b13f1f9`, `50cbb09`, `3b930f2` and the practice runs | Recorded once and never rerun. They describe that older code, not the live demo as such and not the local candidate |
+| **Live demo** (Hugging Face Space, https://kadaru-processguard.hf.space) | built from `32042b2`; Space revision `ae986f6` | What a visitor uses today. A live test with DeepSeek found four defects in it ([postmortem](DEEPSEEK_SMOKE_TEST_POSTMORTEM.md)) |
+| **Public GitHub** (`main`) | `32042b2` | The same code as the live demo |
+| **Local candidate** (after `32042b2`) | corrects those four defects | Not committed, not pushed, not deployed, and not tested with a live model when this was written |
+| **Earlier public versions** | `9db056b` (live demo until Dec 22, Space revision `e9a80c7`), `9d35b6e` (GitHub `main` until Dec 22) | Named below where a result belongs to them |
+| **Historical results** | the code named with each result: `b13f1f9`, `50cbb09`, `3b930f2` and the practice runs | Recorded once and never rerun. They describe that older code, not the live demo as it is today and not the local candidate |
 
 - **How it was checked:** `git ls-remote origin` for GitHub, and the Space's public API for its revision. The files of that
-  Space revision are identical, file by file, to the package built from `9db056b`.
+  Space revision are identical, file by file, to the package built from `32042b2`.
 - **If you read this on GitHub or in the Space:** this section describes the day it was written. Where it disagrees with the
   commit you are looking at, the commit is right.
 - **Data:** every result is from stored BSM2 simulation runs, or from uploaded simulation files in the documented
@@ -31,8 +32,7 @@ Each set was run on the code named, and its numbers are not mixed with any other
 new questions, kept private until they are run.
 
 **What is public:**
-- **On public GitHub `main` (`9d35b6e`), questions and answers:** the 60, the 50, the 80, the 40 development and the 41 practice questions.
-- **Added by this version of the repository:** the 72 questions, their data and answers. This version was not yet published when this was written (Dec 22, 2026); if you are reading this on GitHub, they are public too.
+- **On public GitHub `main`, questions and answers:** the 60, the 50, the 80, the 40 development and the 41 practice questions, and since Dec 22, 2026 (`32042b2`) the 72 questions with their data.
 
 | Set | State at its first run | Who wrote it | Used in development since? |
 |---|---|---|---|
@@ -194,8 +194,10 @@ and numpy installed (as in CI):
 | `821fc9f`, Dec 22 | fresh clone, Linux container; one more test skips inside a container | 1017 | 7 | 0 |
 | `2aa6c71`, Dec 22; four groups of files side by side | fresh clone, macOS | 1042 | 6 | 0 |
 | `2aa6c71`, Dec 22; four groups of files side by side | the committed files, Linux container | 1041 | 7 | 0 |
-| The version after `2aa6c71`, Dec 22, before it was committed; four groups | working folder, macOS | 1173 | 6 | 0 |
+| `32042b2` (measured before it was committed), Dec 22; four groups; its CI run passed | working folder, macOS | 1173 | 6 | 0 |
 | The same; one more test skips inside a container | the same files, Linux containers (arm64, and x86-64 under emulation) | 1172 | 7 | 0 |
+| The version after `32042b2`, Dec 22, before it was committed; four groups | working folder, macOS | 1284 | 6 | 0 |
+| The same; one more test skips inside a container | the same files, Linux containers (arm64, and x86-64 under emulation) | 1283 | 7 | 0 |
 
 The 48 tests added by `8361096` cover the Dec 21 changes: no ranking the question did not ask for (explanation, report and
 "All metrics" table), the two report formats, a builder answer that closes the question it answers, and cost and
@@ -227,6 +229,11 @@ container (node 22).
 The 131 tests added after `2aa6c71`: 11 for conditions that no limit uses (`tests/test_unused_quantities.py`; one of them runs 168 phrasings),
 4 for the event stream (`tests/test_event_stream.py`) and 116 for the release check (`tests/test_publish_check.py`). Browser tests on that version: 26 of 26 passed on macOS (Chromium).
 
+The 111 tests added after `32042b2` replay and widen what the live DeepSeek test found: negated upper limits (`test_negated_limits.py`), statements about
+several configurations and who may be called best, and no pass without a limit (`test_stability_claims.py`, `test_verifier_statements.py`), which configuration a value belongs to (`test_config_scope_values.py`), who wrote each section (`test_section_attribution.py`), calls, tokens, cost and the call limit (`test_call_accounting.py`), and
+the ten recorded scenarios (`test_live_replay.py`). One older test changed: when every section is refused, fixed text is now shown and named as such, where nothing was shown before. Another now expects "under $0.0001" where a tiny cost read "$0.0000".
+Browser tests on that version: 26 of 26 passed on macOS (Chromium).
+
 **Test order:** `test_byo_verification.py` and `test_m4_boundaries.py` each import a different module named `freeze`. Run
 alone together in one process, one test fails; this is so on `9db056b` too. In the normal order, as CI runs it, all pass.
 
@@ -245,17 +252,21 @@ Dec 22 in scratch copies with the same fixtures:
 | `31e336c` | 58 of 60 | R26, R35 | 3 | 0 of 80 |
 | `821fc9f` | 58 of 60 | R26, R35 | 3 | 0 of 80 |
 | `2aa6c71` | 58 of 60 | not listed again | 3 | 0 of 80 |
-| The version after it (local candidate) | 58 of 60 | R26, R35 | 3 | 0 of 80 |
+| `32042b2` | 58 of 60 | R26, R35 | 3 | 0 of 80 |
+| The version after it (local candidate) | 58 of 60 | R26, R35 | 4 (P-BE8, P-T5, P-P4, P-N8) | 0 of 80 |
 
 - **The gate asks for 60 of 60, so it does not pass on any of these versions.** The other eight gates pass on all of them.
 - **R15** ("... ammonia is my top priority") was asked about instead of answered. `fbbaecd` answers it again.
 - **R26 and R35** are declined with nothing computed, as expected, but the answer names one more reason than the fixture lists.
+- **P-N8**, the fourth, is "In every tested configuration, S100 satisfies the ammonia constraint" with the value of one configuration behind it. The pass is true everywhere, the number is not. Refused on purpose.
 - **P-T5**, the third rejected explanation, lists two values in the opposite order of the two scenarios named just before.
 
 ## Adversarial sets: what can be reproduced
 
 `tools/redteam/` holds the scripts, their seeds and what each run printed for `fbbaecd`, `31e336c` and the local candidate.
-`python3.11 tools/redteam/run_all.py` reruns all 17 experiments offline and compares the output with the record. The
+`python3.11 tools/redteam/run_all.py` reruns all 17 experiments offline and compares the output with the record. On the version after `32042b2`, 15 of 17
+print the record. `recorded_sections` keeps 96 of 281 recorded model sections (record: 95) and `recorded_pass_fail` refuses 10 of 423 sentences (record: 8). The record was not changed; `tools/redteam/supplement_2026_12_22.json` gives the reasons
+and `tests/test_verifier_statements.py` holds them. The
 README there also lists the figures that can **not** be reproduced and are exploratory only. All sets were written by the
 author of the fixes, so none of them is independent evidence.
 
@@ -278,8 +289,9 @@ The sprint and the id fix added 34 regression tests in `tests/test_sprint_lookup
 | Practice run 1, DeepSeek | $0.032 | $1 |
 | Practice run 2, DeepSeek | $0.029 | $0.05 |
 | **Dec 21 total** | **$0.123** | |
+| Live smoke test, Dec 22: 10 scenarios, 18 model calls | about $0.0045, estimated from incomplete usage records; billing not confirmed | not part of the total above |
 
-These runs were made on the author's computer, each under its own ledger cap, and none of them used the live demo's
+All but the last of these runs were made on the author's computer, each under its own ledger cap, and none of those used the live demo's
 budget.
 
 ## Known gaps, stated in the README's "Where it loses"

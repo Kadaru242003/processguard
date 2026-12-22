@@ -27,6 +27,13 @@ The checks use only this repository and the Python standard library. Nothing is 
                       fail a check added since; the result then names the check (for example RANKING_NOT_REQUESTED,
                       added Dec 21: a ranking the question did not ask for).
 
+Which older bundles this copy accepts: checks 1 to 5 must hold for every bundle, whatever made it. Check 6 uses the newest
+rules on purpose, so a bundle whose explanation holds a sentence that is now refused fails, and the check says so. Its
+decision and values are still confirmed by checks 1 to 5. On Dec 22, 2026 bundles made by 9db056b, 9d35b6e and 32042b2 with
+fixed text passed; of five with DeepSeek from 32042b2, the two without an explanation passed and three failed check 6 alone.
+To repeat the check as it was, use the tool of the version that made the bundle. Check the file as downloaded: a program that
+re-saves it may write 35.0 as 35, which is another file.
+
 A bundle from an analysis of uploaded results (bring your own runs) carries the normalized dataset. Check 2 then
 re-validates that dataset with this repo's import code and confirms that its SHA-256 is the hash every claim cites, and
 checks 3 to 6 run against it instead of the built-in catalog. The values themselves are the uploader's and are not
@@ -49,6 +56,7 @@ sys.path.insert(0, str(ROOT))
 from processguard import dataset_context, upload  # noqa: E402
 from processguard.analysis import run_analysis  # noqa: E402
 from processguard.catalog import VENDORED_RESULTS, Catalog, canonical_json, sha256_file  # noqa: E402
+from processguard.compose import compose  # noqa: E402
 from processguard.explain import render_explanation, render_parts  # noqa: E402
 from processguard.report import LEGACY_FORMAT, RANKINGS_FORMAT, REPORT_FORMAT, render_report, report_format_of  # noqa: E402
 from processguard.server.orchestrator import req_from_dict  # noqa: E402
@@ -195,15 +203,20 @@ def _rest(bundle: dict, cat: Catalog, rows: list, add, uploaded: dict | None) ->
                        "for, which the verifier of the code that made the bundle did not reject")
         add("Explanation", ok, detail)
     elif state == "COMPLETED_FALLBACK":
-        ok = final.startswith(det) and "explanation was withheld" in final
+        ok = final.startswith(det) and ("model explanation was withheld" in final or "There is no model explanation (" in final)
         part = bundle.get("explanation_parts")
         if ok and part:         # the model's sections that passed, with fixed text for the others
             rep = verify(part["explanation"], res.claims, res.outcome, res.request, cat)
-            text = render_parts(part["explanation"], part["kept"], {c.claim_id: c for c in res.claims}, res.outcome.headline)
-            ok = rep.status == "pass" and final.endswith("\n" + text)
+            made = part.get("provenance")       # who wrote what (bundles since the live test of Dec 22): recomputed, not taken as given
+            redone = compose(expl, cat, res.request, res.outcome, res.claims) if made else None
+            text = render_parts(part["explanation"], part["kept"], {c.claim_id: c for c in res.claims}, res.outcome.headline, made)
+            ok = rep.status == "pass" and final.endswith("\n" + text) and \
+                (not made or redone is not None and canonical_json(redone) == canonical_json(part))
             add("Explanation", ok, f"withheld as a whole; the text shown instead passes V1 to V12, with {len(part['kept'])} of "
                 f"{len(part['explanation']['sections'])} sections in the model's words" if ok else
-                f"verifier: {rep.status} {', '.join(rep.codes)}" if rep.status != "pass" else "final report differs")
+                f"verifier: {rep.status} {', '.join(rep.codes)}" + ("" if made else "; an earlier version made this bundle, and the "
+                "current verifier has checks which that version did not have") if rep.status != "pass" else
+                "final report or the record of who wrote what differs")
             return rows
         add("Explanation", ok, "withheld after failing the verifier; the deterministic report was shown instead"
             if ok else "fallback report does not start with the deterministic report")

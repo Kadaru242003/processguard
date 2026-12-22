@@ -72,9 +72,9 @@ export interface DatasetInfo {
 }
 export interface UploadRejected { error: 'UPLOAD_REJECTED'; code: string; message: string }
 /** Paid model calls for one analysis, priced at the pinned model's catalogue price. Mock and fallback work cost nothing. */
-export interface AnalysisUsage { model_calls: number; input_tokens: number; output_tokens: number; model_latency_ms: number; cost_usd: number; rendered_cost: string; rendered_tokens: string }
+export interface AnalysisUsage { model_calls: number; accepted_calls?: number; rejected_calls?: number; failed_calls?: number; unsent_calls?: number; retries?: number; cached_replies?: number; cost_known?: boolean; cost_unknown_calls?: number; input_tokens: number; output_tokens: number; model_latency_ms: number; cost_usd: number; rendered_cost: string; rendered_tokens: string }
 export type ModelSource = 'real_model' | 'real_model_unverified' | 'mock' | 'deterministic_fallback' | 'not_called'
-export interface StageModelUsage { source: ModelSource; provider: string | null; model: string | null; fallback_reason: string | null }
+export interface StageModelUsage { source: ModelSource; provider: string | null; model: string | null; fallback_reason: string | null; calls_ok?: number; failure_codes?: string[] }
 export interface PerConfigDisplay { observed: string; threshold: string; margin: string; operator: string; verdict: 'PASS' | 'FAIL'; precision_raised: boolean }
 export interface Claim {
   claim_id: string; type: string; value: unknown; rendered: string; config_id: string; routing: string
@@ -99,7 +99,7 @@ export interface Claim {
 export type Part = { t: 'text'; v: string } | { t: 'outcome'; v: string } | { t: 'claim'; id: string; field: string | null; v: string }
 export interface TokenSection { id: string; title: string; segments: { parts: Part[]; claim_refs: string[] }[] }
 export interface Report extends Summary {
-  claims: Claim[]; explanation_tokens: TokenSection[] | null; explanation_parts?: { kept: string[]; sections: TokenSection[] } | null; deterministic_report_md: string; final_report_md: string
+  claims: Claim[]; explanation_tokens: TokenSection[] | null; explanation_parts?: { kept: string[]; sections: TokenSection[]; note?: string | null; provenance?: { generated: number } | null } | null; deterministic_report_md: string; final_report_md: string
 }
 export interface PgEvent { seq: number; ts: string; type: string; stage: string | null; payload: Record<string, unknown>; duration_ms: number | null }
 export interface CatalogInfo {

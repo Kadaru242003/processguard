@@ -4,7 +4,8 @@ Source: the 67 explanations DeepSeek and Qwen wrote in the recorded development 
 with today's verifier (`tools/redteam/recorded_sections.py`). No model was called. The explanations were written under older prompts, so
 **these are not acceptance rates of the live system.**
 
-- 1 of 67 passes whole. 54 of 67 keep at least one model-written section. 95 of 281 sections are kept.
+- 1 of 67 passes whole. 54 of 67 keep at least one model-written section. 96 of 281 sections are kept (95 before the version after `32042b2`).
+- Over all 216 recorded explanations: 1 passes whole, 276 of 914 sections are kept. For DeepSeek alone: 0 of 119 whole, 172 of 564 sections. This counts sections and is no accuracy of explanations.
 - The decision, the table and every number come from code either way. What is lost is prose.
 
 | Rule that refused | Explanations hit (only reason) | Is the refusal right? | Could code repair it? |

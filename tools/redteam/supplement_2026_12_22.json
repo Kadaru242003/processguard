@@ -1,0 +1,23 @@
+{
+ "_": "What this code prints where it differs from recorded.json, and why (Dec 22, 2026). recorded.json is history and is not changed. run_all.py compares with both.",
+ "this code": {
+  "recorded_sections": {
+   "recorded": 95,
+   "now": 96,
+   "lines": [
+    "{'runs': 67, 'whole': 1, 'some kept': 54, 'sections': 281, 'kept': 96} {'constraints': 40, 'robustness': 16, 'next_steps': 23, 'tradeoffs': 4, 'summary': 13}"
+   ],
+   "why": "Two true robustness sections are accepted now (DeepSeek runs T205401Z and T214940Z: the pass and fail results are stable, and the sections say no more). One constraints section is refused now (Qwen run T205033Z): it lists margins and then says \"Each result is stable\". The pass results are, the margins are not: S075 has 1.22 days in one configuration and 0.81 in another.",
+   "held_by": "tests/test_verifier_statements.py, RecordedSections"
+  },
+  "recorded_pass_fail": {
+   "recorded": 8,
+   "now": 10,
+   "lines": [
+    "423 pass/fail sentences, refused 10"
+   ],
+   "why": "Two more sentences call scenarios feasible although the request set no limit (\"all three are feasible and the comparison is bounded\", \"Both S075 and S100 are feasible\"). Nothing can pass without a limit; the eight others say the same.",
+   "held_by": "tests/test_verifier_statements.py, NoLimit"
+  }
+ }
+}

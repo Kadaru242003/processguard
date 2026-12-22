@@ -23,8 +23,14 @@ RETRYABLE = ("LLM_TIMEOUT", "LLM_RATE_LIMITED", "LLM_UNAVAILABLE")
 
 
 class LLMError(Exception):
-    def __init__(self, code: str, message: str = "", retry_after_s: float | None = None):
+    """`sent`: False only when the request provably never left. `raw_text` and the token counts are what came back with a
+    reply that was then refused: it was paid for all the same, so the call record keeps them (None: not reported)."""
+
+    def __init__(self, code: str, message: str = "", retry_after_s: float | None = None, sent: bool = True,
+                 raw_text: str | None = None, input_tokens: int | None = None, output_tokens: int | None = None):
         super().__init__(f"{code}: {message}")
+        self.message, self.sent, self.raw_text = message, sent, raw_text
+        self.input_tokens, self.output_tokens = input_tokens, output_tokens
         self.code = code
         self.retry_after_s = retry_after_s
 

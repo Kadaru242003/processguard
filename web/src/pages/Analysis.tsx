@@ -264,15 +264,15 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
               )}
               {st === 'COMPLETED_FALLBACK' && (
                 <Panel className="grid gap-3 border-2 border-sens-line p-6" data-testid="fallback">
-                  <h3 className="flex items-center gap-2 text-lg font-semibold text-sens"><ShieldWarning size={22} weight="fill" /> Explanation withheld</h3>
+                  <h3 className="flex items-center gap-2 text-lg font-semibold text-sens"><ShieldWarning size={22} weight="fill" /> {report.verification ? 'The AI explanation was not accepted as a whole' : 'No AI explanation for this answer'}</h3>
                   <p className="text-ink-2">
-                    The written explanation did not pass the verifier as a whole, so it is not shown{report.explanation_parts ? ' as written. The sections that passed are shown below, with fixed text for the others' : ''}. The results above and the deterministic report below come straight from code.
+                    {report.verification ? 'The written explanation did not pass the verifier as a whole, so it is not shown as written. ' : ''}{report.explanation_parts ? 'A checked explanation is shown below, and each section says who wrote it. ' : ''}The results above come straight from code and do not depend on it.
                   </p>
-                  <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap rounded-[var(--radius-control)] bg-sunken p-4 text-[13px] leading-relaxed">{report.final_report_md}</pre>
+                  {!report.explanation_parts && <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap rounded-[var(--radius-control)] bg-sunken p-4 text-[13px] leading-relaxed">{report.final_report_md}</pre>}
                 </Panel>
               )}
               {st === 'COMPLETED_FALLBACK' && report.explanation_parts && (
-                <Explanation sections={report.explanation_parts.sections} kept={report.explanation_parts.kept} claims={claims} openClaim={openClaim} verification={null} />
+                <Explanation sections={report.explanation_parts.sections} kept={report.explanation_parts.kept} note={report.explanation_parts.note} claims={claims} openClaim={openClaim} verification={null} />
               )}
               {!summary.dataset && <SweepScreenCard id={id} />}
               <MetricsTable report={report} claims={claims} openClaim={openClaim} />
@@ -307,8 +307,9 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
               })}
               {summary.usage && (
                 <span data-testid="runfacts-cost">
-                  Model cost: <b className="num font-semibold text-ink">{summary.usage.rendered_cost}</b>
-                  {summary.usage.model_calls > 0 && <> ({summary.usage.model_calls} call{summary.usage.model_calls === 1 ? '' : 's'}, {summary.usage.rendered_tokens} tokens)</>}
+                  Estimated model cost: <b className="num font-semibold text-ink">{summary.usage.rendered_cost}</b>
+                  {summary.usage.model_calls > 0 && <> ({summary.usage.model_calls} call{summary.usage.model_calls === 1 ? '' : 's'}, {summary.usage.rendered_tokens} tokens{summary.usage.accepted_calls !== undefined && summary.usage.accepted_calls < summary.usage.model_calls && <>; {summary.usage.accepted_calls} usable, {summary.usage.model_calls - summary.usage.accepted_calls} refused or failed</>})</>}
+                  {(summary.usage.cached_replies ?? 0) > 0 && <>; {summary.usage.cached_replies} earlier model {summary.usage.cached_replies === 1 ? 'reply' : 'replies'} reused, paid for before</>}
                 </span>
               )}
             </Panel>

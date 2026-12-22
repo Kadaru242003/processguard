@@ -497,7 +497,7 @@ export function MetricsTable({ report, claims, openClaim }: { report: Report; cl
 }
 
 /* ---------------------------------------------------------------- verified explanation */
-export function Explanation({ sections, claims, openClaim, verification, writer, kept }: { sections: TokenSection[]; claims: Claim[]; openClaim: OpenClaim; verification: Report['verification']; writer?: StageModelUsage; kept?: string[] }) {
+export function Explanation({ sections, claims, openClaim, verification, writer, kept, note }: { sections: TokenSection[]; claims: Claim[]; openClaim: OpenClaim; verification: Report['verification']; writer?: StageModelUsage; kept?: string[]; note?: string | null }) {
   const by = writer?.source === 'real_model' || writer?.source === 'real_model_unverified' ? `the AI model (${writer.model})` : writer?.source ? 'a deterministic template (no AI model)' : 'the explainer'
   const byId = new Map(claims.map((c) => [c.claim_id, c]))
   return (
@@ -511,7 +511,7 @@ export function Explanation({ sections, claims, openClaim, verification, writer,
         )}
       </header>
       <p className="-mt-2 text-sm text-muted">
-        <span data-testid="explanation-writer">Highlighted values are claims inserted by code. {kept ? `The AI model wrote ${kept.length} of these ${sections.length} sections; fixed text replaces the others, because the model's version did not pass verification. The text below passed all checks as a whole.` : `The words around them were written by ${by}.`}</span> Click any value for its provenance.
+        <span data-testid="explanation-writer">Highlighted values are claims inserted by code. {kept ? `${note ?? `${kept.length} of the ${sections.length} sections below ${kept.length === 1 ? 'is' : 'are'} shown as the AI model wrote ${kept.length === 1 ? 'it' : 'them'}; the rest is fixed text.`} The text below passed all checks as a whole.` : `The words around them were written by ${by}.`}</span> Click any value for its provenance.
       </p>
       {sections.map((s) => (
         <section key={s.id} className="grid gap-2">
@@ -583,7 +583,7 @@ export function VerificationCard({ report }: { report: Report }) {
         ))}
       </ul>
       {v.status === 'pass' && report.explain_attempt > 1 && <p className="text-xs text-sens">The explanation needed {report.explain_attempt - 1} repair round(s) before passing.</p>}
-      {v.status !== 'pass' && <p className="text-xs text-fail">The explanation failed the verifier on all {report.explain_attempt} attempt(s), so it is withheld. The results and the deterministic report come from code.</p>}
+      {v.status !== 'pass' && <p className="text-xs text-fail">The explanation failed the verifier on all {report.explain_attempt} attempt(s), so it is not shown as written. These checks are for its last attempt.{report.explanation_parts ? ' The text shown instead passes all of them.' : ''} The results and the deterministic report come from code.</p>}
     </Panel>
   )
 }

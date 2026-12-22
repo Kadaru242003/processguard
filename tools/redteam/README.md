@@ -41,3 +41,14 @@ Needs Python 3.11, pytest and numpy. No network, no model call. The exit code is
 - The first-run figures above.
 - The 53 hand-written false pass/fail sentences and the fuzzer runs made while fixing: their scripts are not in the repository.
 - Refusal counts over recorded sentences for rankings, limits and comparisons (186 of 582, 285 of 932, 63 of 154).
+
+## On the version after `32042b2`
+
+15 of 17 experiments print the record. `recorded.json` was left as it is; what changed on purpose is in `supplement_2026_12_22.json`, and `run_all.py` compares with both.
+
+| Experiment | Record | Now | Why the new outcome is more correct |
+|---|---|---|---|
+| `recorded_sections` | 95 kept | 96 | Two true sections about stable pass and fail results are accepted. One is refused: "S075 has a margin of ... Each result is stable across tested configurations". The pass results are stable, the margins just listed are not (S075: 1.22 days in one configuration, 0.81 in another) |
+| `recorded_pass_fail` | 8 refused | 10 | Two more sentences call scenarios feasible although the request set no limit. The eight others do the same |
+
+`tests/test_verifier_statements.py` holds both.

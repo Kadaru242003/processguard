@@ -237,7 +237,9 @@ class SectionsThatPassAreKept(unittest.TestCase):
                 s["segments"].append({"text": self.BAD, "claim_refs": []})
         a, b = self.explained(all_bad)
         self.assertEqual(a["state"], "COMPLETED_FALLBACK")
-        self.assertNotIn("explanation_parts", b)
+        part = b["explanation_parts"]               # all fixed text, and none of it credited to the model (Dec 22)
+        self.assertEqual((part["kept"], part["provenance"]["verified"], part["provenance"]["shown_as_written"]), ([], 0, 0))
+        self.assertEqual(part["provenance"]["rejected"], part["provenance"]["generated"])
         self.assertNotIn(self.BAD, b["final_report_md"])
 
 

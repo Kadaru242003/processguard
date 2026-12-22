@@ -25,7 +25,7 @@ from .. import dataset_context
 from .. import sweep as SWEEP
 from .. import tools as T
 from ..catalog import Catalog
-from ..explain import tokenize_explanation
+from ..explain import parts_note, tokenize_explanation
 from ..providers import PROMPT_VERSIONS, FaultInjectingProvider, MockProvider, prompt_sha256
 from ..request import RequestValidationError
 from ..interpret import grammar_interpret
@@ -50,6 +50,8 @@ def render_usd(v: float) -> str:
     model call never reads as free (moved from the web app on Dec 21; same output)."""
     if v == 0:
         return "$0.00"
+    if v < 0.0001:
+        return "under $0.0001"
     return f"${v:.4f}" if v < 0.01 else f"${v:.2f}"
 
 class DatasetGone(LookupError):
@@ -317,24 +319,55 @@ class App:
         return out
 
     def usage(self, aid: str) -> dict:
-        """Model calls, tokens, latency and cost for one analysis, from the recorded calls. Cost uses the pinned
-        model's catalogue price (the same snapshot the spending guard uses); mock and fallback work costs nothing."""
+        """Provider calls, tokens, latency and cost for one analysis, from the recorded calls.
+
+        Every request that was started counts, also the ones whose reply was refused (Dec 22: three refused replies were
+        shown as "$0.00"). `cost_usd` is the estimate for the calls whose token count the provider reported, at the pinned
+        model's catalogue price; the other calls are counted in `cost_unknown_calls` and never taken as free. Mock and
+        fallback work makes no provider call. This is an estimate, not the provider's bill."""
         from .. import model_config
-        calls = [c for c in self.store.llm_calls(aid) if c["status"] in ("ok", "failed", "error")]
-        paid = [c for c in calls if c["provider"] not in ("mock", "fault_injection")]
-        cost = 0.0
-        for c in paid:
-            spec = next((s for s in model_config.CANDIDATES.values()
-                         if c["model"] in (s.model, s.pinned_id)), None)
-            if spec is not None:
-                cost += spec.catalogue_price.cost(int(c["input_tokens"] or 0), int(c["output_tokens"] or 0))
-        tokens = sum(int(c["input_tokens"] or 0) + int(c["output_tokens"] or 0) for c in paid)
-        return {"model_calls": len(paid), "input_tokens": sum(int(c["input_tokens"] or 0) for c in paid),
-                "output_tokens": sum(int(c["output_tokens"] or 0) for c in paid),
-                "model_latency_ms": round(sum(float(c["latency_ms"] or 0) for c in paid), 1),
-                "cost_usd": round(cost, 6),
+        local = ("mock", "fault_injection")
+        calls = [c for c in self.store.llm_calls(aid) if c["status"] in ("ok", "failed", "error") and c["provider"] not in local]
+        events = [e for e in self.store.events(aid) if e["payload"].get("provider") not in local]
+        started = [e for e in events if e["type"] == "llm.call.started"]
+        told = [e["payload"].get("usage") for e in events if e["type"] == "llm.call.failed"]
+        refused = [c for c in calls if c["status"] != "ok"]
+        # a refused call of an earlier version has no usage note: its zeros mean "not recorded"
+        note = {c["id"]: (told[i] if i < len(told) else None) or "unknown" for i, c in enumerate(refused)}
+        cost, unknown, unsent, t_in, t_out = 0.0, 0, 0, 0, 0
+        for c in calls:
+            if note.get(c["id"]) == "not_sent":
+                unsent += 1
+                continue
+            spec = next((s for s in model_config.CANDIDATES.values() if c["model"] in (s.model, s.pinned_id)), None)
+            if note.get(c["id"]) == "unknown" or c["input_tokens"] is None or c["output_tokens"] is None:
+                unknown += 1
+                continue
+            t_in, t_out = t_in + int(c["input_tokens"]), t_out + int(c["output_tokens"])
+            if spec is None:
+                unknown += 1        # tokens known, price not
+            else:
+                cost += spec.catalogue_price.cost(int(c["input_tokens"]), int(c["output_tokens"]))
+        interrupted = max(0, len(started) - len(calls))     # sent, then the process stopped: nothing is known
+        unknown += interrupted
+        known = len(calls) + interrupted - unsent - unknown
+        answered = [c for c in refused if c["error_code"] in ("LLM_SCHEMA_INVALID", "LLM_PROVIDER_MISMATCH")]
+        rendered = render_usd(cost) if not unknown else \
+            (f"at least {render_usd(cost)}; " if known else "") + f"unverified for {unknown} call{'s' if unknown > 1 else ''}"
+        return {"model_calls": len(calls) + interrupted, "accepted_calls": len(calls) - len(refused),
+                "rejected_calls": len(answered), "failed_calls": len(refused) - len(answered) + interrupted, "unsent_calls": unsent,
+                "retries": sum(1 for e in started if (e["payload"].get("try") or 1) > 1),
+                "repeat_attempts": len({(c["stage"], c["attempt"]) for c in calls if c["attempt"] > 1}),
+                "cached_replies": sum(1 for c in self.store.llm_calls(aid) if c["status"] == "cached" and c["provider"] not in local),
+                "explanations_refused_by_verifier": sum(1 for e in self.store.events(aid) if e["type"] == "verify.failed"),
+                "max_provider_calls": min((e["payload"]["max_provider_calls"] for e in events
+                                           if e["type"] == "controls.provider_call_limit"), default=None),
+                "input_tokens": t_in, "output_tokens": t_out,
+                "model_latency_ms": round(sum(float(c["latency_ms"] or 0) for c in calls), 1),
+                "cost_usd": round(cost, 6), "cost_known": unknown == 0, "cost_unknown_calls": unknown,
                 # Dec 21: shown as given; the web app formats no number itself (its "Source rules" test)
-                "rendered_cost": render_usd(cost), "rendered_tokens": f"{tokens:,}"}
+                "rendered_cost": rendered,
+                "rendered_tokens": f"{t_in + t_out:,}" + (f" reported, {unknown} call{'s' if unknown > 1 else ''} without a count" if unknown else "")}
 
     def summary(self, aid: str) -> dict | None:
         a = self.store.get(aid)
@@ -586,7 +619,9 @@ def make_handler(app: App):
                         part = app.orch_for(a).parts_kept(aid)
                         if part:
                             res = app.orch_for(a)._analysis(aid)
-                            part = {"kept": part["kept"], "sections": tokenize_explanation(
+                            part = {"kept": part["kept"], "provenance": part.get("provenance"),
+                                    "note": parts_note(part["provenance"]) if part.get("provenance") else None,
+                                    "sections": tokenize_explanation(
                                 part["explanation"], {c.claim_id: c for c in res.claims}, res.outcome.headline)}
                         return self._send(200, {**app.summary(aid), "claims": app.store.claims(aid),
                                                 "explanation": json.loads(a["explanation_json"] or "null"),
@@ -712,9 +747,12 @@ def make_handler(app: App):
                         pa = app.store.get(parent) if isinstance(parent, str) else None
                         parent = parent if pa is not None and app.readable(pa, owner) and \
                             pa.get("dataset_id") == ds else None
+                    cap = body.get("max_provider_calls")    # for controlled tests: it can only lower what is allowed
+                    if cap is not None and (type(cap) is not int or not 0 <= cap <= 99):
+                        return self._err(400, "VALIDATION_FAILED", "max_provider_calls must be a whole number from 0 to 99")
                     orch = app.orch_for({"dataset_id": ds})
                     aid = orch.create(body["text"], body.get("form"), bool(body.get("review_before_run", True)),
-                                          idem, parent)
+                                          idem, parent, max_provider_calls=cap)
                     if app.public is not None:
                         app.store.claim_owner(aid, owner)
                         if not app.writable(app.store.get(aid), owner):   # defensive: never hand out another's id
@@ -739,7 +777,8 @@ def make_handler(app: App):
                         return self._err(410, "DATASET_EXPIRED", "the uploaded dataset for this analysis is gone")
                     orch = app.orch_for(a)
                     new = orch.create(a["text"], json.loads(a["form_json"]) if a["form_json"] else None,
-                                          bool(a["review_before_run"]), None, aid, no_cache=True)
+                                          bool(a["review_before_run"]), None, aid, no_cache=True,
+                                          max_provider_calls=app.orch.provider_calls(aid)[1])
                     if app.public is not None:
                         app.store.claim_owner(new, owner)
                     app.submit(orch.run, new)

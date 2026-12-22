@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import re
 
+from . import direction
 from .explain import ASSERTION_KINDS, SECTION_IDS, humanize_metric_ids
 from .interpret import (ENERGY_OPTIONS, KNOWN_NUMBER_TOKENS, OBJECTIVE_CUE, OBJECTIVE_OPTIONS,  # noqa: F401
                         UNSUPPORTED_EXPLANATION, deterministic_unsupported, excluded_scenarios,  # noqa: F401
@@ -316,6 +317,34 @@ def _form_clar(span: str, why: str) -> dict:
     return _clar("form", q + " Please confirm the request in the structured builder.", span)
 
 
+def _stated_operator(text: str, start: int, end: int, metric: str) -> str | None:
+    """The comparison the request states for the number at [start, end), with its negation: "must not go above 30" is
+    "<=". direction.UNCLEAR when the words can be read both ways, None when no comparison stands beside the number."""
+    num = next((f for f in find_numbers(text) if f.start < end and start < f.end), None)
+    return direction.stated(text, num, METRICS[metric].direction == "lower") if num else None
+
+
+def _span_with_metric(text: str, span: tuple[int, int], num: tuple[int, int], goal: tuple[int, int] | None) -> tuple[int, int] | None:
+    """The quote, widened to the quantity it is about: the model quoted "must not go above 30 days" out of "Ammonia
+    violations must not go above 30 days". Only within the same clause, only up to the numbers on either side, and only
+    when exactly one quantity is named there besides the goal. None otherwise, and the user is asked."""
+    from .question import find_metrics
+    if text.count(text[span[0]:span[1]]) != 1:
+        return None                 # which of the two is meant is not known
+    lo = max([m.end() for m in direction.CLAUSE_END.finditer(text, 0, span[0])], default=0)
+    hi = next((m.start() for m in direction.CLAUSE_END.finditer(text, span[1])), len(text))
+    for f in find_numbers(text):
+        if f.end <= num[0]:
+            lo = max(lo, f.end)
+        elif f.start >= num[1]:
+            hi = min(hi, span[1])   # another limit follows: what stands between may belong to it
+    named = [q for q in find_metrics(text) if (q.metric or q.comp) and lo <= q.start and q.end <= hi
+             and not (goal and q.start < goal[1] and goal[0] < q.end)]
+    if lo > span[0] or hi < span[1] or len(named) != 1:
+        return None
+    return min(span[0], named[0].start), max(span[1], named[0].end)
+
+
 def adapt_interpretation(obj: dict, text: str, model_label: str = "model") -> dict:
     """Model proposal (INTERPRET_SCHEMA) -> InterpretedRequest with provenance. Raises ContractError on schema
     violations or values that are not exactly one number."""
@@ -331,6 +360,8 @@ def adapt_interpretation(obj: dict, text: str, model_label: str = "model") -> di
 
     def fail(kind, msg):
         failures.append({"code": "UNGROUNDED", "item": kind, "message": msg})
+
+    goal_at = _find(text, obj["objective"]["source_span"]) if obj["objective"]["metric"] != NONE else None
 
     # constraints
     for i, c in enumerate(obj["constraints"]):
@@ -362,29 +393,41 @@ def adapt_interpretation(obj: dict, text: str, model_label: str = "model") -> di
         placed.append(tuple(rec["value_offsets"]))
         unit = normalize_unit(c["unit_text"])
         rec["unit"] = unit
+        span, operator = c["source_span"], c["operator"]
+        # the comparison is read from the whole request, with its negation ("must not go above 30 days"); the words right
+        # beside the number are used only when that finds none
+        op = _stated_operator(text, *rec["value_offsets"], c["metric"]) or _comparator_near(span, vpos, vlen)
+        if op in OPERATORS and op[0] == operator[0]:
+            operator = op           # same direction: whether the limit itself is allowed is for the words to say
+        if not _metric_family_ok(c["metric"], span):
+            wide = _span_with_metric(text, loc, tuple(rec["value_offsets"]), goal_at)
+            if wide and _metric_family_ok(c["metric"], text[wide[0]:wide[1]]):
+                span = text[wide[0]:wide[1]]
+                rec.update(quoted_span=c["source_span"], source_span=span, source_offsets=list(wide))
         if c["unit_text"] and c["unit_text"].lower() not in c["source_span"].lower():
             fail(f"constraint {i}", f"unit {c['unit_text']!r} is not in its source span")
             rec["disposition"] = "failed_grounding"
         elif unit is None or not units_compatible(c["metric"], unit):
             out["clarifications"].append(_form_clar(c["source_span"], "unit"))
             rec["disposition"] = "clarification:unit"
-        elif (op := _comparator_near(c["source_span"], vpos, vlen)) != c["operator"]:
-            # no comparator stated next to the value, or a different one: never execute the model's operator
+        elif op != operator:
+            # no comparison stated for the value, one that can be read both ways, or the opposite of the model's: never
+            # execute the model's operator
             out["clarifications"].append(_form_clar(c["source_span"], "operator"))
             rec["disposition"] = "clarification:operator"
             rec["stated_operator"] = op
-        elif not _metric_family_ok(c["metric"], c["source_span"]):
+        elif not _metric_family_ok(c["metric"], span):
             if c["metric"] in ENERGY_COST and re.search(AMBIGUOUS_ENERGY_WORDS, c["source_span"], re.I):
                 out["clarifications"].append(_clar("energy_metric", "Which quantity do you mean by this energy or cost term?",
                                                    c["source_span"], ENERGY_OPTIONS,
-                                                   {"kind": "constraint", "operator": c["operator"], "value": value}))
+                                                   {"kind": "constraint", "operator": operator, "value": value}))
                 rec["disposition"] = "clarification:energy_metric"
             else:
                 out["clarifications"].append(_form_clar(c["source_span"], "metric"))
                 rec["disposition"] = "clarification:metric"
         else:
-            out["constraints"].append({"metric": c["metric"], "operator": c["operator"], "value": value,
-                                       "unit": unit or METRICS[c["metric"]].unit, "source_span": c["source_span"],
+            out["constraints"].append({"metric": c["metric"], "operator": operator, "value": value,
+                                       "unit": unit or METRICS[c["metric"]].unit, "source_span": span,
                                        "origin": "text", "value_text": c["value_text"],
                                        "value_offsets": rec["value_offsets"], "unit_text": c["unit_text"]})
             rec["disposition"] = "constraint"

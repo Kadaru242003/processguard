@@ -41,7 +41,9 @@ export function describe(e: PgEvent): Desc {
     case 'llm.call.completed':
       return { icon: Brain, tone: p.route && p.route.verified === false ? 'sens' : 'plain', title: `${callNoun(p.provider)} returned: ${p.stage}`, detail: [p.cached ? 'served from cache' : `${p.latency_ms} ms`, routeWords(p.route)].filter(Boolean).join(', ') }
     case 'llm.call.failed':
-      return { icon: XCircle, tone: 'fail', title: `Model call failed: ${p.stage}`, detail: `${p.code}${p.final ? ', final' : ', retrying'}` }
+      return { icon: XCircle, tone: 'fail', title: p.reply_received ? `Model reply refused: ${p.stage}` : `Model call failed: ${p.stage}`, detail: `${p.code}${p.final ? ', final' : ', retrying'}` }
+    case 'llm.call.not_started':
+      return { icon: ShieldWarning, tone: 'sens', title: `Model call not made: ${p.stage}`, detail: 'the call limit of this analysis is used up' }
     case 'request.structured':
       return { icon: ListChecks, tone: 'accent', title: 'Structured request received', detail: 'built in the form; no interpretation call' }
     case 'request.interpreted': {

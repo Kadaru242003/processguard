@@ -7,13 +7,13 @@ from DATA_AND_API_CONTRACTS §3.7.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .claims import Claim, provenance_problems
 from .metrics import METRICS
 from .outcome import Outcome
 from .request import AnalysisRequest
-from . import binding, passfail, scope as sc, standing
+from . import binding, configscope, passfail, scope as sc, standing
 from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
 
 SECTION_IDS = ("summary", "constraints", "tradeoffs", "robustness", "next_steps")
@@ -128,6 +128,7 @@ TIMESTEP_WORD = re.compile(r"(?<![\d.])(1|15)-minute", re.I)
 ROUTING_WORD = re.compile(r"\bpackage\b|\bMATLAB\b", re.I)
 SENS_MARKER = re.compile(r"sensitiv|configuration|routing|timestep|-minute", re.I)
 STABILITY_FRAMING = re.compile(r"\bstable\b|\bsensitiv\w*|\bacross\b|\bin (?:all|both|every)\b", re.I)
+_AMONG_PASSING = re.compile(r"\b(?:among|amongst|of|out of|between)\b[^,;]*?\b(?:feasible|pass(?:es|ed|ing)?|meet(?:s|ing)?|satisf\w+|within)\b", re.I)
 STABLE_WORD = re.compile(r"\bstable\b", re.I)
 SENSITIVE_WORD = re.compile(r"\bsensitiv\w*", re.I)
 
@@ -483,13 +484,16 @@ class Verifier:
         """With a goal: (failures, the scenarios the sentence was about). A clause about another quantity keeps to the closed
         vocabulary. A clause about the goal, or about no quantity, is neutral or states a standing that the computed order
         confirms (standing.py). Wording that is neither is refused, whatever it is: the verifier does not guess."""
+        from .explain import prose_label
         own = {obj, self._metric_from_words(obj), self._metric_from_words(METRICS[obj].label)} - {None}
         limited = {c.metric for c in self.req.constraints}
         t, order = PH.sub(" ", sent), self._order(obj)
         partial = bool(self.req.excluded_clauses)
         no = lambda code, msg, **k: ([_fail(code, f"{msg} ({goal}): {sent[:120]}", goal=obj, **k)], subject)  # noqa: E731
         shown, chained = sc.clauses_of(PH.sub(" value ", sent)), False
-        for k, clause in enumerate(sc.clauses_of(t)):
+        parts = sc.clauses_of(t)
+        for k, clause in enumerate(parts):
+            lead_in = parts[k - 1] if k and not _scen().search(parts[k - 1]) else ""        # "On aeration energy: S075 ranks first"
             clause = clause.replace(OPTIMUM_TOPIC, " ")     # our own words for a topic that is declined, not a claim
             ids_ = _scen().findall(clause)
             described = standing.described(clause)
@@ -554,10 +558,19 @@ class Verifier:
             if ids_ and not rel and named and k < len(shown) and standing.says_nothing(
                     re.sub("|".join(goal_words), " ", _scen().sub(" ", shown[k]), flags=re.I)):
                 return no("RANKING_NOT_REQUESTED", "the sentence reports nothing the verifier can check")
+            # "best" with no quantity beside it, or among the scenarios that pass, speaks of the answer: only the answer may be
+            # called that. "Best on aeration energy" speaks of one ranking, where a scenario that fails a limit can be first.
+            full = {prose_label(obj).lower(), METRICS[obj].label.lower()}       # "the flow-weighted mean effluent nitrate"
+            on_quantity = any(re.search(rx, x, re.I) for rx in goal_words for x in (clause, lead_in)) or \
+                any(name in x.lower() for name in full for x in (clause, lead_in))
+            of_answer = bool(self.req.constraints) and (bool(_AMONG_PASSING.search(clause)) or not on_quantity)
+            before_, asked = subject, replace(order, winners={self.out.best} - {None}) if of_answer else order
             wrong, subject = standing.judge(
-                clause, _scen(), order, subject, bool(any(re.search(rx, t, re.I) for m, rx in METRIC_WORDS if m in own)
+                clause, _scen(), asked, subject, bool(any(re.search(rx, t, re.I) for m, rx in METRIC_WORDS if m in own)
                                                       or chained or re.search(r"\brank", clause, re.I)))
             # "S100 beats S125, and S125 beats S075": the first part puts the winner first, so the rest is the same ranking
+            if rel and not wrong and _AMONG_PASSING.search(clause) and not set(ids_ or before_) <= set(self.out.feasible_set):
+                wrong = rel.group(0)
             chained = chained or bool(rel and not wrong and set(ids_) & order.winners)
             if wrong and not others:
                 return no("RANKING_CONTRADICTS_RESULT", f"{wrong!r} does not agree with the computed order")
@@ -718,14 +731,21 @@ class Verifier:
 
     # V6 positive / negative statements, superlatives and comparatives
     def v6(self, expl, units, full_text):
-        f, about = [], []
+        f, about, section = [], [], None
         for sid_, i, sent, ids, refs, toks in units:
             sent_cited = self._cited(ids, refs)
+            if sid_ != section:         # sections are kept or replaced one by one: "it" never points into another one
+                about, section = [], sid_
+            if not about:               # nobody named yet: the pass and fail rows the sentence cites say who is meant
+                about = list(dict.fromkeys(c.scenario_id for c in sent_cited if c.type == "constraint_result"))
             if not self.earlier_format:     # (red-team audit, Dec 21) who passes and who fails, named or not
                 wrong = passfail.problem(sent, self.claims.values(), self.req.constraints, self.outcome_scenarios(), _scen(), about)
                 if wrong:
                     f.append(_fail("CONTRADICTS_COMPUTED_RESULT" if self.req.constraints else "UNSUPPORTED_CLAIM_TYPE",
                                    f"{wrong}: {sent[:120]}"))
+                wrong = self._scope_reader().problem(sent, sent_cited, about)       # (Dec 22) what is the same, changes or ranges
+                if wrong:
+                    f.append(_fail(wrong[0], f"{wrong[1]}: {sent[:120]}", scope=True))
                 about = list(dict.fromkeys(_scen().findall(sent))) or about
             for clause in CLAUSE_SPLIT.split(sent):
                 scen = _scen().findall(clause)
@@ -775,6 +795,18 @@ class Verifier:
             f += self._stability(sent, sent_cited)
         return f
 
+    def _scope_reader(self):
+        if self.__dict__.get("_reader") is None:
+            def value(sid, config_id, metric):
+                try:
+                    return self.cat.value(sid, config_id, metric).value
+                except Exception:       # no catalogue or no such value: nothing to confirm the sentence with
+                    return None
+            self._reader = configscope.Reader(self.claims.values(), self.req.constraints, self.outcome_scenarios(), _scen(), METRIC_WORDS,
+                                              value, self.req.objective.metric if self.req.objective else None,
+                                              [k for k, (cid, *_) in configscope.CONFIGS.items() if self.cat is None or cid in self.cat.configs])
+        return self._reader
+
     def outcome_scenarios(self):
         """The scenarios the request covers."""
         return tuple(self.req.scenario_ids or ()) or tuple(dict.fromkeys(c.scenario_id for c in self.claims.values() if c.scenario_id))
@@ -816,7 +848,12 @@ class Verifier:
             return []
         stab = [(c.value if c.type == "sensitivity" else c.sensitivity["result_stability"]) for c in rel]
         f = []
+        # "the aeration energy is stable" was read by configscope.py as a statement about values and compared with them.
+        # The pass and fail stability of the cited limits neither confirms nor contradicts it.
+        of_values = not self.earlier_format and set(self._scope_reader().spoke_of) == {"amount"}
         for rx, want_stable in ((STABLE_WORD, True), (SENSITIVE_WORD, False)):
+            if want_stable and of_values:
+                continue
             for m in rx.finditer(sent):
                 if NEGATION.search(" ".join(sent[:m.start()].split()[-3:])):
                     continue

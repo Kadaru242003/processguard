@@ -77,8 +77,8 @@ class BuilderAnswer(unittest.TestCase):
 
 class UsageStrings(unittest.TestCase):
     def test_render_usd_matches_the_former_web_formatting(self):
-        # the web app's formatUsd before Dec 21: $0.00 for zero, four decimals under a cent, else two
-        for v, s in ((0, "$0.00"), (0.0012, "$0.0012"), (0.00004, "$0.0000"), (0.01, "$0.01"), (0.0623, "$0.06"),
+        # the web app's formatUsd before Dec 21, except that a tiny cost no longer reads as "$0.0000" (Dec 22)
+        for v, s in ((0, "$0.00"), (0.0012, "$0.0012"), (0.00004, "under $0.0001"), (0.01, "$0.01"), (0.0623, "$0.06"),
                      (1.5, "$1.50")):
             self.assertEqual(render_usd(v), s, v)
 

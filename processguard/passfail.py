@@ -9,7 +9,9 @@ and "only S125 meets it" say just as much, and were not. Here every pass or fail
 - pass or fail, after its own negation.
 
 The set of scenarios for which the predicate really holds is computed, and the statement is accepted only when it
-describes that set. A statement whose subject cannot be read is refused. That holds for quantities above all: a number is
+describes that set. A statement about a limit needs a limit: when the request set none, nothing passes and nothing fails,
+whoever is meant, and a sentence may only say that no limit was set, or that one could be added. When limits exist, a sentence
+that speaks of one must say something this module can compare with the table. A statement whose subject cannot be read is refused. That holds for quantities above all: a number is
 read whatever its size, and an amount that is not a number ("an unknown number of scenarios", "almost all", "a dozen",
 "two or three") is refused. A statement about some scenarios never becomes a statement about all of them.
 """
@@ -26,13 +28,13 @@ _NOUNS = r"(?:scenarios?|runs?|cases?|options?|ones)"          # "one" alone may
 _LIMIT = r"(?:constraints?|limits?|requirements?|conditions?|criteria|criterion|thresholds?)"
 _VERB = re.compile(r"\b(?:(?P<p>meets?|met|meeting|satisf(?:y|ies|ied|ying)|pass(?:es|ed|ing)?|compl(?:y|ies)|feasible|"
                    r"(?:within|inside)(?=[^.;,]*\blimit))|"
-                   r"(?P<f>fail(?:s|ed|ing)?|exceed(?:s|ed|ing)?|violat(?:e|es|ed|ing)|infeasible|(?:beyond|outside)(?=[^.;,]*\blimit)))\b", re.I)
+                   r"(?P<f>fail(?:s|ed|ing)?|miss(?:es|ed|ing)?|exceed(?:s|ed|ing)?|violat(?:e|es|ed|ing)|infeasible|(?:beyond|outside)(?=[^.;,]*\blimit)))\b", re.I)
 _BLANK = re.compile(r"\bpass(?:es|ing)?\s*(?:/|or|and)\s*fail(?:s|ing|ures?)?\b(?:\s+(?:results?|assessments?|statements?|outcomes?))?|"
                     r"\bno (?:objective|goal|ranking)\b|\bfeasible set\b|\b(?:passing|failing)\s+(?:limits?|results?)\b|"
                     r"\bwithin (?:the )?(?:materiality|evaluation window|tested|catalog|scope)\w*", re.I)
 #: "the scenarios that satisfy your constraints are tied": says which scenarios are meant, not that they all do
 _RESTRICT = re.compile(rf"\b{_NOUN}\s+(?:that|which|who)\s+(?:\w+\s+){{0,2}}$|\b(?:those|ones?)\s+(?:that|which)\s+$|\b(?:those|the|among|of)\s+$", re.I)
-_VERB_WORD = r"(?:meets?|met|satisf\w+|pass\w*|fail\w*|exceed\w*|violat\w*|scenarios?|runs?|is|are|was|were)"
+_VERB_WORD = r"(?:meets?|met|satisf\w+|pass\w*|fail\w*|miss(?:es|ed|ing)?|exceed\w*|violat\w*|scenarios?|runs?|is|are|was|were)"
 _LIM_Q = re.compile(rf"\b(?P<q>only|all|every|each|both|any|either|neither|no|none|one|two|three|a single|at least one|not all)\b"
                     rf"(?:\s+(?!{_VERB_WORD}\b)[\w()-]+){{0,9}}?\s+{_LIMIT}\b", re.I)
 DENIES_LIMITS = re.compile(rf"\b(?:no|neither|none)\b(?:\s+(?!{_VERB_WORD}\b)[\w()-]+){{0,6}}?\s+{_LIMIT}\b", re.I)
@@ -50,6 +52,8 @@ _AFTER = re.compile(rf";|\b(?:but|while|whereas|although|though|because|however|
 _QUANT = rf"(?:only|sole|single|no|none|all|every|each|{_NUMBER})"
 _CONFIG = re.compile(r"\bconfigurations\b|\btimesteps\b|\bonly (?:in|under|at|with)\b|"
                      r"\x03", re.I)
+#: "passes in A and C but fails in B and D": the configurations by their letters, each checked against its own result
+_LETTERS = re.compile(r"\b(?:in|under|for|at)\s+(?:(?:the\s+)?configurations?\s+)?([A-D](?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)[A-D])*)(?![\w'-])")
 _FIELD = re.compile(r"\{\{\s*C\d+\.[A-D]\s*\}\}")
 #: an amount of scenarios that is not a number, or a word that blurs the quantity after it
 _ALL_OR_N = rf"(?:all|every|each|any|none|no|both|half|{_NUMBER})"
@@ -80,6 +84,78 @@ _DESCRIBES = re.compile(r"(?:the|these|those|this|that|your|its|their|tested|sto
 _LEADS = {"by", "in", "for", "under", "across", "with", "and", "but", "while", "whereas", "although", "because", "so", "that",
           "which", "when", "where", "if", "between", "among", "from", "is", "are", "as", "than", "to", "on"}
 _ALL_CONFIGS = re.compile(r"\b(?:every|all|each|any)\b[^.;,]*\bconfigurations?\b", re.I)
+
+
+#: "is below the limit", "does not go above your limit": a place next to a limit is a pass or a fail. Rewritten to a verb of the
+#: same length, so that every rule below reads it. "S125 is best under your limits" is not such a place.
+_PLACE = re.compile(rf"(\b(?:is|are|was|were|be|been|being|stay(?:s|ed|ing)?|remain(?:s|ed|ing)?|go(?:es|ing)?|went|falls?|fell|comes?|came|rises?|rose|sits?|"
+                    rf"lies?|lay|lands?|ends?|runs?|gets?|keeps?|kept|holds?|held|at or)\b(?:\s+(?!(?:{_VERB_WORD}|best|first|\w{{3,}}ed)\b)[\w()-]+){{0,7}}?\s+)(below|under|beneath|above|over)"
+                    rf"(?=\s+(?:(?!{_VERB_WORD}\b)[\w()-]+\s+){{0,6}}?{_LIMIT}\b)", re.I)
+_PLACE_VERB = {"below": "meets", "under": "meets", "beneath": "satisfy", "above": "fails", "over": "fail"}
+_LIMIT_NOUN = re.compile(r"\b(?:constraints?|limits?|thresholds?)\b", re.I)
+_NOT_A_LIMIT = re.compile(r"\b(?:materiality|tie)\s+(?:thresholds?|limits?)\b", re.I)
+_SET = (r"(?:set|sets|setting|given?|gave|gives|request(?:s|ed)?|select(?:s|ed)?|specif(?:y|ies|ied)|defined?|defines|list(?:s|ed)?|stated?|states|named?|names|provided?|"
+        r"provides|contain(?:s|ed)?|includ(?:e|es|ed)|asked?|asks|chosen|choose|appl(?:y|ies|ied)|impos(?:e|es|ed)|report(?:ed)?|described|check(?:ed)?|"
+        r"evaluated|assessed|performed|compared|available|part\s+of)")
+_W = rf"(?:\s+(?!(?:{_VERB_WORD}|than)\b)[\w()-]+)"
+_OF_LIMIT = r"(?:\s+(?:results?|outcomes?|checks?|filtering|filters?|evaluations?|assessments?))?"
+_N = r"(?:constraints?|limits?|thresholds?)"
+#: the only things that can be said of a limit nobody set: that there is none, or that one could be added
+_NO_LIMIT = re.compile(
+    rf"\b(?:no|neither|nor){_W}{{0,5}}?\s+{_N}{_OF_LIMIT}(?=\s*(?:[.,;:]|$)|\s+(?:to|on|for|in|here|nor|or|and|but)\b|"
+    rf"(?:{_W}{{0,6}}?\s+(?:is|are|was|were|has been|have been))?\s+(?:\w+\s+)?{_SET}\b)|"
+    rf"\b(?:without|rather than|instead of)(?:\s+as)?{_W}{{0,4}}?\s+{_N}{_OF_LIMIT}\b|"
+    rf"\b{_N}{_W}{{0,4}}?\s+(?:is|are|was|were|has|have|had)\s*(?:not|never|n't)(?:\s+been)?\s+(?:\w+\s+)?{_SET}\b|"
+    rf"(?:\b(?:not|never|cannot|no scenario|nothing|none)\b|n't\b)(?:\s+[\w()-]+){{0,3}}?\s+(?:{_SET}|limit(?:ed)?)\b{_W}{{0,6}}?\s+{_N}{_OF_LIMIT}\b|"
+    rf"\b(?:did|does|do|is|are|was|were)\s*(?:not|n't)\s+(?:limited\s+by(?:\s+\w+){{0,2}}?\s+{_N}|limit|limited)\b|\bonly\s+the\s+{_N}\s+that\s+were\s+checked\b|"
+    rf"\b(?:adding|defining|setting|specifying|giving|choosing|requesting|(?:can|could|may|might|should|would|to|please)\s+(?:also\s+)?"
+    rf"(?:add|define|set|specify|give|choose|request|state)){_W}{{0,5}}?\s+{_N}\b", re.I)
+#: "the constraint requires the duration to be below a threshold": what a limit is, not who passes it
+_REQUIRES = re.compile(r"\b(?:must|should|shall|requir(?:e|es|ed|ing)|need(?:s|ed)?\s+to|has\s+to|have\s+to)\b", re.I)
+#: what else may be said of a limit without saying who passes: that it was set, is compared with, is tight, or bounds the choice
+_NEUTRAL = re.compile(rf"\b(?:{_SET}|adding|defining|specifying|giving|against|same|tight\w*|loos\w*|relax\w*|results?|outcomes?|assessments?|comparison|"
+                      rf"(?:best|first|lowest|least|fewest|smallest|highest)\b[^.;,]*\b(?:under|within)\s+(?:the|your|these|those|all|both)(?:\s+\w+)?)\b", re.I)
+
+
+#: "the requested limit", "the same ammonia limit": a word that only describes the limit makes nothing neutral ("if tighter limits are considered" is)
+_OWN_WORD = re.compile(rf"\b(?:{_SET}|same|tight|loose|relaxed|changed|the\s+(?:tighter|looser))\s+(?=(?:[\w()-]+\s+){{0,2}}{_N}\b)", re.I)
+#: a scenario or a value, some words, and then the limit; or the limit, and what a scenario does to it
+_BESIDE_LIMIT = re.compile(rf"(?:\x02|\b(?:it|they|this|these|those|both|all|none|one|{_NOUN[3:-1]}|durations?|values?|energy|index|winner))\s+"
+                           rf"(?!(?:or|and|with|against|subtotal)\b)(?:[\w()-]+\s+)+?{_N}\b(?!\s+of\s\s)|\b{_N}\b[^.;,:]*\b(?:by|than|above|below|over|under)\s+(?:[\w()-]+\s+)*?(?:\x01|durations?\b|values?\b)|"
+                           rf"\b(?:no|without){_W}{{0,4}}?\s+{_N}\s+(?:violations?|breach\w*|exceed\w*|failures?)\b|\x02\s*,[^,]*,\s*(?:is|are|was|were|has)\s+[^.;,]*\b{_N}\b(?!\s+of\s\s)", re.I)
+
+
+def _unread_limit(t) -> bool:
+    """Limits were set. Does a part of the sentence speak of one with a verb nobody read ("misses the limit", "is lower than the
+    limit")? It says who passes, in words that cannot be compared with the table, so it cannot be confirmed."""
+    t = re.sub(r"\b(?:of|in|from)\s+(?:your|the)\s+request\b|\bthat\s+you\s+\w+\b", " ", _NO_LIMIT.sub(" ", t), flags=re.I)
+    for part in re.split(r"[,;:]|\b(?:but|while|whereas|although|though|because|so)\b", t) + re.split(r"[;:]|\b(?:but|while|whereas|so)\b", t):
+        if _BESIDE_LIMIT.search(part) and not _VERB.search(part) and not _REQUIRES.search(part) and not _NEUTRAL.search(_OWN_WORD.sub(" ", part)):
+            return True
+    return False
+
+
+def _ungrounded(t) -> str | None:
+    """No limit was set. What in the sentence gives something a pass or a fail, or speaks of a limit as if there were one?"""
+    # "no scenario is described as satisfying or failing any limit"
+    t = re.sub(r"\bno\b[^.;,:]*?\b(?:described|reported|called|said)\b(?:(?!\b(?:but|while|although|though|because|since|yet|so|and)\b)[^.;,:])*",
+               lambda m: " " * len(m.group(0)), t, flags=re.I)
+    for v in _VERB.finditer(t):
+        tail = t[v.end():]
+        if re.match(r"exceed", v.group(0), re.I) and re.match(r"\s+\S", tail) and not _LIMIT_NOUN.search(tail):
+            continue                    # "exceeds S100", "exceeds the others": a comparison
+        return "a pass or fail statement, but the request set no limit"
+    rest = _NO_LIMIT.sub(lambda m: " " * len(m.group(0)), t)
+    return "speaks of a limit, but the request set none" if _LIMIT_NOUN.search(rest) else None
+
+
+def _amount_agrees(sentence, claims) -> bool:
+    """"S125 has {{C36.exceedance}} more violation time than the limit allows": the amount itself says fail, and its row does too."""
+    rows = {c.claim_id: c for c in claims if c.type == "constraint_result"}
+    found = re.findall(r"\{\{\s*(C\d+)\.(exceedance|margin)\s*\}\}", sentence)
+    more, less = (bool(re.search(rf"\b(?:{w})\b", sentence, re.I)) for w in ("more|over|above|beyond|longer|higher", "less|fewer|below|under|shorter|lower"))
+    return bool(found) and more != less and not _NEG.search(sentence) and \
+        all(k in rows and rows[k].constraint["pass"] == less and (field == "margin") == less for k, field in found)
 
 
 class _Table:
@@ -300,11 +376,19 @@ def problem(sentence, claims, constraints, scenarios, ids_rx, before=()) -> str 
     others = [x for x in dict.fromkeys(ids_rx.findall(sentence)) if x not in ids]
     known = ids + others
     sentence = _FIELD.sub(lambda m: "\x03".ljust(len(m.group(0))), sentence)
+    sentence = _NOT_A_LIMIT.sub(lambda m: " " * len(m.group(0)), sentence)
     t = _BLANK.sub(lambda m: " " * len(m.group(0)), PH.sub(lambda m: " " * len(m.group(0)), sentence))
     t = ids_rx.sub(lambda m: f"\x01{known.index(m.group(0))}\x02", t)
     t = re.sub(r"\(([^()]*)\)", lambda m: f" {m.group(1)} " if "\x01" in m.group(1) else " ", t)
+    t = _PLACE.sub(lambda m: m.group(0) if _REQUIRES.search(re.split(r"[;:]", t[:m.end(1)])[-1]) else m.group(1) + _PLACE_VERB[m.group(2).lower()], t)
+    if not constraints:
+        return _ungrounded(t)
+    if _unread_limit(t) and not _amount_agrees(sentence, claims):
+        return "speaks of a limit in words that cannot be compared with the computed results"
     # "none of the scenarios - S075, S100 or S125 - meets it": the names only spell out who is meant
     t = re.sub(rf"(\b{_NOUN})\s*(?:\u2014|\u2013|\s-+\s|,)\s*(?:\x01\d+\x02[\s,]*(?:and|or)?\s*)+(?:\u2014|\u2013|\s-+\s|,(?=\s*(?:{_VERB_WORD})))", r"\1 ", t)
+    # "in both 15-minute configurations": counts configurations, not scenarios or limits
+    t = re.sub(r"\bboth(?=\s+(?:1-minute|15-minute|MATLAB|package)[\w -]*\bconfigurations\b)", "    ", t, flags=re.I)
     implied = _IMPLIED.search(t)
     if implied and _VERB.search(t[:implied.start()]) and not _VERB.search(implied.group("body")):
         t = t[:implied.start()] + " ; " + t[implied.end():]
@@ -330,6 +414,9 @@ def problem(sentence, claims, constraints, scenarios, ids_rx, before=()) -> str 
         keys = "ABCD" if every else sorted(set.intersection(*spoken)) if spoken else None
         if keys == []:
             config = True           # one configuration set against another
+        letters = _LETTERS.search(seg[b:])
+        if letters:
+            keys, config = sorted(set(re.findall(r"[A-D]", letters.group(1)))), None
         if _RESTRICT.search(seg[:a]) and not re.search(rf"\b{_QUANT}\s+(?:\w+\s+){{0,2}}?{_NOUN}\s+(?:that|which|who)\s+(?:\w+\s+){{0,2}}$|\b{_QUANT}\s+(?:that|which)\s+$", seg[:a], re.I) \
                 or re.search(rf"\b(?:all|every|each)\s+(?:of\s+)?(?:the\s+)?(?:\w+\s+)?{_NOUN}\s+(?:that|which)\s+$", seg[:a], re.I):
             if _unread_amount(seg[:a], _KNOWN) or not _how_many(seg[:a], a, set(ids), [], set())[0]:
@@ -337,12 +424,6 @@ def problem(sentence, claims, constraints, scenarios, ids_rx, before=()) -> str 
             continue
         if re.match(r"\s*\x01", seg[b:]) and not positive:
             continue                # "exceeds S100": a comparison, read by the ranking check
-        if not constraints:
-            if re.search(r"\bno\b[^;,]*\b(?:described|reported|called|said)\b", seg[:a], re.I):
-                continue            # "no scenario is described as satisfying or failing any limit"
-            if re.search(rf"\b(?:no|every|all|each|both|only|{_NUMBER})\b[\w\s]*{_NOUN}|\b(?:none|nothing)\b", seg[:a], re.I):
-                return "a pass or fail statement, but the request set no limit"
-            continue
         lim_q, how, only_limit = None, None, False
         for m in _LIM_Q.finditer(seg):
             lim_q = m.group("q").lower()
@@ -403,7 +484,8 @@ def problem(sentence, claims, constraints, scenarios, ids_rx, before=()) -> str 
                 last = (tests, limits, positive, how, negated, named)
                 before = named
                 continue            # one configuration against another: read by the per-configuration checks
-            return "a pass or fail statement about configurations that names no scenario"
+            if not (keys and last):     # "... but fails in the 15-minute configurations": the scenario of the piece before
+                return "a pass or fail statement about configurations that names no scenario"
         P = {s for s in ids if limits and set(limits) <= set(table.rows[s]) and table.holds(s, limits, positive, how, negated, keys)}
         if not all(x(P) for x in tests):
             return "does not agree with the computed pass and fail results"

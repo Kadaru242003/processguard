@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
 import time
 import uuid
 from dataclasses import asdict
@@ -19,7 +21,7 @@ from dataclasses import asdict
 from .. import clauses, dataset_context
 from ..analysis import AnalysisResult, run_analysis
 from ..catalog import Catalog, canonical_json
-from ..compose import keep_verified_sections
+from ..compose import compose
 from ..explain import explain_payload, render_explanation, render_parts
 from ..interpret import empty_interpretation, grammar_interpret
 from ..metrics import METRICS
@@ -48,6 +50,8 @@ PARTS_KEPT = "explanation.parts_kept"
 MAX_EARLIER_FAILURES = 10         # failures from attempts before the last one, sent with a repair
 MAX_MODEL_CALLS = 5               # per analysis (logical calls)
 MAX_TEXT = 2000
+CALL_LIMIT = "controls.provider_call_limit"         # event: this analysis may start at most this many provider calls
+CALL_LIMIT_ENV = "PROCESSGUARD_MAX_PROVIDER_CALLS_PER_ANALYSIS"     # the same for every analysis of this process
 
 
 class SimulatedCrash(BaseException):
@@ -60,6 +64,16 @@ class ConflictError(RuntimeError):
 
 class IntegrityError(RuntimeError):
     code = "CATALOG_INTEGRITY"
+
+
+def env_call_limit(env=os.environ) -> int | None:
+    """The process-wide limit, or None. A value that cannot be read stops the start: a typo must not mean "no limit"."""
+    raw = env.get(CALL_LIMIT_ENV, "").strip()
+    if not raw:
+        return None
+    if not re.fullmatch(r"\d{1,3}", raw, re.A):
+        raise ValueError(f"{CALL_LIMIT_ENV} must be a whole number from 0 to 999")
+    return int(raw)
 
 
 class CircuitBreaker:
@@ -113,13 +127,14 @@ def sha(obj) -> str:
 
 class Orchestrator:
     def __init__(self, store: Store, catalog: Catalog, provider=None, breaker: CircuitBreaker | None = None,
-                 crash_at: tuple = (), max_model_calls: int = MAX_MODEL_CALLS):
+                 crash_at: tuple = (), max_model_calls: int = MAX_MODEL_CALLS, max_provider_calls: int | None = None):
         self.store, self.cat = store, catalog
         self.provider = provider or MockProvider()
         self.mock = MockProvider()
         self.breaker = breaker or CircuitBreaker()
         self.crash_at = set(crash_at)
         self.max_model_calls = max_model_calls
+        self.max_provider_calls = env_call_limit() if max_provider_calls is None else max_provider_calls
         self.sleep = time.sleep
         self._mem: dict[str, AnalysisResult] = {}
 
@@ -130,7 +145,8 @@ class Orchestrator:
                     "provider": [self.provider.name, self.provider.model]})
 
     def create(self, text: str, form: dict | None = None, review_before_run: bool = True,
-               idempotency_key: str | None = None, parent_id: str | None = None, no_cache: bool = False) -> str:
+               idempotency_key: str | None = None, parent_id: str | None = None, no_cache: bool = False,
+               max_provider_calls: int | None = None) -> str:
         if not isinstance(text, str) or len(text) > MAX_TEXT:
             raise ValueError("TEXT_TOO_LONG" if isinstance(text, str) else "TEXT_INVALID")
         if idempotency_key:
@@ -149,6 +165,8 @@ class Orchestrator:
             "prompt_versions_json": json.dumps({k: {"version": v, "sha256": prompt_sha256(k, v)}
                                                 for k, v in self._versions(self.provider).items()})})
         self.store.append_event(aid, "state.changed", "orchestrator", {"from": None, "to": "RECEIVED"})
+        if max_provider_calls is not None:
+            self._event(aid, CALL_LIMIT, "orchestrator", {"max_provider_calls": max_provider_calls})
         return aid
 
     # ------------------------------------------------------------------------------- state machine
@@ -405,7 +423,8 @@ class Orchestrator:
             expl = self._llm(aid, "explain", explain_payload(self.cat, res.request, res.outcome, res.claims, attempt,
                                                             errors), attempt)
         except LLMError as e:
-            self._fallback(aid, f"explainer unavailable ({e.code})")
+            self._fallback(aid, f"explanation failed verification; no further attempt ({e.code})" if attempt > 1 else
+                           f"explainer unavailable ({e.code})")
             return
         self.store.update_analysis(aid, explanation_json=json.dumps(expl))
         self._transition(aid, "VERIFYING")
@@ -451,15 +470,16 @@ class Orchestrator:
     def _fallback(self, aid: str, reason: str):
         a = self.store.get(aid)
         self._event(aid, "fallback.used", "explainer", {"reason": reason})
-        final = a["deterministic_report_md"] + "\n## Explanation\n\n_The model explanation was withheld (" + reason + \
+        final = a["deterministic_report_md"] + "\n## Explanation\n\n_" + \
+            ("The model explanation was withheld as a whole (" if a["explanation_json"] else "There is no model explanation (") + reason + \
             "). The deterministic report above is complete and unaffected._\n"
         res = self._analysis(aid)
-        part = keep_verified_sections(json.loads(a["explanation_json"] or "null"), self.cat, res.request, res.outcome,
-                                      res.claims) if a["explanation_json"] else None
+        # the sections that pass on their own, with fixed text for the others; all fixed text when there are none
+        part = compose(json.loads(a["explanation_json"] or "null"), self.cat, res.request, res.outcome, res.claims)
         if part:
-            expl, kept, report = part
-            self._event(aid, PARTS_KEPT, "verifier", {"explanation": expl, "kept": kept, "verification": report})
-            final += "\n" + render_parts(expl, kept, {c.claim_id: c for c in res.claims}, res.outcome.headline)
+            self._event(aid, PARTS_KEPT, "verifier", part)
+            final += "\n" + render_parts(part["explanation"], part["kept"], {c.claim_id: c for c in res.claims}, res.outcome.headline,
+                                         part["provenance"])
         self._finish(aid, "COMPLETED_FALLBACK", final)
 
     def _finish(self, aid: str, state: str, final_md: str):
@@ -497,6 +517,26 @@ class Orchestrator:
         fn = getattr(provider, "adapt", None)
         return fn(stage, obj, payload) if fn else obj
 
+    @staticmethod
+    def _tokens(r: dict) -> tuple[int | None, int | None]:
+        """The reported token counts, or (None, None) when the reply came without usable usage: unknown is not zero."""
+        if str(r.get("cost_basis", "")).startswith("worst_case"):
+            return None, None
+        return r.get("input_tokens"), r.get("output_tokens")
+
+    def provider_calls(self, aid: str) -> tuple[int, int | None]:
+        """(calls to a real provider started so far, the most this analysis may start or None). Counted from the stored
+        "started" events, which are written before the request leaves, so a crash or a restart cannot win a second try."""
+        events = self.store.events(aid)
+        started = sum(1 for e in events if e["type"] == "llm.call.started" and e["payload"].get("provider") != self.mock.name)
+        limits = [e["payload"]["max_provider_calls"] for e in events if e["type"] == CALL_LIMIT]
+        limits += [self.max_provider_calls] if self.max_provider_calls is not None else []
+        return started, min(limits) if limits else None
+
+    def _may_call(self, aid: str, provider) -> bool:
+        used, limit = self.provider_calls(aid)
+        return provider is self.mock or limit is None or used < limit
+
     def _llm(self, aid: str, stage: str, payload: dict, attempt: int) -> dict:
         a = self.store.get(aid)
         provider = self.provider
@@ -523,9 +563,14 @@ class Orchestrator:
         if logical >= self.max_model_calls:
             raise LLMError("BUDGET_EXCEEDED", f"{logical} model calls already made")
         for transport_try in range(3):
+            if not self._may_call(aid, provider):       # checked right before every single request, retries included
+                self._event(aid, "llm.call.not_started", "llm", {"stage": stage, "attempt": attempt, "code": "CALL_LIMIT_REACHED",
+                                                                "provider": provider.name, "model": provider.model})
+                raise LLMError("CALL_LIMIT_REACHED", "the provider call limit of this analysis is used up", sent=False)
             self._event(aid, "llm.call.started", "llm", {"stage": stage, "attempt": attempt, "try": transport_try + 1,
                                                         "provider": provider.name, "model": provider.model})
             t0 = time.perf_counter()
+            r = None
             try:
                 r = provider.generate_structured(stage, prompt_text(stage, pver), [{"role": "user", "content": req_text}],
                                                  None, timeout_s=30, temperature=0)
@@ -535,12 +580,13 @@ class Orchestrator:
                     raise LLMError("LLM_SCHEMA_INVALID", "response is not valid JSON") from e
                 obj = self._adapt(provider, stage, obj, payload)
                 lat = round((time.perf_counter() - t0) * 1000, 3)
-                self.store.record_llm_call(**base, response_text=r["raw_text"], input_tokens=r["input_tokens"],
-                                           output_tokens=r["output_tokens"], latency_ms=lat, status="ok")
+                t_in, t_out = self._tokens(r)
+                self.store.record_llm_call(**base, response_text=r["raw_text"], input_tokens=t_in,
+                                           output_tokens=t_out, latency_ms=lat, status="ok")
                 self.breaker.success()
                 done = {"stage": stage, "attempt": attempt, "cached": False, "latency_ms": lat,
                         "provider": provider.name, "model": provider.model,
-                        "input_tokens": r["input_tokens"], "output_tokens": r["output_tokens"]}
+                        "input_tokens": t_in, "output_tokens": t_out}
                 for k in ("route", "cost_usd", "cost_basis"):
                     if k in r:
                         done[k] = r[k]
@@ -548,12 +594,18 @@ class Orchestrator:
                 return obj
             except LLMError as e:
                 lat = round((time.perf_counter() - t0) * 1000, 3)
-                final = not ((e.code in RETRYABLE or e.code == "LLM_SCHEMA_INVALID") and transport_try < 2)  # unparseable output is re-requested
-                self.store.record_llm_call(**base, response_text=None, input_tokens=0, output_tokens=0, latency_ms=lat,
+                # a refused reply was sent and paid for: its text, tokens and reason are kept with the call
+                raw = r["raw_text"] if r else e.raw_text
+                t_in, t_out = self._tokens(r) if r else (e.input_tokens, e.output_tokens) if e.sent else (0, 0)
+                again = (e.code in RETRYABLE or e.code == "LLM_SCHEMA_INVALID") and transport_try < 2  # unparseable output is re-requested
+                final = not again or not self._may_call(aid, provider)
+                self.store.record_llm_call(**base, response_text=raw, input_tokens=t_in, output_tokens=t_out, latency_ms=lat,
                                            status="failed" if final else "error", error_code=e.code)
-                self._event(aid, "llm.call.failed", "llm", {"stage": stage, "attempt": attempt, "code": e.code,
-                                                           "final": final, "provider": provider.name,
-                                                           "model": provider.model})
+                self._event(aid, "llm.call.failed", "llm", {
+                    "stage": stage, "attempt": attempt, "try": transport_try + 1, "code": e.code, "message": e.message[:300],
+                    "final": final, "provider": provider.name, "model": provider.model, "reply_received": raw is not None,
+                    "usage": "not_sent" if not e.sent else "unknown" if t_in is None or t_out is None else "reported",
+                    "input_tokens": t_in, "output_tokens": t_out}, lat)
                 if not final:
                     # backoff only for real providers (the mock has backoff_s 0); bounded by 8 s
                     wait = getattr(provider, "backoff_s", 0) * (2 ** transport_try)

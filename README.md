@@ -315,11 +315,11 @@ together with the model selection and the single held-out run. The selection rul
   `tests/test_m4_scope_provenance.py`). The reruns above are on that fixed code.
 
 Cost: a ProcessGuard answer makes one interpreter call and, when there is an explanation to write, up to three
-explainer attempts. The DeepSeek development run cost 0.0217 USD for 40 questions, about 0.0005 USD per answer,
+explainer attempts; a reply that breaks the output contract is asked for again, up to twice. The DeepSeek development run cost 0.0217 USD for 40 questions, about 0.0005 USD per answer,
 against 0.0552 USD (about 0.0014 USD per answer) for DeepSeek alone, which needs the whole data table in its prompt.
 On the held-out set the same comparison is 0.0447 USD against 0.1073 USD for 60 questions (about 0.0007 against
-0.0018 USD per answer). Every run's spend is also in a SQLite ledger, and each answer shows its own model cost in the
-app and in the MCP result.
+0.0018 USD per answer). Every run's spend is also in a SQLite ledger, and each answer shows its own estimated model cost in the
+app and in the MCP result, with "unverified" for calls whose token count is unknown. `max_provider_calls` caps the calls of one analysis, for controlled tests.
 
 ### Held-out set (60 questions, unseen until their single run on Dec 17)
 
@@ -379,8 +379,8 @@ hashed and committed before any tuning and locked by code until the freeze.
 | Ambiguous energy questions sent back for clarification | 6 of 6 |
 
 Source: `evals/results/m2_eval_results.md`, recorded Dec 14. Later code differs in two values: outcome
-classes are 57 of 60 on `9db056b` (live demo) and `9d35b6e` (GitHub `main`) and 58 of 60 on the local candidate `821fc9f`; correct
-explanations rejected are 1, 2 and 3 of 80. `docs/FINAL_EVIDENCE.md` says why. The CI workflow (`.github/workflows/ci.yml`) reruns the tests and the
+classes are 57 of 60 on `9db056b` and `9d35b6e` (public until Dec 22) and 58 of 60 on `32042b2` (public now) and the version after it; correct
+explanations rejected are 1, 2 and 3 of 80, and 4 on the version after `32042b2` (the gate allows 4). `docs/FINAL_EVIDENCE.md` says why. The CI workflow (`.github/workflows/ci.yml`) reruns the tests and the
 offline development evaluation on every push.
 
 To see every headline number above next to the result file and JSON field it comes from, run
@@ -394,8 +394,12 @@ To see every headline number above next to the result file and JSON field it com
   Constraints with unusual wording (a percentage limit, a limit written before its metric) and materiality ties on
   violation days still cost answers.
 - Wording can still get past the check that every condition is used. On Dec 22 two more cases were found: "ammonia violations under a month",
-  a limit with no digit in it, was ignored without a word, and the answer named the scenario with 342 violation days; and a second condition on a quantity that already had a limit. The live demo code when measured (`9db056b`) and
-  GitHub `main` at `9d35b6e` do both; the version you are reading asks. How it was measured: [FINAL_EVIDENCE.md](docs/FINAL_EVIDENCE.md#6-blind-set-72-questions-built-in-and-uploaded-runs-rules-only-dec-22-freeze-a2df433).
+  a limit with no digit in it, was ignored without a word, and the answer named the scenario with 342 violation days; and a second condition on a quantity that already had a limit. The versions public until Dec 22 (`9db056b`,
+  `9d35b6e`) do both; `32042b2` and the version you are reading ask. How it was measured: [FINAL_EVIDENCE.md](docs/FINAL_EVIDENCE.md#6-blind-set-72-questions-built-in-and-uploaded-runs-rules-only-dec-22-freeze-a2df433).
+- A false sentence reached readers of the live demo. In a ten-question smoke test on Dec 22 (`32042b2`, DeepSeek), two explanations said that ammonia
+  violation durations were "stable" across configurations. One runs from 31 to 43.5 days. The recommendations were right, but the verifier should have refused it, and this version does.
+  None of DeepSeek's six fresh explanation attempts passed as a whole; the pages showed the sections that passed, with fixed text. This version has not been
+  tested with a live model: [what happened and what changed](docs/DEEPSEEK_SMOKE_TEST_POSTMORTEM.md).
 - It answers less often. On the held-out set it got 26 of the 30 fully answerable questions fully right, and 11 of
   15 on the development set with either model. It is built to stop rather than guess, so on some questions it asks or declines where a
   plain model would simply answer, and that costs recall.
@@ -470,6 +474,10 @@ python3.11 -m pytest tests                         # Python tests (or: python3.1
 # - The version after it (Dec 22, 2026; measured before it was committed; not deployed when this was written): 1173 passed, 6 skipped,
 #   0 failed on macOS and 1172 passed, 7 skipped, 0 failed in Linux containers (arm64 and x86-64). The 131 added tests cover conditions that no limit uses, the event stream and the release check
 #   (deploy/github/). Browser tests: 26 of 26 passed on macOS (Chromium).
+#   That version is commit 32042b2, on GitHub main and in the live demo since Dec 22, 2026.
+# - The version after 32042b2 (Dec 22, 2026; measured before it was committed; not deployed when this was written): 1284 passed, 6 skipped,
+#   0 failed on macOS and 1283 passed, 7 skipped, 0 failed in Linux containers (arm64 and x86-64). The 111 added tests cover what the live DeepSeek
+#   test found: negated limits, false "stable" statements, who wrote each section, calls and cost. Browser tests: 26 of 26 passed on macOS (Chromium).
 # Command for all: python -m pytest -q -rs tests. The 6 skips: 4 tests hash files in the separate BSM2 research
 # checkout, 1 checks a frozen question set, 1 needs the optional jsonschema package. 20 tests hash
 # evals/m4/dataset_heldout.json against evals/m4/DATASETS.sha256, so they fail if that file is removed. The results

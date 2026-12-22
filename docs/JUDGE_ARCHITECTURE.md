@@ -51,7 +51,10 @@ rules-only reader and DeepSeek reach the same verdict:
 - **Nothing passed over in silence:** a part of a question that is read as background ("The effluent colour is clear. Which scenario ...") does not stop the answer, but the answer, the report and the evidence bundle quote it and say that nothing checks it.
 - **The right value in the right place:** the model cannot write a number, but it could put a real one beside the wrong scenario. The verifier reads which scenario, quantity and unit each value is written beside, and whether it is called a limit or a result, and compares that with the claim (`processguard/binding.py`).
 - **Who passes and who fails:** every pass or fail statement, also one that names no scenario ("no scenario meets the limit", "only S125 meets it"), is turned into a set of scenarios and compared with the computed table (`processguard/passfail.py`).
-- **One refused sentence does not discard the rest:** when an explanation fails after its repairs, the sections that pass inside the fixed text are kept, the result passes the whole verifier again, and each section says who wrote it (`processguard/compose.py`).
+- **A value belongs to one configuration:** written of several, it must equal the stored value of each, or the sentence must show the right value for each (`processguard/configscope.py`).
+- **No pass without a limit:** when the question set none, nothing may be said to pass or fail, whoever is meant. Where one exists, "below the limit" and "it passes" are compared with it, and wording that cannot be read is refused.
+- **"Stable", "the same", "in every configuration":** such a sentence passes only when the code can read what it is about and the stored values of every configuration confirm it. A pass can be stable while the duration behind it is not (`processguard/configscope.py`). With a limit, "best" alone may only name the computed answer.
+- **One refused sentence does not discard the rest:** when an explanation fails after its repairs, the sections that pass inside the fixed text are kept, the result passes the whole verifier again, and each section says who wrote it (`processguard/compose.py`). The bundle records what became of every section the model wrote, and the offline checker recomputes that record.
 - **Only what was asked:** the request decides which claims and wording an answer may use (`processguard/scope.py`). Without a goal, an explanation may use only a closed vocabulary, so a ranking nobody asked for is rejected however it is phrased. With a goal, a sentence about a scenario's standing passes only when the verifier can read it and the computed order confirms it (`processguard/standing.py`).
 
 ## Evidence
@@ -59,9 +62,9 @@ rules-only reader and DeepSeek reach the same verdict:
 - Every claim records value, unit, source file, JSON path and the SHA-256 of the source.
 - `tools/verify_bundle.py` recomputes an answer offline from its evidence bundle, with no model and no network. It rebuilds the report in the format the bundle's report was made in ("all-rankings" for answers made up to `9db056b`, which listed every computed ranking; "requested-rankings" up to `9d35b6e`, which show only the requested one; "requested-scope" now) and names that format in its output.
 - Automated tests, on a fresh clone with Python 3.11 (as in CI): the live demo's code `9db056b` gives 859 passed and 6
-  skipped; `8361096` gives 907 passed and 6 skipped; `7117ee3` gives 1003 passed and 6 skipped; the local
-  candidate `821fc9f`, which is not deployed, gives 1018 passed and 6 skipped on macOS, and 1017 passed and 7 skipped in a
-  Linux container, with 26 of 26 browser tests passing on macOS.
+  skipped; `8361096` gives 907 passed and 6 skipped; `7117ee3` gives 1003 passed and 6 skipped; the
+  version `821fc9f` gives 1018 passed and 6 skipped on macOS, and 1017 passed and 7 skipped in a
+  Linux container, with 26 of 26 browser tests passing on macOS. Later versions, the public one included: [FINAL_EVIDENCE.md](FINAL_EVIDENCE.md#tests).
   None fail. The skips and the command are in the README.
 
 ## How it was tested, honestly

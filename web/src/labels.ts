@@ -122,7 +122,7 @@ export const STAGES: { id: string; title: string; blurb: string }[] = [
 
 // M5: who actually produced each stage of an analysis, from the server's per-analysis model_usage. Never assumed.
 export type ModelTone = 'pass' | 'sens' | 'neutral'
-export function modelSourceLabel(stage: 'interpret' | 'explain', u?: { source: string; model: string | null; fallback_reason: string | null } | null): { text: string; tone: ModelTone } {
+export function modelSourceLabel(stage: 'interpret' | 'explain', u?: { source: string; model: string | null; fallback_reason: string | null; calls_ok?: number; failure_codes?: string[] } | null): { text: string; tone: ModelTone } {
   const what = stage === 'interpret' ? 'deterministic rules' : 'a deterministic template'
   switch (u?.source) {
     case 'real_model':
@@ -132,6 +132,9 @@ export function modelSourceLabel(stage: 'interpret' | 'explain', u?: { source: s
     case 'mock':
       return { text: `No AI model: ${what}`, tone: 'neutral' }
     case 'deterministic_fallback':
+      // The model answered and was not accepted: that is not "unavailable", and some of its sections may be shown
+      if (stage === 'explain' && (u.calls_ok ?? 0) > 0) return { text: 'AI model replied, but its explanation was not accepted as a whole. Each section says who wrote it', tone: 'sens' }
+      if ((u.failure_codes ?? []).some((c) => c === 'LLM_SCHEMA_INVALID' || c === 'LLM_PROVIDER_MISMATCH')) return { text: `AI model reply not accepted; ${what} used instead`, tone: 'sens' }
       return { text: `AI model unavailable${u.fallback_reason ? ` (${u.fallback_reason})` : ''}; ${what} used instead`, tone: 'sens' }
     case 'not_called':
       return { text: 'Not needed for this result', tone: 'neutral' }

@@ -32,12 +32,13 @@ _ASIDE = re.compile(r"\b(?:not (?:sure|certain|only|just)|(?:do not|don['’]?t)
 _STOP = re.compile(r"[.;:?!\n,](?!\d)|\b(?:but|while|whilst|which|what|whether|then|so|because|although|though)\b|"
                    r"\b(?:and|or)\s+(?=(?:\w+\s+){0,4}?(?:keeps?|stays?|is|are|has|must|should|holds?|picks?|with|uses|minimi[sz]\w*|rank\w*|"
                    r"choose|select)\b)", re.I)
+CLAUSE_END = re.compile(r"[.;:?!\n,](?!\d)|\b(?:but|while|whilst|whereas|because|although|though)\b", re.I)
 _SENTENCE = re.compile(r"[.;?!\n](?!\d)")
 #: the only words that may stand between a negation and the comparison it turns round
 _LIGHT = set("""
 a an the any all of for in on at to by with that where it its there and or i we you us me our my be is are been being go goes going gone get gets getting
-rise rises rising climb run runs running stay stays staying reach reaches accept accepting tolerate allow allowing permit let letting
-want have has having spend spending use uses using consume consuming keep keeps keeping hold holds see show put up ever
+rise rises rising climb run runs running stay stays staying remain remains remaining reach reaches accept accepting tolerate allow allowing permit let letting
+want allowed permitted have has having spend spending use uses using consume consuming keep keeps keeping hold holds see show put up ever
 violate violates violating breach breaches violation violations exceedance exceedances day days d duration time total effluent modeled
 scenario scenarios options runs anything value values level levels energy power kwh mg g m l per
 """.split())
