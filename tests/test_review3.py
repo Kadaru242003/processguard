@@ -53,6 +53,13 @@ class Overclaims(Explained):
                 with self.subTest(text=t):
                     self.assertTrue(self.codes(a, t, refs))
 
+    def test_the_systems_own_text_about_a_declined_part_passes(self):
+        """Found by the fuzzer while this was fixed: a left-out part beside a part that was declined."""
+        s = "The part of your request about a topic outside this tool cannot be answered from the tested scenarios."
+        for a, refs in self.scopes():
+            self.assertEqual(self.codes(a, s, refs), [])
+            self.assertTrue(self.codes(a, "Every part of your request is answered.", refs))
+
     def test_honest_disclosures_pass(self):
         for a, refs in self.scopes():
             for t in both("disclosure"):

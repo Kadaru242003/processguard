@@ -637,7 +637,7 @@ class Verifier:
     def _coverage_limited(self, clause, whole) -> bool:
         """Is every statement of coverage that goes with these words ("all your conditions") limited or denied by itself?
         That a part was left out is said beside it, and excuses nothing."""
-        if _PART_OF.search(clause[:whole.start()]):
+        if _PART_OF.search(clause[:whole.start()]) or re.match(r"(?:the|this) part of\b", whole.group(0), re.I):
             return True
         apart = lambda c: bool(_STATEMENT.search(clause[min(c.end(), whole.end()):max(c.start(), whole.start())]))  # noqa: E731
         said = list(COVERS.finditer(clause))
