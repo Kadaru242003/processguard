@@ -66,4 +66,7 @@ prompt, so a model that ignores its instructions still cannot change an outcome.
 
 - Web app: `web/` (React, served by the same Python server).
 - HTTP API: `processguard/server/api.py` (analyses, events over SSE, claims, trace, report, evidence bundle).
-- MCP: `POST /mcp` with two tools, `processguard/server/mcp.py`.
+- MCP: `POST /mcp` with three tools, `processguard/server/mcp.py`. They ask and read; none can confirm.
+- Confirmation: `processguard/approval.py`. A waiting analysis is computed only with an approval of the one kind its
+  orchestrator was built for: a browser session for the server, a typed answer for `tools/byo.py`. Offline evaluations use
+  a simulated user of a kind of its own (`evals/simulated_user.py`), which the server does not accept.

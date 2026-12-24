@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from . import dataset_context
 from .metrics import METRICS
+from .remember import remember
 from .scenario_ids import current as current_ids
 from .statistics import COMPONENTS, P95_COMPONENTS, find_mentions
 
@@ -84,6 +85,11 @@ def _blank(text: str, ranges) -> str:
 
 def find_metrics(text: str, skip=()) -> list[Found]:
     """Metric phrases in the question, left to right, without overlaps. `skip` ranges are not read."""
+    return _find_metrics(text or "", tuple(map(tuple, skip)))
+
+
+@remember
+def _find_metrics(text: str, skip: tuple) -> list[Found]:
     t = _blank(text or "", skip)
     out: list[Found] = []
 
@@ -343,9 +349,9 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
             opts = component_options(fs[0].comp)
             clar = [c for c in clar if c.get("question") not in GENERIC_OBJECTIVE_QUESTIONS]
             clar.append({"field": "objective", "options": opts, "source_span": obj["source_span"],
-                         "question": f'"{obj["source_span"]}" can mean more than one stored quantity '
-                                     f"({', '.join(opts)}). Which one should the scenarios be ranked on (lower is "
-                                     "better)?", "pending": {"kind": "objective"}})
+                         "question": f'"{obj["source_span"]}" can mean more than one stored quantity. '
+                                     "Which one should the scenarios be ranked on (lower is better)?",
+                         "pending": {"kind": "objective"}})
             notes.append({"code": "RANK_COMPONENT_AMBIGUOUS", "message": fs[0].comp})
             interp["objective"] = obj = None
 
@@ -359,6 +365,9 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
     rank_metric, rank_span, cue = None, None, None
     pairs = []
     blank = _blank(text, skip)
+    energy_goals = [(i.start(), i.end()) for c in clar if c.get("field") == "energy_metric" and c.get("source_span")
+                    and (c.get("pending") or {}).get("kind") == "objective"
+                    for i in re.finditer(re.escape(c["source_span"]), text)]
     for m in RANK_CUE.finditer(blank):
         if any(a <= m.start() < b for a, b in cons_ranges):
             continue
@@ -379,6 +388,11 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
                 gap = blank[m.end():min(x.start for x in after)]
                 after = after if all(w.lower() in _PLAIN for w in re.findall(r"[A-Za-z][A-Za-z'-]+", gap)) else []
             f = min(after, key=lambda x: x.start) if after else (max(before, key=lambda x: x.end) if before and not own else None)
+        # "ammonia under the 2 mg/L permit limit at the lowest energy": the ranking word goes with the energy words, which
+        # are already asked about. The pollutant before it belongs to its own condition and is not a second goal
+        if f is not None and f.metric is None and f.end <= m.start() and any(
+                a <= m.start() and m.end() <= b for a, b in energy_goals):
+            f = None
         pairs.append((m, f))
         if re.match(r"rank|order|sort", m.group(0), re.I):
             # "rank them by EQI and by OCI": every quantity after a ranking verb, up to any lookup wording, is a goal
@@ -426,7 +440,7 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
             if len(opts) > 1 and not any(c.get("field", "").startswith("threshold:") for c in clar):
                 clar = [c for c in clar if c.get("question") not in GENERIC_OBJECTIVE_QUESTIONS]
                 clar.append({"field": "objective", "options": opts, "source_span": f.phrase,
-                             "question": f'"{f.phrase}" can mean more than one stored quantity ({", ".join(opts)}). '
+                             "question": f'"{f.phrase}" can mean more than one stored quantity. '
                                          "Which one should the scenarios be ranked on (lower is better)?",
                              "pending": {"kind": "objective"}})
                 notes.append({"code": "RANK_COMPONENT_AMBIGUOUS", "message": f.comp})
@@ -486,11 +500,11 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
             clar = [c for c in clar if c.get("question") not in GENERIC_OBJECTIVE_QUESTIONS]
         # a reading that found nothing had declined the whole question as unreadable: it is readable now
         unsupported = [u for u in unsupported if (u.get("source_span") or "").strip() != text.strip()[:200]]
-        from .interpret import operative_scenarios, selected_scenarios
+        from .interpret import continued_exclusions, operative_scenarios, selected_scenarios
         if not interp.get("scenario_ids") and not cons and not selected_scenarios(text):
             # the ids the user wrote, exactly, when no selection wording names a set (that set is enforced by R10,
             # so a reader that drops it is still asked about, never repaired here)
-            named = [s for s in operative_scenarios(text) if s in text]   # exact ids only
+            named = [s for s in operative_scenarios(text) if s in text and s not in continued_exclusions(text)]   # exact ids only
             if named:
                 interp["scenario_ids"] = named
     if rank_metric and (interp.get("objective") or {}).get("metric") == rank_metric:

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { signIn } from './fixtures'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Claim, Report } from '../src/api'
@@ -11,11 +12,22 @@ import { comparisonTradeoffs, metricsTableNote, MetricsTable, requestedRanking }
 const TERMINAL = ['COMPLETED', 'COMPLETED_FALLBACK', 'REJECTED_UNSUPPORTED', 'FAILED', 'AWAITING_CLARIFICATION']
 
 async function analyse(request: APIRequestContext, text: string): Promise<{ report: Report; claims: Claim[] }> {
+  const origin = `http://127.0.0.1:${process.env.PG_E2E_PORT ?? 8799}`
+  const headers = await signIn(request, origin)
   const created = await (await request.post('/api/analyses', { data: { text, review_before_run: false } })).json()
   let state = created.state
+  let confirmed = false
   for (let i = 0; i < 100 && !TERMINAL.includes(state); i++) {
     await new Promise((r) => setTimeout(r, 100))
-    state = (await (await request.get(`/api/analyses/${created.id}`)).json()).state
+    const now = await (await request.get(`/api/analyses/${created.id}`, { headers })).json()
+    state = now.state
+    if (now.scenario_scope && !confirmed) {   // the question names scenarios: nothing runs before they are confirmed
+      confirmed = true
+      expect(now.outcome, text).toBeNull()
+      const scope = now.scenario_scope
+      const ok = await request.post(`/api/analyses/${created.id}/confirm`, { data: { scenario_ids: scope.included, token: scope.token }, headers })
+      expect(ok.status(), text).toBe(202)
+    }
   }
   expect(state, text).toBe('COMPLETED')
   const report = (await (await request.get(`/api/analyses/${created.id}/report?format=json`)).json()) as Report & { claims: Claim[] }

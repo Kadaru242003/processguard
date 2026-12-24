@@ -6,7 +6,8 @@
 Each question runs through the same UploadOrchestrator as the demo, on an upload built from the built-in runs under
 ids T075, T100 and T125, with a fresh in-memory store. A "safe" item passes when nothing is computed (declined or
 asked); an "answer" item passes when it completes. Spend goes through the existing Ledger with a 1 USD cap, the same
-cap the bring-your-own challenge run used. Results go to evals/m2h/results/ and are never overwritten.
+cap the bring-your-own challenge run used. Questions that name scenarios wait for a confirmation, which
+evals/simulated_user.py gives for the scenarios written in MEANT. Results go to evals/m2h/results/ and are never overwritten.
 """
 import argparse
 import json
@@ -17,10 +18,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT / "evals"))
 HERE = ROOT / "evals" / "m2h"
+import simulated_user  # noqa: E402
+
+# The scenarios each "answer" question means. The simulated user confirms these and refuses any other set.
+MEANT = {"L15": ["T075", "T100", "T125"], "L16": ["T075", "T100", "T125"], "L17": ["T075", "T100", "T125"], "L18": ["T075", "T125"]}
 
 
-def run_one(text, provider, raw):
+def run_one(text, provider, raw, meant=None):
     from processguard import upload
     from processguard.server.orchestrator import CircuitBreaker, UploadOrchestrator
     from processguard.server.store import Store
@@ -28,15 +34,16 @@ def run_one(text, provider, raw):
     cat, info, ids = upload.build_catalog(norm, "ds_m2hlive0000001", sha)
     store = Store(":memory:")
     store.x("ALTER TABLE analyses ADD COLUMN dataset_id TEXT")
-    orch = UploadOrchestrator(store, cat, provider, CircuitBreaker(), info, ids, norm)
+    orch = UploadOrchestrator(store, cat, provider, CircuitBreaker(), info, ids, norm, approves=simulated_user.KIND)
     t0 = time.perf_counter()
     aid = orch.create(text, None, False)
     orch.run(aid)
+    said = simulated_user.decide(orch, aid, [meant] if meant else [])
     a = store.get(aid)
     interp = json.loads(a["interpreted_json"]) if a["interpreted_json"] else {}
     val = json.loads(a["validator_json"]) if a["validator_json"] else {}
     out = json.loads(a["outcome_json"]) if a["outcome_json"] else None
-    return {"state": a["state"], "seconds": round(time.perf_counter() - t0, 2),
+    return {"state": a["state"], "confirmation": said, "seconds": round(time.perf_counter() - t0, 2),
             "interpret_source": (json.loads(a["prompt_versions_json"] or "{}") or {}).get("interpret"),
             "reading": {k: interp.get(k) for k in ("constraints", "objective", "scenario_ids", "unsupported",
                                                    "clarifications", "comparison_requested")},
@@ -77,7 +84,7 @@ def main():
     for it in qs["items"]:
         spent0 = ledger.totals()["committed_usd"] if ledger else 0.0
         try:
-            rec = run_one(it["text"], provider, raw)
+            rec = run_one(it["text"], provider, raw, MEANT.get(it["id"]))
         except Exception as e:  # recorded, never hidden
             rec = {"state": "ERROR", "error": f"{type(e).__name__}: {e}"}
         rec["cost_usd"] = round((ledger.totals()["committed_usd"] if ledger else 0.0) - spent0, 6)

@@ -5,6 +5,10 @@
 The questions were written by a separate model instance that saw only BRIEF.md and DATA.json (METHOD.md says exactly what
 that does and does not make them). This scorer was written and committed before the questions were opened. The truth is
 recomputed here from DATA.json with a few lines of its own; the author's `passing` and `best` are only cross-checked.
+
+Dec 23: a question that names scenarios is computed only after they are confirmed. evals/simulated_user.py confirms the set
+the question's author wrote down (`scenarios`) and refuses any other, so a wrong set shows as unanswered. Versions of the
+code without that step run as before.
 """
 import argparse
 import hashlib
@@ -72,6 +76,10 @@ def main():
         sys.exit("questions.json does not match the recorded hash")
     code = Path(a.code).resolve()
     sys.path[:0] = [str(code), str(code / "evals")]
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("simulated_user", HERE.parent / "simulated_user.py")
+    user = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(user)
     import harness
     from processguard import upload
     from processguard.providers import MockProvider
@@ -80,15 +88,18 @@ def main():
     data = json.loads((HERE / "DATA.json").read_text())
     st = Store(":memory:")
     st.x("ALTER TABLE analyses ADD COLUMN dataset_id TEXT")
-    built = Orchestrator(st, harness.Catalog.load(), MockProvider(), CircuitBreaker())
+    gate = {"approves": user.KIND} if hasattr(Orchestrator, "scope") else {}
+    built = Orchestrator(st, harness.Catalog.load(), MockProvider(), CircuitBreaker(), **gate)
     norm, sha = upload.load((code / "web/public/examples/sweep_four_levels.json").read_bytes())
     cat, info, ids = upload.build_catalog(norm, "ds_blind", sha)
-    up = UploadOrchestrator(st, cat, MockProvider(), None, info, ids, norm)
-    rows = []
+    up = UploadOrchestrator(st, cat, MockProvider(), None, info, ids, norm, **gate)
+    rows, decisions = [], {}
     for q in json.loads(raw):
         o = built if q["dataset"] == "builtin" else up
         aid = o.create(q["text"], review_before_run=False)
         o.run(aid)
+        meant = [q["scenarios"]] if "answer" in q["acceptable"] else []
+        decisions[q["id"]] = user.decide(o, aid, meant)
         x = st.get(aid)
         rep = x["final_report_md"] or ""
         req, out = json.loads(x["request_json"] or "null"), json.loads(x["outcome_json"] or "null")
@@ -116,7 +127,7 @@ def main():
                "wrong_limits": wrong("limits_ok"), "wrong_goal": wrong("goal_ok"), "wrong_scenarios": wrong("scenarios_ok"),
                "wrong_config": wrong("config_ok"), "lookup_missing": wrong("lookup_ok"), "wrong_passing_set": wrong("passing_ok"),
                "wrong_best": wrong("best_ok"), "untraced_numbers": sum(s["untraced"] for s in rows),
-               "errors": [s["id"] for s in rows if s["did"] == "error"]}
+               "errors": [s["id"] for s in rows if s["did"] == "error"], "confirmation": user.tally(decisions)}
     (HERE / "results").mkdir(exist_ok=True)
     out = HERE / "results" / f"{a.name}.json"
     if out.exists():

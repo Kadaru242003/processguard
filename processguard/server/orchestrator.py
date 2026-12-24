@@ -15,18 +15,22 @@ import json
 import os
 import re
 import time
+import threading
 import uuid
+import weakref
 from dataclasses import asdict
 
-from .. import clauses, dataset_context
+from .. import clauses, concentration, dataset_context, scenario_set
 from ..analysis import AnalysisResult, run_analysis
+from ..approval import Approval
 from ..catalog import Catalog, canonical_json
 from ..compose import compose
 from ..explain import explain_payload, render_explanation, render_parts
-from ..interpret import empty_interpretation, grammar_interpret
+from ..interpret import empty_interpretation, grammar_interpret, hold_scenarios
 from ..metrics import METRICS
 from ..providers import (PROMPT_VERSIONS, RETRYABLE, LLMError, MockProvider, prompt_sha256, prompt_text)
 from ..report import render_report
+from ..scenario_ids import ScenarioIds
 from ..request import AnalysisRequest, ClauseNote, Constraint, Objective, RequestValidationError, Unsupported
 from ..validator import apply_clarifications, validate
 from ..verifier import verify
@@ -47,6 +51,8 @@ TRANSITIONS = {
 WAITING = ("AWAITING_CLARIFICATION",)
 MAX_EXPLAIN_ATTEMPTS = 3          # first attempt + 2 repairs
 PARTS_KEPT = "explanation.parts_kept"
+PROPOSED = "scenarios.proposed"   # event: the scenario set shown to the user, to be confirmed before anything runs
+CONFIRMED = "request.confirmed"
 MAX_EARLIER_FAILURES = 10         # failures from attempts before the last one, sent with a repair
 MAX_MODEL_CALLS = 5               # per analysis (logical calls)
 MAX_TEXT = 2000
@@ -74,6 +80,15 @@ def env_call_limit(env=os.environ) -> int | None:
     if not re.fullmatch(r"\d{1,3}", raw, re.A):
         raise ValueError(f"{CALL_LIMIT_ENV} must be a whole number from 0 to 999")
     return int(raw)
+
+
+class NotApprovedError(ConflictError):
+    """A confirmation that did not come from the one place this orchestrator accepts it from. Nothing is computed."""
+
+
+class NotConfirmedError(RuntimeError):
+    """Something tried to compute an answer on a scenario set the user has not confirmed. Nothing is computed."""
+    code = "SCENARIOS_NOT_CONFIRMED"
 
 
 class CircuitBreaker:
@@ -127,7 +142,9 @@ def sha(obj) -> str:
 
 class Orchestrator:
     def __init__(self, store: Store, catalog: Catalog, provider=None, breaker: CircuitBreaker | None = None,
-                 crash_at: tuple = (), max_model_calls: int = MAX_MODEL_CALLS, max_provider_calls: int | None = None):
+                 crash_at: tuple = (), max_model_calls: int = MAX_MODEL_CALLS, max_provider_calls: int | None = None,
+                 approves: str | None = None):
+        self.approves = approves        # the one kind of approval it accepts (processguard/approval.py); None: it can only ask
         self.store, self.cat = store, catalog
         self.provider = provider or MockProvider()
         self.mock = MockProvider()
@@ -137,6 +154,8 @@ class Orchestrator:
         self.max_provider_calls = env_call_limit() if max_provider_calls is None else max_provider_calls
         self.sleep = time.sleep
         self._mem: dict[str, AnalysisResult] = {}
+        self._guard, self._running = threading.Lock(), weakref.WeakValueDictionary()     # one lock per analysis being run
+        self._ids = ScenarioIds(catalog.scenarios)
 
     # ------------------------------------------------------------------------------- creation
     def cache_key(self, text: str, form: dict | None) -> str:
@@ -183,13 +202,21 @@ class Orchestrator:
         self.store.append_event(aid, type_, stage, payload or {}, duration_ms)
 
     def run(self, aid: str) -> str:
-        """Advance until a waiting or terminal state. Returns the state reached."""
+        """Advance until a waiting or terminal state. Returns the state reached. One thread at a time per analysis: a
+        confirmation that arrives while the answer before it is still finishing continues after it, not beside it."""
+        with self._guard:
+            lock = self._running.get(aid) or threading.RLock()
+            self._running[aid] = lock
+        with lock:
+            return self._advance(aid)
+
+    def _advance(self, aid: str) -> str:
         while True:
             a = self.store.get(aid)
             st = a["state"]
             if st in TERMINAL or st in WAITING:
                 return st
-            if st == "VALIDATED" and a["review_before_run"] and not a["confirmed"]:
+            if st == "VALIDATED" and self._waits(a):
                 return st
             try:
                 {"RECEIVED": self._interpret, "INTERPRETING": self._interpret, "VALIDATED": self._execute,
@@ -213,29 +240,183 @@ class Orchestrator:
         out = {}
         for aid in ids:
             a = self.store.get(aid)
-            if a["state"] == "VALIDATED" and a["review_before_run"] and not a["confirmed"]:
+            if a["state"] == "VALIDATED" and self._waits(a):
                 continue
             self._event(aid, "analysis.resumed", "orchestrator", {"from_state": a["state"]})
             out[aid] = self.run(aid)
         return out
 
     # ------------------------------------------------------------------------------- user actions
-    def confirm(self, aid: str, patch: dict | None = None) -> str:
+    uploaded = False        # True when the scenarios are a visitor's own results: no routing is claimed for them
+
+    def _waits(self, a: dict) -> bool:
+        """True while a validated request waits for the user: for the review, or for its scenario set to be confirmed."""
+        if self.scope_open(a):
+            return True
+        if not a["review_before_run"]:
+            return False
+        if not a["confirmed"]:
+            return True
+        rd = json.loads(a["request_json"])
+        return not req_from_dict(rd).only_unsupported and not self._confirmed_as(a, rd)     # changed after it was confirmed
+
+    def _request_and_scope(self, a: dict) -> tuple[dict, dict | None]:
+        """The stored request, and the scenario set to confirm for it. None: the request neither names nor narrows
+        scenarios, or nothing in it can be computed. Always worked out from what is stored, never from a client."""
+        rd = json.loads(a["request_json"])
+        interp = json.loads(a["interpreted_json"] or "null") or {}
+        if req_from_dict(rd).only_unsupported or not scenario_set.needed(a["text"], interp, self._ids):
+            return rd, None
+        scope = scenario_set.propose(a["text"], interp, self._ids)
+        return rd, {**scope, "reading": scenario_set.reading(rd, self.uploaded, scope["included"]), "token": self._token(a["id"], rd, scope["included"])}
+
+    def preview_scope(self, text: str, interp: dict, request) -> dict | None:
+        """What will be asked about the scenarios, for the live preview. It confirms nothing and has no token."""
+        if request is None or request.only_unsupported or not scenario_set.needed(text, interp, self._ids):
+            return None
+        scope = scenario_set.propose(text, interp, self._ids)
+        return {**scope, "reading": scenario_set.reading(req_to_dict(request), self.uploaded, scope["included"])}
+
+    def _token(self, aid: str, rd: dict, included: list) -> str:
+        return scenario_set.token(aid, self.cat.content_sha256, rd, included)
+
+    def scope_open(self, a: dict) -> bool:
+        """True when the stored request needs a confirmed scenario set and the one it would run on is not confirmed."""
+        if not a["request_json"]:
+            return False
+        rd, scope = self._request_and_scope(a)
+        if scope is None:
+            return False
+        runs = list(rd["scenario_ids"] or self.cat.scenarios)
+        return not (a["confirmed"] and set(self._last_confirmation(a).get("scenario_ids") or ()) == set(runs) and self._confirmed_as(a, rd))
+
+    def _last_confirmation(self, a: dict) -> dict:
+        return next((e["payload"] for e in reversed(self.store.events(a["id"])) if e["type"] == CONFIRMED), None) or {}
+
+    def _confirmed_as(self, a: dict, rd: dict) -> bool:
+        """True when the last confirmation is of the kind accepted here and was given for exactly the request `rd`."""
+        said = self._last_confirmation(a)
+        return bool(self.approves) and said.get("by") == self.approves \
+            and said.get("token") == self._token(a["id"], rd, list(rd["scenario_ids"] or self.cat.scenarios))
+
+    def chosen(self, value) -> list[str]:
+        """A set of scenarios sent by a client: known ids only, each once, in catalogue order."""
+        if not isinstance(value, list) or not value or len(value) > MAX_TEXT or not all(isinstance(x, str) for x in value):
+            raise RequestValidationError("scenario_ids must be a list with at least one scenario id")
+        bad = sorted({x for x in value if x not in self.cat.scenarios})
+        if bad:
+            raise RequestValidationError(f"not a scenario of this data: {', '.join(x[:40] for x in bad[:5])}")
+        return [s for s in self.cat.scenarios if s in value]
+
+    def _open_scope(self, aid: str, token) -> tuple[dict, dict, dict]:
+        """(analysis, request, scope) while a scenario set waits to be confirmed and `token` belongs to what is shown now."""
         a = self.store.get(aid)
         if a is None:
             raise KeyError(aid)
         if a["state"] != "VALIDATED" or a["confirmed"]:
             raise ConflictError(f"cannot confirm in state {a['state']}")
-        if patch:
-            interp = clauses.apply_form(json.loads(a["interpreted_json"]), patch, a["text"])
-            rep = validate(self.cat, interp, a["text"])
-            if rep.status != "valid":
-                raise RequestValidationError(json.dumps(rep.to_dict())[:500])
-            self.store.update_analysis(aid, interpreted_json=json.dumps(interp), validator_json=json.dumps(rep.to_dict()),
-                                       request_json=json.dumps(req_to_dict(rep.request)),
-                                       request_hash=sha(req_to_dict(rep.request)))
-        self.store.update_analysis(aid, confirmed=1)
-        self._event(aid, "request.confirmed", "orchestrator", {"patched": bool(patch)})
+        rd, scope = self._request_and_scope(a)
+        if scope is None:
+            raise ConflictError("this analysis has no scenario set to confirm")
+        if not isinstance(token, str) or not token:
+            raise RequestValidationError("the scenarios have to be confirmed: scenario_ids and token are required")
+        if token != scope["token"]:
+            raise ConflictError("the request or its scenarios changed since this was shown; confirm the current scenarios")
+        return a, rd, scope
+
+    def _patched(self, a: dict, patch: dict) -> tuple[dict, object]:
+        interp = clauses.apply_form(json.loads(a["interpreted_json"]), patch, a["text"])
+        rep = validate(self.cat, interp, a["text"])
+        if rep.status != "valid":
+            raise RequestValidationError(json.dumps(rep.to_dict())[:500])
+        return interp, rep
+
+    def check_patch(self, aid: str, patch: dict) -> None:
+        """Raises RequestValidationError when a change sent with a confirmation cannot be used."""
+        self._patched(self.store.get(aid), patch)
+
+    def _store_patched(self, aid: str, interp: dict, rep) -> None:
+        rd = req_to_dict(rep.request)
+        self.store.update_analysis(aid, interpreted_json=json.dumps(interp), validator_json=json.dumps(rep.to_dict()),
+                                   request_json=json.dumps(rd), request_hash=sha(rd))
+
+    def _propose(self, aid: str) -> dict | None:
+        """Record the scenario set the stored request needs confirmed, if any. Nothing runs before that."""
+        scope = self._request_and_scope(self.store.get(aid))[1]
+        if scope is not None:
+            self._event(aid, PROPOSED, "validator", {k: v for k, v in scope.items() if k != "token"})
+        return scope
+
+    def scope(self, aid: str) -> dict | None:
+        """The scenario set waiting to be confirmed, worked out from the stored request; None when none is."""
+        a = self.store.get(aid)
+        if a is None or a["state"] != "VALIDATED" or a["confirmed"]:
+            return None
+        return self._request_and_scope(a)[1]
+
+    def select_scenarios(self, aid: str, scenario_ids, token) -> dict:
+        """The user changes the set. Nothing runs: the new set is shown again and needs its own confirmation."""
+        with self.store.exclusive():
+            a, _, _ = self._open_scope(aid, token)
+            interp, rep = self._patched(a, {"scenario_ids": self.chosen(scenario_ids)})
+            self._store_patched(aid, interp, rep)
+            return self._propose(aid)
+
+    def check_confirmation(self, aid: str, scenario_ids, token) -> tuple[dict, dict, list]:
+        """Raises unless this is the confirmation of exactly the set shown for the request as it is now."""
+        a, rd, scope = self._open_scope(aid, token)
+        ids = self.chosen(scenario_ids)
+        if not scope["included"]:
+            raise ConflictError("it is not certain which scenarios to use; choose them first")
+        if ids != scope["included"]:
+            raise ConflictError("these are not the scenarios that were shown; choose them first, then confirm")
+        return a, rd, ids
+
+    def pending_token(self, aid: str) -> str | None:
+        """The digest of what waits for the user now: the analysis, the catalogue, the whole request and its scenarios."""
+        a = self.store.get(aid)
+        if a is None or a["state"] != "VALIDATED" or a["confirmed"]:
+            return None
+        rd, scope = self._request_and_scope(a)
+        return scope["token"] if scope else self._token(aid, rd, list(rd["scenario_ids"] or self.cat.scenarios))
+
+    def _approved(self, aid: str, approval) -> str:
+        """The digest an approval was given for. Raises unless it is of the kind accepted here, for this analysis, as it is now."""
+        if self.approves is None or not isinstance(approval, Approval) or approval.kind != self.approves or approval.analysis_id != aid:
+            raise NotApprovedError("only the user can confirm this, where ProcessGuard shows it to them; nothing was computed")
+        if approval.token != self.pending_token(aid):
+            raise ConflictError("the request or its scenarios changed since this was shown; confirm the current scenarios")
+        return approval.token
+
+    def confirm(self, aid: str, patch: dict | None = None, scenario_ids=None, approval: Approval | None = None) -> str:
+        with self.store.exclusive():
+            a = self.store.get(aid)
+            if a is None:
+                raise KeyError(aid)
+            if a["state"] != "VALIDATED" or a["confirmed"]:
+                raise ConflictError(f"cannot confirm in state {a['state']}")
+            said, digest = {"by": self.approves}, self._approved(aid, approval)
+            if patch:
+                if scenario_ids is not None:
+                    raise RequestValidationError("send a change and a confirmation separately")
+                interp, rep = self._patched(a, patch)
+                self._store_patched(aid, interp, rep)
+                if self._propose(aid) is not None:      # a changed request: its scenarios need a confirmation of their own
+                    return "VALIDATED"
+            elif self._request_and_scope(a)[1] is not None:
+                a, rd, ids = self.check_confirmation(aid, scenario_ids, digest)
+                if set(rd["scenario_ids"] or self.cat.scenarios) != set(ids):
+                    # the reader and the set shown differ: the request takes the set the user has just confirmed
+                    interp, rep = self._patched(a, {"scenario_ids": ids})
+                    self._store_patched(aid, interp, rep)
+                    rd = json.loads(self.store.get(aid)["request_json"])
+                if set(rd["scenario_ids"] or self.cat.scenarios) != set(ids):
+                    raise NotConfirmedError("the request does not hold the confirmed scenarios")
+                said["scenario_ids"] = ids
+            rd = json.loads(self.store.get(aid)["request_json"])
+            said["token"] = self._token(aid, rd, list(rd["scenario_ids"] or self.cat.scenarios))
+            self._event(aid, CONFIRMED, "orchestrator", {"patched": bool(patch), **said})
+            self.store.update_analysis(aid, confirmed=1)
         return self.run(aid)
 
     def clarify(self, aid: str, answers: dict) -> str:
@@ -246,8 +427,13 @@ class Orchestrator:
             raise ConflictError(f"cannot clarify in state {a['state']}")
         interp = json.loads(a["interpreted_json"])
         interp = self.answered(interp, answers, a["text"])
-        self._event(aid, "clarification.answered", "interpreter", {"answers": answers})
-        self._after_validation(aid, interp, validate(self.cat, interp, a["text"]))
+        rep = validate(self.cat, interp, a["text"])
+        with self.store.exclusive():        # another answer may have been stored, and even confirmed, while this one was read
+            now = self.store.get(aid)
+            if (now["state"], now["interpreted_json"]) != (a["state"], a["interpreted_json"]):
+                raise ConflictError("another answer was stored first; answer what is asked now")
+            self._event(aid, "clarification.answered", "interpreter", {"answers": answers})
+            self._after_validation(aid, interp, rep)
         return self.run(aid)
 
     def answered(self, interp: dict, answers: dict, text: str) -> dict:
@@ -320,7 +506,7 @@ class Orchestrator:
 
     def _interpret_call(self, aid, payload, attempt) -> dict:
         try:
-            return clauses.strip(self._llm(aid, "interpret", payload, attempt))
+            return hold_scenarios(concentration.hold(clauses.strip(self._llm(aid, "interpret", payload, attempt)), payload["text"]), payload["text"])
         except LLMError as e:
             self._event(aid, "fallback.used", "interpreter", {"reason": e.code, "fallback": "mock grammar"})
             return grammar_interpret(payload["text"])
@@ -356,6 +542,7 @@ class Orchestrator:
                 # Nothing would be computed, so there is nothing to review: record the skip and proceed to rejection.
                 self.store.update_analysis(aid, confirmed=1)
                 self._event(aid, "review.skipped", "orchestrator", {"reason": "only unsupported items; nothing to run"})
+            self._propose(aid)
             if cur != "VALIDATED":
                 self._transition(aid, "VALIDATED")
 
@@ -363,6 +550,9 @@ class Orchestrator:
         if aid in self._mem and emit is None:
             return self._mem[aid]
         a = self.store.get(aid)
+        # the one place an answer is computed. A finished analysis is only computed again to show it
+        if a["state"] not in TERMINAL and self._waits(a):
+            raise NotConfirmedError("this request has not been confirmed, so nothing was computed")
         res = run_analysis(self.cat, req_from_dict(json.loads(a["request_json"])), on_event=emit)
         if emit is None:  # replay after restart: the recomputation must be bit-identical
             h = sha([c.to_dict() for c in res.claims])
@@ -483,22 +673,24 @@ class Orchestrator:
         self._finish(aid, "COMPLETED_FALLBACK", final)
 
     def _finish(self, aid: str, state: str, final_md: str):
+        # The report is stored first. Then the final state and the bundle's hash become visible in one write, so whoever sees a
+        # finished analysis can fetch its bundle, and a crash cannot leave one that is finished but has no hash.
         self.store.update_analysis(aid, final_report_md=final_md)
-        self._transition(aid, state)
-        self.store.update_analysis(aid, bundle_sha256=sha(self.bundle(aid)))
+        self._transition(aid, state, bundle_sha256=sha(self.bundle(aid, state)))
         self._event(aid, "analysis.completed", "orchestrator", {"state": state})
 
-    def parts_kept(self, aid: str) -> dict | None:
+    def parts_kept(self, aid: str, state: str | None = None) -> dict | None:
         """The verified explanation made of the model's sections that passed and the fixed text for the others."""
-        a = self.store.get(aid)
-        if a["state"] != "COMPLETED_FALLBACK":
+        if (state or self.store.get(aid)["state"]) != "COMPLETED_FALLBACK":
             return None
         return next((e["payload"] for e in reversed(self.store.events(aid)) if e["type"] == PARTS_KEPT), None)
 
-    def bundle(self, aid: str) -> dict:
+    def bundle(self, aid: str, state: str | None = None) -> dict:
+        """The evidence bundle. `state`: the final state it is about to be stored with (see _finish)."""
         a = self.store.get(aid)
-        part = self.parts_kept(aid)
-        return {**({"explanation_parts": part} if part else {}), "analysis_id": aid, "state": a["state"], "request": json.loads(a["request_json"] or "null"),
+        state = state or a["state"]
+        part = self.parts_kept(aid, state)
+        return {**({"explanation_parts": part} if part else {}), "analysis_id": aid, "state": state, "request": json.loads(a["request_json"] or "null"),
                 "outcome": json.loads(a["outcome_json"] or "null"), "claims": self.store.claims(aid),
                 "deterministic_report_md": a["deterministic_report_md"],
                 "explanation": json.loads(a["explanation_json"] or "null"),
@@ -623,6 +815,7 @@ class UploadOrchestrator(Orchestrator):
     dataset_context.use(...), so each stage sees the upload's scenario ids, metrics and limits and nothing else; the
     built-in orchestrator is untouched. The bundle carries the normalized dataset and its hash, so a reader can re-check
     every number offline (tools/verify_bundle.py)."""
+    uploaded = True
 
     def __init__(self, store: Store, catalog: Catalog, provider, breaker, info, ids, norm: dict, **kw):
         super().__init__(store, catalog, provider, breaker, **kw)
@@ -641,8 +834,17 @@ class UploadOrchestrator(Orchestrator):
     def run(self, aid):
         return self._scoped(super().run, aid)
 
-    def confirm(self, aid, patch=None):
-        return self._scoped(super().confirm, aid, patch)
+    def confirm(self, aid, patch=None, scenario_ids=None, approval=None):
+        return self._scoped(super().confirm, aid, patch, scenario_ids, approval)
+
+    def check_confirmation(self, aid, scenario_ids, token):
+        return self._scoped(super().check_confirmation, aid, scenario_ids, token)
+
+    def check_patch(self, aid, patch):
+        return self._scoped(super().check_patch, aid, patch)
+
+    def select_scenarios(self, aid, scenario_ids, token):
+        return self._scoped(super().select_scenarios, aid, scenario_ids, token)
 
     def clarify(self, aid, answers):
         return self._scoped(super().clarify, aid, answers)
@@ -650,8 +852,8 @@ class UploadOrchestrator(Orchestrator):
     def _analysis(self, aid, emit=None):
         return self._scoped(super()._analysis, aid, emit)
 
-    def bundle(self, aid):
-        b = super().bundle(aid)
+    def bundle(self, aid, state=None):
+        b = super().bundle(aid, state)
         b["dataset"] = {"id": self.info.dataset_id, "sha256": self.info.sha256, "format": self.norm.get("format"),
                         "limits_basis": self.info.limits_basis, "body": self.norm,
                         "nature": "uploaded simulation results, not checked by ProcessGuard; not plant data"}

@@ -38,9 +38,10 @@ def rules(name, text):
     cat, info, ids = upload.build_catalog(norm, "ds_t", sha)
     store = Store(":memory:")
     store.x("ALTER TABLE analyses ADD COLUMN dataset_id TEXT")
-    orch = UploadOrchestrator(store, cat, MockProvider(), None, info, ids, norm)
+    orch = UploadOrchestrator(store, cat, MockProvider(), None, info, ids, norm, approves=_m2.simulated_user.KIND)
     aid = orch.create(text, None, False)
     orch.run(aid)
+    _m2.confirm_as_read(orch, aid)
     a = store.get(aid)
     js = lambda k: json.loads(a[k]) if a[k] else None  # noqa: E731
     return a["state"], js("request_json"), js("outcome_json"), a["final_report_md"] or "", store.claims(aid)
@@ -107,11 +108,12 @@ class ExactIds(unittest.TestCase):
         cat, info, ids = upload.build_catalog(norm, "ds_t", sha)
         store = Store(":memory:")
         store.x("ALTER TABLE analyses ADD COLUMN dataset_id TEXT")
-        orch = UploadOrchestrator(store, cat, MockProvider(), None, info, ids, norm)
+        orch = UploadOrchestrator(store, cat, MockProvider(), None, info, ids, norm, approves=_m2.simulated_user.KIND)
         aid = orch.create("What is the operating cost index of k100?", None, False)
         orch.run(aid)
+        _m2.confirm_as_read(orch, aid)
         self.assertEqual(store.get(aid)["state"], "AWAITING_CLARIFICATION")
-        self.assertEqual(orch.clarify(aid, {"form": {"scenario_ids": ["K100"]}}), "COMPLETED")
+        self.assertEqual(_m2.answer(orch, aid, {"form": {"scenario_ids": ["K100"]}}), "COMPLETED")
         self.assertEqual(json.loads(store.get(aid)["request_json"])["scenario_ids"], ["K100"])
 
 
@@ -330,7 +332,7 @@ def with_model(name, text, proposal):
     store = Store(":memory:")
     store.x("ALTER TABLE analyses ADD COLUMN dataset_id TEXT")
     prov = ScriptedModel(proposal)
-    orch = UploadOrchestrator(store, cat, prov, None, info, ids, norm)
+    orch = UploadOrchestrator(store, cat, prov, None, info, ids, norm, approves=_m2.simulated_user.KIND)
     real, ran = orch_mod.run_analysis, []
 
     def watched(cat_, req, *a, **k):
@@ -339,6 +341,7 @@ def with_model(name, text, proposal):
     with mock.patch.object(orch_mod, "run_analysis", watched):
         aid = orch.create(text, None, False)
         orch.run(aid)
+        _m2.confirm_as_read(orch, aid)
     a = store.get(aid)
     clar = json.loads(a["interpreted_json"] or "{}").get("clarifications") or []
     return a, clar, ran, store.claims(aid), prov
@@ -402,11 +405,12 @@ class IdFix(unittest.TestCase):
         cat, info, ids = upload.build_catalog(norm, "ds_t", sha)
         store = Store(":memory:")
         store.x("ALTER TABLE analyses ADD COLUMN dataset_id TEXT")
-        orch = UploadOrchestrator(store, cat, ScriptedModel(self.proposal("Q0115", "Q115")), None, info, ids, norm)
+        orch = UploadOrchestrator(store, cat, ScriptedModel(self.proposal("Q0115", "Q115")), None, info, ids, norm, approves=_m2.simulated_user.KIND)
         aid = orch.create("What is the EQI of Q0115?", None, False)
         orch.run(aid)
+        _m2.confirm_as_read(orch, aid)
         self.assertEqual(store.get(aid)["state"], "AWAITING_CLARIFICATION")
-        self.assertIn(orch.clarify(aid, {"form": {"scenario_ids": ["Q115"]}}), ("COMPLETED", "COMPLETED_FALLBACK"))
+        self.assertIn(_m2.answer(orch, aid, {"form": {"scenario_ids": ["Q115"]}}), ("COMPLETED", "COMPLETED_FALLBACK"))
         self.assertEqual(json.loads(store.get(aid)["request_json"])["scenario_ids"], ["Q115"])
 
     def test_no_safe_candidate_says_the_id_does_not_exist_and_asks_for_the_right_one(self):

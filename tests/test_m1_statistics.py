@@ -17,6 +17,7 @@ import unittest
 from pathlib import Path
 
 import _m2  # noqa: F401
+from _m2 import confirm_as_read  # noqa: E402
 from _support import catalog
 
 from processguard import dataset_context, upload
@@ -69,9 +70,10 @@ def run_upload(raw, text):
     cat, info, ids = upload.build_catalog(norm, "ds_m1test0000001", sha)
     store = Store(":memory:")
     store.x("ALTER TABLE analyses ADD COLUMN dataset_id TEXT")
-    orch = UploadOrchestrator(store, cat, MockProvider(), None, info, ids, norm)
+    orch = UploadOrchestrator(store, cat, MockProvider(), None, info, ids, norm, approves=_m2.simulated_user.KIND)
     aid = orch.create(text, None, False)
     orch.run(aid)
+    confirm_as_read(orch, aid)
     a = store.get(aid)
     return a, (json.loads(a["request_json"]) if a["request_json"] else None), \
         (json.loads(a["outcome_json"]) if a["outcome_json"] else None)
@@ -79,9 +81,10 @@ def run_upload(raw, text):
 
 def run_builtin(text):
     store = Store(":memory:")
-    orch = Orchestrator(store, catalog(), MockProvider())
+    orch = Orchestrator(store, catalog(), MockProvider(), approves=_m2.simulated_user.KIND)
     aid = orch.create(text, None, False)
     orch.run(aid)
+    confirm_as_read(orch, aid)
     a = store.get(aid)
     return a, (json.loads(a["request_json"]) if a["request_json"] else None), \
         (json.loads(a["outcome_json"]) if a["outcome_json"] else None)
@@ -134,8 +137,8 @@ class RulesReaderNeverUsesTheMeanForAnotherStatistic(unittest.TestCase):
         self.assertTrue(any("peak" in u["source_span"] for u in r["unsupported"]))
 
     def test_controls_keep_their_reading(self):
-        self.assertEqual([c["metric"] for c in grammar_interpret("Keep effluent ammonia below 5 g/m3.")["constraints"]],
-                         ["fw_mean_SNH"])
+        r = grammar_interpret("Keep effluent ammonia below 5 g/m3.")     # no statistic named: asked, never the mean
+        self.assertEqual((r["constraints"], [c["pending"]["kind"] for c in r["clarifications"]]), ([], ["concentration"]))
         self.assertEqual([c["metric"] for c in grammar_interpret("Keep the mean effluent ammonia below 2 g/m3.")["constraints"]],
                          ["fw_mean_SNH"])
         r = grammar_interpret("Keep ammonia violations to a maximum of 5 days.")
@@ -233,8 +236,12 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(a["state"], "REJECTED_UNSUPPORTED")
         self.assertIn("Nothing was screened", a["final_report_md"])
 
-    def test_a_plain_concentration_limit_says_the_mean_was_used(self):
+    def test_a_plain_ammonia_concentration_limit_is_asked_about(self):
         a, req, out = run_builtin("Keep effluent ammonia below 5 g/m3.")
+        self.assertEqual((a["state"], req, out), ("AWAITING_CLARIFICATION", None, None))
+
+    def test_a_named_mean_says_the_mean_was_used(self):
+        a, req, out = run_builtin("Keep mean effluent ammonia below 5 g/m3.")
         self.assertEqual([c["metric"] for c in req["constraints"]], ["fw_mean_SNH"])
         self.assertIn("use its flow-weighted mean over the evaluation window, because the question named no other "
                       "statistic", a["final_report_md"])

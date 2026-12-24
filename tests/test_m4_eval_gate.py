@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 import _m2
+from _m2 import confirm_as_read  # noqa: E402
 from _support import ROOT, catalog
 
 sys.path.insert(0, str(ROOT / "evals" / "m4"))
@@ -95,6 +96,7 @@ class Datasets(unittest.TestCase):
                     form["objective"] = spec["objective"]
                 aid = orch.create("", form=form, review_before_run=False, no_cache=True)
                 orch.run(aid)
+                confirm_as_read(orch, aid)
                 self.assertIn(store.get(aid)["state"], ("COMPLETED", "COMPLETED_FALLBACK"), it["id"])
 
 

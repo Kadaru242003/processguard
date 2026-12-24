@@ -3,12 +3,14 @@
 Covers processguard/upload.py, dataset_context.py, the per-dataset build of every stage, the UploadOrchestrator and
 the /api/datasets endpoints. Loopback HTTP only (public demo mode, in-memory store); no model calls, no network."""
 import copy
+import io
 import json
 import os
 import re
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import unittest.mock
 import urllib.error
@@ -16,6 +18,7 @@ import urllib.request
 from pathlib import Path
 
 import _m2  # noqa: F401
+from _m2 import answer, confirm_as_read  # noqa: E402
 from _support import catalog
 from test_visitor_isolation import ORIGIN, PublicServer
 
@@ -66,9 +69,10 @@ def run_upload(raw, text, provider=None):
     norm, sha, cat, info, ids = build(raw)
     store = Store(":memory:")
     store.x("ALTER TABLE analyses ADD COLUMN dataset_id TEXT")   # the public migration's column, for a local store
-    orch = UploadOrchestrator(store, cat, provider or MockProvider(), None, info, ids, norm)
+    orch = UploadOrchestrator(store, cat, provider or MockProvider(), None, info, ids, norm, approves=_m2.simulated_user.KIND)
     aid = orch.create(text, None, False)
     orch.run(aid)
+    confirm_as_read(orch, aid)
     return store, orch, aid
 
 
@@ -336,11 +340,12 @@ class BuiltInUnchanged(unittest.TestCase):
 
     def test_built_in_answers_do_not_change_while_an_upload_runs(self):
         store = Store(":memory:")
-        base = Orchestrator(store, catalog())
+        base = Orchestrator(store, catalog(), approves=_m2.simulated_user.KIND)
         expected = {}
         for q in ("Compare all scenarios on EQI.", "Keep ammonia violation days at or below 5 and minimise AE."):
             aid = base.create(q, None, False, no_cache=True)
             base.run(aid)
+            confirm_as_read(base, aid)
             expected[q] = store.get(aid)["outcome_json"]
         errors = []
 
@@ -349,6 +354,7 @@ class BuiltInUnchanged(unittest.TestCase):
                 for q, out in expected.items():
                     aid = base.create(q, None, False, no_cache=True)
                     base.run(aid)
+                    confirm_as_read(base, aid)
                     if store.get(aid)["outcome_json"] != out:
                         errors.append(q)
 
@@ -454,6 +460,20 @@ class Http(unittest.TestCase):
         code, b, _ = self.s.req("GET", f"/api/analyses/{aid}/sweep", token=tok)
         self.assertEqual((code, b["error"]), (409, "NOT_AVAILABLE"))
 
+    def test_a_stream_ends_when_the_dataset_is_gone_before_the_scenarios_are_confirmed(self):
+        ds, tok = self.mine()
+        aid, _, _ = self.s.create("Exclude R080. Lowest OCI.", token=tok, dataset_id=ds["id"])
+        scope = self.s.wait(aid, tok)["scenario_scope"]
+        self.assertEqual(scope["included"], ["R095", "R110", "R140"])
+        self.s.app._byo.clear()
+        self.s.store.x("DELETE FROM datasets")
+        t0 = time.time()
+        body = self.s.req("GET", f"/api/analyses/{aid}/events", token=tok)[1]
+        self.assertIn("stream.end", str(body))
+        self.assertLess(time.time() - t0, 10)
+        code = self.s.req("POST", f"/api/analyses/{aid}/confirm", {"scenario_ids": scope["included"], "token": scope["token"]}, token=tok)[0]
+        self.assertEqual((code, self.s.store.get(aid)["outcome_json"]), (410, None))
+
     def test_other_visitors_cannot_see_or_use_a_dataset(self):
         ds, tok = self.mine()
         aid, _, _ = self.s.create(AMMONIA, token=tok, dataset_id=ds["id"])
@@ -556,7 +576,11 @@ if __name__ == "__main__":
 class OfflineCheck(unittest.TestCase):
     def bundle(self, raw=FOUR, q=AMMONIA):
         from processguard.byo import ask
-        return ask(raw, q, provider=MockProvider())["bundle"]
+        r = ask(raw, q, provider=MockProvider())
+        if r["scenario_scope"]:
+            self.assertEqual((r["outcome"], r["claims"], r["bundle"]), (None, 0, None))      # nothing before the set is confirmed
+            r = ask(raw, q, provider=MockProvider(), confirm=lambda scope: bool(scope["included"]) or scope["available"])
+        return r["bundle"]
 
     def run_check(self, b):
         sys.path.insert(0, str(ROOT / "tools"))
@@ -591,9 +615,12 @@ class OfflineCheck(unittest.TestCase):
             out = Path(d) / "bundle.json"
             env = {k: v for k, v in os.environ.items() if k not in ("HF_TOKEN", "PG_LLM_MODE", "PG_FAULT_INJECTION")}
             with unittest.mock.patch.dict(os.environ, env, clear=True):
-                code = byo.main([str(UPLOADS / "sweep_four_levels.json"), "Compare R080 and R140 on OCI.",
-                                 "--bundle", str(out), "--json"])
-            self.assertEqual(code, 0)
+                args = [str(UPLOADS / "sweep_four_levels.json"), "Compare R080 and R140 on OCI.", "--bundle", str(out), "--json"]
+                self.assertEqual((byo.main(args), out.exists()), (3, False))      # it shows the scenarios and computes nothing
+                self.assertEqual(byo.main([*args, "--scenarios", "R080,S075"]), 2)
+                self.assertEqual((byo.main([*args, "--scenarios", "R080,R140"]), out.exists()), (3, False))   # it only proposes them
+                with unittest.mock.patch.object(byo, "at_a_terminal", lambda: True), unittest.mock.patch("sys.stdin", io.StringIO("yes\n")):
+                    self.assertEqual(byo.main(args), 0)
             self.assertEqual(json.loads(out.read_text())["dataset"]["sha256"],
                              json.loads((UPLOADS.parent / "UPLOADS_SHA256.json").read_text())["sweep_four_levels.json"])
 

@@ -50,7 +50,11 @@ class BuilderAnswer(unittest.TestCase):
         self.assertEqual(orch.clarify(aid, {"form": FORM}), "AWAITING_CLARIFICATION")
         (item,) = clauses.open_items(json.loads(store.get(aid)["interpreted_json"]))
         self.assertEqual(item["text"], "the effluent colour stays clear")
-        self.assertEqual(orch.clarify(aid, {"form": {**FORM, "clauses": {item["id"]: {"action": "exclude"}}}}), "COMPLETED")
+        self.assertEqual(orch.clarify(aid, {"form": {**FORM, "clauses": {item["id"]: {"action": "exclude"}}}}), "VALIDATED")
+        scope = orch.scope(aid)     # words the reader does not know could rule a scenario out: the user picks the scenarios
+        self.assertEqual(scope["included"], [])
+        scope = orch.select_scenarios(aid, scope["available"], scope["token"])
+        self.assertEqual(_m2.confirm(orch, aid, None, scope["included"], scope["token"]), "COMPLETED")
         self.assertIn('"the effluent colour stays clear"', store.get(aid)["final_report_md"])
 
     def test_guards_still_ask_without_a_builder_answer(self):

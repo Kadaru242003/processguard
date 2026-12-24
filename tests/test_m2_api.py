@@ -112,7 +112,9 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(ev[-1]["data"]["state"], "VALIDATED")
         last = ev[-2]["id"]
         self.assertEqual(self.s.req("GET", f"/api/analyses/{aid}/report")[0], 409)  # not ready
-        self.assertEqual(self.s.req("POST", f"/api/analyses/{aid}/confirm", {})[0], 202)
+        me = _m2.sign_in(self.s.base, self.s.app.approvals.key)
+        token = self.s.req("GET", f"/api/analyses/{aid}", None, me)[1]["confirm_token"]
+        self.assertEqual(self.s.req("POST", f"/api/analyses/{aid}/confirm", {"token": token}, me)[0], 202)
         self.s.wait(aid, ("COMPLETED",))
         _, ev2 = self.s.sse(aid, last)
         self.assertGreater(ev2[0]["id"], last)  # resume after Last-Event-ID, no replay
@@ -150,7 +152,7 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(self.s.req("POST", "/api/analyses", {"nope": 1})[0], 400)
         code, r, _ = self.s.req("POST", "/api/analyses", {"text": DEMO_B, "review_before_run": False})
         self.s.wait(r["id"], ("COMPLETED",))
-        self.assertEqual(self.s.req("POST", f"/api/analyses/{r['id']}/confirm", {})[0], 409)
+        self.assertEqual(self.s.req("POST", f"/api/analyses/{r['id']}/confirm", {}, _m2.sign_in(self.s.base, self.s.app.approvals.key))[0], 409)
         self.assertEqual(self.s.req("POST", f"/api/analyses/{r['id']}/clarify", {"answers": {}})[0], 409)
         self.assertEqual(self.s.req("GET", f"/api/analyses/{r['id']}/report?format=xml")[0], 400)
 

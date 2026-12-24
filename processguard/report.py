@@ -60,9 +60,20 @@ FORMAT_MARKER = f"<!-- report-format: {REPORT_FORMAT} -->"
 
 
 _HOW = {"stated": "set as", "restated": "could not be matched to the data as written; you restated it as",
-        "or_choice": "you chose", "goal": "you set the goal to", "scenarios": "you chose the scenarios",
+        "or_choice": "you chose", "goal": "you set the goal to",
+        "summary": "checked only against the modeled summary you chose, which does not establish permit compliance:", "scenarios": "you chose the scenarios",
         "changed_scenarios": "you changed the scenarios to", "changed_goal": "you changed the goal to",
         "changed_configuration": "you changed the configuration to"}
+
+
+def _why_the_mean(req) -> str:
+    """The user chose the mean for these limits, or the question named no other statistic, or some of each."""
+    used = {c.metric for c in req.constraints if c.metric.startswith("fw_mean_")} | \
+        ({req.objective.metric} if req.objective and req.objective.metric.startswith("fw_mean_") else set())
+    chosen = {n.detail.split(" ")[0] for n in req.clauses if n.how == "summary"} & used
+    if not chosen:
+        return "the question named no other statistic."
+    return "you chose it." if chosen == used else "you chose it or the question named no other statistic."
 
 
 def _settled_line(n) -> str:
@@ -132,7 +143,8 @@ def render_report(cat: Catalog, a: AnalysisResult, report_format: str = REPORT_F
         if any(m.startswith("fw_mean_") for m in [c.metric for c in req.constraints] +
                ([req.objective.metric] if req.objective else [])):
             L.append("- Concentration statistic: limits and rankings on an effluent concentration use its flow-weighted "
-                     "mean over the evaluation window, because the question named no other statistic.")
+                     "mean over the evaluation window, because "
+                     + _why_the_mean(req))
         L.append(f"- Evaluation window: [{w['start_d']}, {w['end_d']:.5f}) d, span {w['span_d']:.4f} d")
         L.append("- Scenarios: " + "; ".join(
             f"{s} = {cat.scenario(s)['label']}" + (f" (KLa {cat.scenario(s)['kla']})" if "kla" in cat.scenario(s) else "")

@@ -1,5 +1,5 @@
 import type { CatalogInfo, OpenClause } from '../api'
-import { OP_LABEL } from '../labels'
+import { OP_LABEL, OP_WORDS, metricOption } from '../labels'
 import { cx } from '../ui'
 import { MetricOptions, inputCls, unitOf } from './Builder'
 
@@ -26,6 +26,44 @@ export function clauseAnswer(d: Decisions): { clauses?: Record<string, unknown>;
   return Object.keys(out).length ? { clauses: out } : {}
 }
 
+/**
+ * A concentration limit that names no statistic: pick one stored summary for the limit as written, or leave the part out.
+ * Nothing is preselected. A summary the catalog does not give in g/m3 (the same as mg/L) is not offered.
+ */
+function SummaryChoice({ limit, decision, onChange, catalog }: {
+  limit: NonNullable<OpenClause['limit']>; decision?: Decision; onChange: (d: Decision) => void; catalog: CatalogInfo | null
+}) {
+  const options = limit.options.filter((o) => catalog?.metrics.find((m) => m.id === o)?.unit === 'g/m3')
+  const card = (on: boolean) => cx('grid content-start gap-1 rounded-[var(--radius-control)] border p-3 text-left', on ? 'border-accent bg-accent-soft' : 'border-line-strong hover:border-ink-2')
+  const leftOut = decision?.action === 'exclude'
+  return (
+    <div className="grid min-w-0 gap-2">
+      <p className="text-sm text-ink-2">
+        {options.length ? <>A run passes when it is <b className="num">{OP_WORDS[limit.operator]} {limit.value} {limit.unit}</b>. Check it against:</> : 'This part cannot be checked as written, so it can only be left out here.'}
+      </p>
+      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Stored concentration summary">
+        {options.map((o) => {
+          const label = metricOption(o, catalog?.metrics)
+          const on = decision?.action === 'limit' && decision.metric === o
+          return (
+            <button key={o} type="button" role="radio" aria-checked={on} data-testid={`summary-${o}`} className={card(on)}
+              onClick={() => onChange({ action: 'limit', metric: o, operator: limit.operator, value: String(limit.value) })}>
+              <span className="text-[15px] font-semibold">{label.title}</span>
+              <span className="text-[13px] text-ink-2">{label.body}</span>
+            </button>
+          )
+        })}
+        <button type="button" role="radio" aria-checked={leftOut} data-testid="part-exclude" className={card(leftOut)}
+          onClick={() => onChange({ ...START, action: 'exclude' })}>
+          <span className="text-[15px] font-semibold">Leave it out</span>
+          <span className="text-[13px] text-ink-2">This limit is not checked.</span>
+        </button>
+      </div>
+      <p className="text-sm text-muted">Screening a modeled summary does not establish permit compliance.</p>
+    </div>
+  )
+}
+
 /** One card for each part of the question that is still open. A part closes only by a decision about that part. */
 export function OpenParts({ parts, value, onChange, catalog }: {
   parts: OpenClause[]; value: Decisions; onChange: (d: Decisions) => void; catalog: CatalogInfo | null
@@ -43,7 +81,8 @@ export function OpenParts({ parts, value, onChange, catalog }: {
         return (
           <fieldset key={p.id} className="grid min-w-0 gap-3 rounded-[var(--radius-control)] border border-sens-line p-3" data-testid="open-part" data-clause={p.id}>
             <legend className="px-1 text-[15px] font-medium"><q>{p.text || p.question}</q></legend>
-            <div className="flex flex-wrap gap-2">
+            {p.limit && <SummaryChoice limit={p.limit} decision={value[p.id]} onChange={(next) => onChange({ ...value, [p.id]: next })} catalog={catalog} />}
+            {!p.limit && <div className="flex flex-wrap gap-2">
               {CHOICES.map((c) => (
                 <button
                   key={c.action}
@@ -56,8 +95,8 @@ export function OpenParts({ parts, value, onChange, catalog }: {
                   {c.label}
                 </button>
               ))}
-            </div>
-            {(d.action === 'limit' || d.action === 'goal') && (
+            </div>}
+            {!p.limit && (d.action === 'limit' || d.action === 'goal') && (
               <div className="grid min-w-0 grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_88px_120px_64px]">
                 <select aria-label="Metric for this part" className={cx(inputCls, 'col-span-3 sm:col-span-1')} value={d.metric} onChange={(e) => set({ metric: e.target.value })}>
                   <MetricOptions catalog={catalog} />

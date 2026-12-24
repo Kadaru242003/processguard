@@ -6,6 +6,8 @@ import type { FormRequest } from '../components/Builder'
 import { ClarifyCard } from '../components/Clarify'
 import { ParsedRequest } from '../components/Parsed'
 import { ConstraintMatrix, Explanation, MetricsTable, OutcomeBanner, ProvenanceDrawer, RejectedView, SensitivityPanel, VerificationCard } from '../components/Results'
+import { ScenarioConfirm } from '../components/ScenarioScope'
+import { SignIn } from '../components/SignIn'
 import { SectionNav } from '../components/SectionNav'
 import { SweepScreenCard } from '../components/SweepScreen'
 import { StageRail, TracePanel, stageStatuses } from '../components/Trace'
@@ -105,6 +107,8 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
       listen()
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e))
+      // what this page shows may be out of date, or its sign-in may be gone: show what waits now
+      if (e instanceof ApiError && [401, 403, 409].includes(e.status)) await refresh()
     } finally {
       setBusy(false)
     }
@@ -117,7 +121,8 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
       constraints: r.constraints,
       objective: r.objective?.metric,
       config_id: r.config_id,
-      scenario_ids: r.scenario_ids,
+      // what was shown for confirmation, never the reader's own guess: with none decided, none is chosen in the builder
+      scenario_ids: summary.scenario_scope?.included,
       priority_order: r.priority_order.length ? r.priority_order : undefined,
     }
     sessionStorage.setItem('pg-builder-prefill', JSON.stringify(form))
@@ -140,7 +145,16 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
   if (!summary) return <Skeleton />
 
   const st = summary.state
-  const awaitingReview = st === 'VALIDATED' && summary.review_before_run && !summary.confirmed
+  const scope = st === 'VALIDATED' && !summary.confirmed ? summary.scenario_scope : null
+  const awaitingReview = st === 'VALIDATED' && !summary.confirmed && (summary.review_before_run || !!scope)
+  const signIn = (extra: React.ReactNode) => summary.sign_in_required && (
+    <SignIn busy={busy} error={error} onSignIn={(key) => act(() => api.signIn(key).then(refresh))} extra={extra} />
+  )
+  const edit = !summary.dataset && (
+    <Button variant="secondary" onClick={editInBuilder} disabled={busy} data-testid="edit-request">
+      <PencilSimple size={16} /> Edit in builder
+    </Button>
+  )
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -160,7 +174,7 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
         </div>
       </div>
 
-      <TourBanner id={id} done={TERMINAL.includes(st) || st === 'AWAITING_CLARIFICATION'} nav={nav} />
+      <TourBanner id={id} done={TERMINAL.includes(st) || st === 'AWAITING_CLARIFICATION' || awaitingReview} nav={nav} />
 
       {summary.dataset && (
         <div className="flex gap-3 rounded-[var(--radius-panel)] border border-sens-line bg-sens-soft px-4 py-3 text-[15px] text-ink" data-testid="upload-notice">
@@ -210,21 +224,34 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
           {awaitingReview && (
             <Panel className="enter grid gap-5 border-2 border-accent/40 p-6" data-testid="review">
               <header className="grid gap-1">
-                <h2 className="text-xl font-semibold">Review before run</h2>
-                <p className="text-[15px] text-ink-2">This is exactly what will be computed. Highlighted words show where each value came from. Nothing has run yet.</p>
+                <h2 className="text-xl font-semibold">{scope ? 'Confirm the scenarios and the reading before anything runs' : 'Review before run'}</h2>
+                <p className="text-[15px] text-ink-2">
+                  {scope ? 'Only the scenarios you confirm here are used, and none that is left out can be the answer. ' : 'This is exactly what will be computed. '}
+                  Highlighted words show where each value came from. Nothing has run yet.
+                </p>
               </header>
-              <ParsedRequest text={summary.text} interp={summary.interpreted} request={summary.request} uploaded={Boolean(summary.dataset)} />
-              <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-                <Button onClick={() => act(() => api.confirm(id))} disabled={busy} data-testid="confirm-run">
-                  <Play size={16} weight="fill" /> Run this analysis
-                </Button>
-                {!summary.dataset && (
-                  <Button variant="secondary" onClick={editInBuilder} disabled={busy} data-testid="edit-request">
-                    <PencilSimple size={16} /> Edit in builder
+              <ParsedRequest text={summary.text} interp={summary.interpreted} request={summary.request} scenariosBelow={!!scope} uploaded={Boolean(summary.dataset)} />
+              {scope ? (
+                <ScenarioConfirm
+                  key={scope.token}
+                  scope={scope}
+                  labels={Object.fromEntries((scopeCatalog?.scenarios || []).map((s) => [s.id, s.label]))}
+                  busy={busy}
+                  error={error}
+                  onSelect={(ids) => act(() => api.selectScenarios(id, ids, scope.token).then(refresh))}
+                  onConfirm={() => act(() => api.confirm(id, scope.token, scope))}
+                  signIn={signIn(edit)}
+                  extra={edit}
+                />
+              ) : signIn(edit) || (
+                <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+                  <Button onClick={() => act(() => api.confirm(id, summary.confirm_token))} disabled={busy} data-testid="confirm-run">
+                    <Play size={16} weight="fill" /> Run this analysis
                   </Button>
-                )}
-                {error && <span role="alert" className="text-sm font-medium text-fail">{error}</span>}
-              </div>
+                  {edit}
+                  {error && <span role="alert" className="text-sm font-medium text-fail">{error}</span>}
+                </div>
+              )}
             </Panel>
           )}
 

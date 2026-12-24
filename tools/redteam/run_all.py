@@ -28,7 +28,9 @@ JOBS = {"values": ("values.py", ()), "values_second": ("values_second.py", ()), 
 def run(job, code):
     script, args = JOBS[job]
     env = {k: v for k, v in os.environ.items() if k not in ("HF_TOKEN", "PG_LLM_MODE")} | {"PYTHONDONTWRITEBYTECODE": "1"}
-    r = subprocess.run([sys.executable, str(HERE / script), str(code), *args], capture_output=True, text=True, env=env, cwd=code)
+    # these two run whole analyses: a simulated user confirms the scenarios the script means (offline evaluation only)
+    start = [str(HERE.parents[1] / "evals" / "redteam_user.py")] if script in ("questions.py", "conversations.py") else []
+    r = subprocess.run([sys.executable, *start, str(HERE / script), str(code), *args], capture_output=True, text=True, env=env, cwd=code)
     lines = r.stdout.splitlines()
     if job.startswith("recorded_"):
         lines = lines[:1]

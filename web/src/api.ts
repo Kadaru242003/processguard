@@ -28,7 +28,11 @@ export interface Interpreted {
   clause_ledger?: OpenClause[]
 }
 /** One part of the question that was not read cleanly. Written by the server only; it never leaves the list. */
-export interface OpenClause { id: string; kind: string; text: string; question: string; status: 'open' | 'settled' | 'excluded'; how: string }
+export interface OpenClause {
+  id: string; kind: string; text: string; question: string; status: 'open' | 'settled' | 'excluded'; how: string
+  /** A concentration limit that names no statistic: the stored summaries to choose from, and the limit as written. */
+  limit?: { options: string[]; operator: string; value: number; unit: string }
+}
 export interface ClauseNote { text: string; status: 'settled' | 'excluded' | 'unused'; how: string; detail: string }
 export interface Check { rule: string; status: string; failures: unknown[] | number }
 export interface RequestDict {
@@ -52,8 +56,18 @@ export interface BoundedComparison {
   tied: string[]; missing: string[]; rendered_values?: Record<string, string>; rendered_difference?: string
   claim_refs?: { values: Record<string, string>; ranking: string | null; outcome: string; difference: string | null }
 }
+/** The scenario set to confirm before anything runs. Worked out by the server; `token` belongs to this browser session and to
+ *  this exact set and request. It is null for a browser that is not signed in. */
+export interface ScenarioScope {
+  status: 'clear' | 'chosen' | 'unresolved'; included: string[]; excluded: string[]; unresolved: string[]
+  available: string[]; text: string; token: string | null
+  /** The limits and the goal as they will be computed, in words */
+  reading: string
+}
 export interface Summary {
   id: string; created_at: string; updated_at: string; state: State; mode: string; provider: string; model: string
+  scenario_scope?: ScenarioScope | null
+  confirm_token?: string | null; sign_in_required?: boolean
   review_before_run: boolean; confirmed: boolean; interpreted: Interpreted | null; clarifications: Clarification[]
   validator: { status: string; checks: Check[] } | null; request: RequestDict | null; outcome: Outcome | null
   verification: { status: string; attempt: number; codes: string[]; checks: Check[]; placeholders_checked: number; assertions_checked: number } | null
@@ -118,7 +132,7 @@ export interface Health {
   journal_mode: string; test_label: string | null
   public_demo?: boolean
 }
-export interface Preview { interpreted: Interpreted; validator: { status: string; checks: Check[]; clarifications: Clarification[] }; request: RequestDict | null }
+export interface Preview { interpreted: Interpreted; validator: { status: string; checks: Check[]; clarifications: Clarification[] }; request: RequestDict | null; scenario_scope?: Omit<ScenarioScope, 'token'> | null }
 
 /** The 21-level aeration sweep. The pipeline never reads it; each analysis screens its limits against it (processguard/sweep.py). */
 export interface SweepRow {
@@ -157,8 +171,15 @@ export class ApiError extends Error {
   constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code }
 }
 
+/** The local sign-in of this tab. Session storage is separate for each port, unlike a cookie, so no other local server sees it. */
+const SESSION = 'pg-approver'
+const approver = (): Record<string, string> => {
+  const v = sessionStorage.getItem(SESSION)
+  return v ? { 'X-PG-Approver': v } : {}
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } })
+  const r = await fetch(path, { ...init, headers: { 'Content-Type': 'application/json', ...approver(), ...(init?.headers || {}) } })
   const ct = r.headers.get('Content-Type') || ''
   const body = ct.includes('json') ? await r.json() : await r.text()
   if (!r.ok) throw new ApiError(r.status, (body as { error?: string }).error || 'ERROR', (body as { message?: string }).message || String(body))
@@ -187,7 +208,14 @@ export const api = {
   get: (id: string) => call<Summary>(`/api/analyses/${id}`),
   report: (id: string) => call<Report>(`/api/analyses/${id}/report?format=json`),
   claims: (id: string) => call<{ analysis_id: string; claims: Claim[] }>(`/api/analyses/${id}/claims`),
-  confirm: (id: string, patch?: unknown) => call(`/api/analyses/${id}/confirm`, { method: 'POST', body: JSON.stringify(patch ? { patch } : {}) }),
+  confirm: (id: string, token: string | null | undefined, scope?: ScenarioScope | null) =>
+    call(`/api/analyses/${id}/confirm`, { method: 'POST', body: JSON.stringify(scope ? { scenario_ids: scope.included, token } : { token }) }),
+  /** Local use: signs this tab in with the code printed where ProcessGuard was started. Only then can it confirm. */
+  signIn: (key: string) => call<{ session: string }>('/api/approver', { method: 'POST', body: JSON.stringify({ key }) })
+    .then((r) => sessionStorage.setItem(SESSION, r.session)),
+  /** Another set of scenarios. Nothing runs: the server answers with the new set and a new token to confirm. */
+  selectScenarios: (id: string, scenarioIds: string[], token: string | null) =>
+    call<{ scenario_scope: ScenarioScope }>(`/api/analyses/${id}/scenarios`, { method: 'POST', body: JSON.stringify({ scenario_ids: scenarioIds, token }) }),
   clarify: (id: string, answers: Record<string, unknown>) => call(`/api/analyses/${id}/clarify`, { method: 'POST', body: JSON.stringify({ answers }) }),
   sweep: () => call<Sweep>('/api/sweep'),
   sweepScreen: (id: string) => call<SweepScreen>(`/api/analyses/${id}/sweep`),

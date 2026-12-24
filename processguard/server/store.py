@@ -130,6 +130,10 @@ class Store:
         with self._lock:
             self.conn.execute(sql, args)
 
+    def exclusive(self):
+        """Hold this while a decision is read and written, so two requests cannot both act on the same one."""
+        return self._lock
+
     def close(self):
         with self._lock:
             self.conn.close()

@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 import _m2
+from _m2 import answer  # noqa: E402
 from _support import ROOT, catalog
 from test_m4_adapter import model_out, run
 from test_m4_hf_provider import Base, FakeRouter, interp_obj, ok_interp, timeout
@@ -219,7 +220,7 @@ class MockOrchestration(unittest.TestCase, AssertMixin):
             store, orch = _m2.mem_orch()
             aid = _m2.run_text(orch, BEAT)
             self.assert_asks_no_plan(store, aid)
-            orch.clarify(aid, {"form": {"scenario_ids": chosen, "objective": "OCI"}})
+            answer(orch, aid, {"form": {"scenario_ids": chosen, "objective": "OCI"}})
             self.assertEqual((store.get(aid)["state"], executed(store, aid)), ("COMPLETED", chosen), chosen)
 
     def test_injection_names_do_not_change_the_operative_scope(self):

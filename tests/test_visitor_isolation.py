@@ -77,6 +77,15 @@ class PublicServer:
             time.sleep(0.05)
         raise AssertionError("analysis did not settle")
 
+    def finish(self, aid, token):
+        """wait() for the answer, confirming the scenarios as they are shown when the question names any."""
+        b = self.wait(aid, token)
+        if b["state"] == "VALIDATED" and b["scenario_scope"]:
+            code, r, _ = self.req("POST", f"/api/analyses/{aid}/confirm", {
+                "scenario_ids": b["scenario_scope"]["included"], "token": b["scenario_scope"]["token"]}, token=token)
+            assert code == 202, (code, r)
+        return self.wait(aid, token, ("COMPLETED", "COMPLETED_FALLBACK", "REJECTED_UNSUPPORTED", "FAILED", "AWAITING_CLARIFICATION"))
+
 
 class Base(unittest.TestCase):
     examples = False
@@ -182,8 +191,8 @@ class CrossVisitor(Base):
 
     def test_owner_can_confirm_and_rerun(self):
         aid, _, _ = self.s.create(OTHER, token=self.a, review=True)
-        self.s.wait(aid, self.a, ("VALIDATED",))
-        self.assertEqual(self.s.req("POST", f"/api/analyses/{aid}/confirm", {}, token=self.a)[0], 202)
+        token = self.s.wait(aid, self.a, ("VALIDATED",))["confirm_token"]
+        self.assertEqual(self.s.req("POST", f"/api/analyses/{aid}/confirm", {"token": token}, token=self.a)[0], 202)
         code, b, _ = self.s.req("POST", f"/api/analyses/{aid}/rerun", {}, token=self.a)
         self.assertEqual(code, 202)
         self.assertEqual(self.s.store.get(b["id"])["owner_hash"], token_hash(self.a))

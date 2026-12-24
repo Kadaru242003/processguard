@@ -4,6 +4,9 @@ reader before this sprint and are never rerun or used for tuning.
 
     python3 evals/byo2/dev_check.py --provider mock [--out PATH]
     python3 evals/byo2/dev_check.py --provider hf --live --out PATH      # one paid run, $1 ledger cap
+
+Dec 23: a question that names scenarios is computed only after they are confirmed. evals/simulated_user.py confirms the
+scenarios of the item's written intent and refuses any other set. The frozen runner (run_fresh.py) is unchanged.
 """
 import argparse
 import importlib.util
@@ -18,6 +21,18 @@ ROOT = HERE.parents[1]
 spec = importlib.util.spec_from_file_location("run_fresh", HERE / "run_fresh.py")
 rf = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rf)
+sys.path.insert(0, str(HERE.parent))
+import simulated_user  # noqa: E402
+
+
+def run_item(it, provider, decisions: dict) -> dict:
+    """One item, with the scenarios of its written intent confirmed. An item without an intent expects no answer."""
+    meant = [it["intent"]["scenarios"] or rf.file_ids(it)] if it.get("intent") else []
+    log = []
+    with simulated_user.answering(meant, log):
+        rec = rf.run_one(it, provider)
+    decisions[it["id"]] = rec["confirmation"] = log[0] if log else None
+    return rec
 
 
 def main() -> int:
@@ -46,10 +61,10 @@ def main() -> int:
         ledger = Ledger(a.ledger, deployment_cap_usd=a.cap_usd)
         provider = HFRouterProvider(model_config.CANDIDATES[model_config.SELECTED], ledger, run_tag="byo2-dev")
     items = json.loads((rf.SET / "dev.json").read_text())["items"]
-    runs, scored = [], []
+    runs, scored, decisions = [], [], {}
     for it in items:
         spent0 = ledger.totals()["committed_usd"] if ledger else 0.0
-        rec = rf.run_one(it, provider)
+        rec = run_item(it, provider, decisions)
         rec["cost_usd"] = round((ledger.totals()["committed_usd"] if ledger else 0.0) - spent0, 6)
         s = rf.score(it, rec)
         runs.append(rec)
@@ -57,6 +72,7 @@ def main() -> int:
         flag = "ok " if s["full_ok"] else ("?  " if s["full_ok"] is None else "NO ")
         print(f"{it['id']} {it['expected_behavior']:18} got {s['got']:8} {flag} {'; '.join(s['errors'])[:150]}", flush=True)
     m = rf.aggregate(scored)
+    m["confirmation"] = simulated_user.tally(decisions)
     m["cost_usd"] = round(sum(r["cost_usd"] for r in runs), 6)
     head = __import__("subprocess").run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
                                         text=True).stdout.strip()
@@ -67,7 +83,8 @@ def main() -> int:
     print(f"behavior {m['behavior_correct']}  full(auto) {m['full_correct_auto_only']}  awaiting judgment "
           f"{len(m['awaiting_judgment'])}  false refusal {m['false_refusal_on_answer_items']}  false acceptance "
           f"{m['false_acceptance']}  hard-zero {{{', '.join(f'{k}: {len(v)}' for k, v in m['hard_zero'].items() if v)}}}  "
-          f"per category {json.dumps({k: v['k'] for k, v in m['per_category_behavior'].items()})}  cost {m['cost_usd']}")
+          f"per category {json.dumps({k: v['k'] for k, v in m['per_category_behavior'].items()})}  cost {m['cost_usd']}  "
+          f"confirmation {json.dumps(m['confirmation'])}")
     return 0
 
 

@@ -42,22 +42,26 @@ QUESTIONS = [
 
 def ask(questions=QUESTIONS) -> list[dict]:
     import harness
+    import simulated_user
     from processguard.providers import MockProvider
     from processguard.server.orchestrator import CircuitBreaker, Orchestrator
     from processguard.server.store import Store
     store = Store(":memory:")
-    orch = Orchestrator(store, harness.Catalog.load(), MockProvider(), CircuitBreaker())
+    orch = Orchestrator(store, harness.Catalog.load(), MockProvider(), CircuitBreaker(), approves=simulated_user.KIND)
     out = []
     for label, text in questions:
         aid = orch.create(text, review_before_run=False, no_cache=True)
         orch.run(aid)
+        scope = orch.scope(aid)
+        # a simulated user: these six questions leave no scenario out, so all are confirmed and any other set is refused
+        simulated_user.decide(orch, aid, [list(orch.cat.scenarios)])
         a = store.get(aid)
         interp = json.loads(a["interpreted_json"]) if a["interpreted_json"] else {}
         outcome = json.loads(a["outcome_json"]) if a["outcome_json"] else {}
         rec = {"label": label, "question": text, "state": a["state"], "best": outcome.get("best"),
                "declined": [u.get("code") for u in interp.get("unsupported", [])],
                "asks": [c.get("question") for c in interp.get("clarifications", [])],
-               "numbers": None, "untraced": None}
+               "confirmed_first": scope is not None, "numbers": None, "untraced": None}
         if a["state"] in ("COMPLETED", "COMPLETED_FALLBACK") and a["final_report_md"]:
             n, bad = harness.number_trace(store, aid)
             rec["numbers"], rec["untraced"] = n, bad
@@ -71,6 +75,8 @@ def describe(r: dict) -> str:
         lines.append(f"  answer: {r['best']} is best (chosen by code from the stored results)")
     elif r["state"] in ("COMPLETED", "COMPLETED_FALLBACK"):
         lines.append("  answer: nothing ranked; the report shows the stored comparison and lists what it could not answer")
+    if r["confirmed_first"]:
+        lines.append("  the question names a scenario, so nothing ran until this script's simulated user had confirmed all of them")
     if r["declined"]:
         lines.append(f"  declined, with a reason: {', '.join(r['declined'])}")
     for q in r["asks"]:

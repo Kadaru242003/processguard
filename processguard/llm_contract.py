@@ -633,7 +633,8 @@ def adapt_interpretation(obj: dict, text: str, model_label: str = "model") -> di
 
     out["provenance"] = {"source": model_label, "contract": CONTRACT_VERSION, "items": items,
                          "deterministic_checks": checks, "failures": failures}
-    return out
+    from . import concentration
+    return concentration.hold(out, text)
 
 
 def explanation_from_model(obj: dict) -> dict:

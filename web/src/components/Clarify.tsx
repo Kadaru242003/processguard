@@ -1,7 +1,7 @@
 import { HandPalm } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { CatalogInfo, Clarification, Interpreted } from '../api'
-import { ENERGY_OPTION_HELP, OP_LABEL, metricLabel } from '../labels'
+import { METRIC_GROUPS, OP_LABEL, metricLabel, metricOption } from '../labels'
 import { Builder, type FormRequest } from './Builder'
 import { Button, Panel, cx } from '../ui'
 import { OpenParts, clauseAnswer, type Decisions } from './OpenParts'
@@ -10,7 +10,8 @@ import { OpenParts, clauseAnswer, type Decisions } from './OpenParts'
 /**
  * Builder start values for a form question: keep what was read cleanly (objective, configuration,
  * scenarios, priority and any limit outside a question) and leave out every limit the question is
- * about, so a held-back limit is never pre-filled.
+ * about, so a held-back limit is never pre-filled. A limit on a metric the builder has no choice for (a concentration)
+ * is left out too: the server keeps it, and the builder would show it as another metric in days.
  */
 export function builderStart(interp: Interpreted | null | undefined, clarifications: Clarification[]): Partial<FormRequest> | undefined {
   if (!interp) return undefined
@@ -20,7 +21,7 @@ export function builderStart(interp: Interpreted | null | undefined, clarificati
     return !s || spans.some((q) => q.includes(s) || s.includes(q))
   }
   return {
-    constraints: interp.constraints.filter((c) => !held(c.source_span)).map((c) => ({ metric: c.metric, operator: c.operator, value: c.value })),
+    constraints: interp.constraints.filter((c) => !held(c.source_span) && METRIC_GROUPS.some((g) => g.ids.includes(c.metric))).map((c) => ({ metric: c.metric, operator: c.operator, value: c.value })),
     objective: interp.objective?.metric || undefined,
     config_id: interp.config_id || undefined,
     scenario_ids: interp.scenario_ids || undefined,
@@ -39,6 +40,7 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
   const formQs = clarifications.filter((c) => c.field === 'form')
   const open = (interpreted?.clause_ledger || []).filter((c) => c.status === 'open')
   const scenarioOpen = open.some((c) => c.kind === 'scenarios' || c.kind === 'scenario_id')
+  const namesScenario = !!interpreted?.scenario_ids || (catalog?.scenarios || []).some((s) => text.toUpperCase().includes(s.id.toUpperCase()))
   const parts = open.filter((c) => c.kind !== 'scenarios' && c.kind !== 'scenario_id')
   const submitForm = (f: FormRequest) => {
     const { clauses, error: e } = clauseAnswer(Object.fromEntries(Object.entries(decisions).filter(([id]) => parts.some((p) => p.id === id))))
@@ -53,8 +55,8 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
       <header className="flex items-start gap-3">
         <HandPalm size={28} weight="fill" className="shrink-0 text-sens" />
         <div className="grid gap-1">
-          <h2 className="text-xl font-semibold">A question before anything runs</h2>
-          <p className="text-[15px] text-ink-2">Part of your request has more than one valid reading. ProcessGuard does not pick one for you.</p>
+          <h2 className="text-xl font-semibold">Your request needs a decision before anything runs</h2>
+          <p className="text-[15px] text-ink-2">Part of it can be read in more than one way, is missing a detail, or sets a condition the stored results cannot check. ProcessGuard does not guess and does not drop it.</p>
         </div>
       </header>
 
@@ -80,7 +82,7 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
             ) : (
               <div className="grid gap-2 sm:grid-cols-3" role="radiogroup">
                 {c.options.map((o) => {
-                  const help = ENERGY_OPTION_HELP[o]
+                  const label = metricOption(o, catalog?.metrics)
                   const on = answers[idx] === o
                   return (
                     <button
@@ -94,8 +96,8 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
                         on ? 'border-accent bg-accent-soft' : 'border-line-strong hover:border-ink-2',
                       )}
                     >
-                      <span className="text-[15px] font-semibold">{help?.title || metricLabel(o)}</span>
-                      <span className="text-[13px] text-ink-2">{help?.body || <span className="num">{o}</span>}</span>
+                      <span className="text-[15px] font-semibold">{label.title}</span>
+                      {label.body && <span className="text-[13px] text-ink-2">{label.body}</span>}
                     </button>
                   )
                 })}
@@ -117,7 +119,7 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
           {formQs.map((c, i) => <p key={i} className="text-[15px] font-semibold">{c.question}</p>)}
           <OpenParts parts={parts} value={decisions} onChange={setDecisions} catalog={catalog} />
           <p className="text-sm text-muted">Limits, goal and scenarios for the rest of the request are below. Your original words stay attached to this analysis: <q>{text}</q></p>
-          <Builder catalog={catalog} initial={builderStart(interpreted, clarifications)} submitLabel="Use these limits" busy={busy} onSubmit={submitForm} confirmScenarios={scenarioOpen} />
+          <Builder catalog={catalog} initial={builderStart(interpreted, clarifications)} submitLabel="Use these limits" busy={busy} onSubmit={submitForm} confirmScenarios={scenarioOpen} scenariosLater={!scenarioOpen && namesScenario} />
           {partError && <span role="alert" className="text-sm font-medium text-fail">{partError}</span>}
           {error && <span role="alert" className="text-sm font-medium text-fail">{error}</span>}
         </div>

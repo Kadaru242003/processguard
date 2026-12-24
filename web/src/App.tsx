@@ -71,6 +71,15 @@ export default function App() {
     api.catalog().then(setCatalog).catch(() => setApiDown(true))
   }, [])
 
+  // the link printed where a local server was started carries the sign-in code; it is taken out of the address at once
+  const [signedIn, setSignedIn] = useState(0)
+  useEffect(() => {
+    const key = window.location.hash.match(/^#approve=([\w-]+)$/)?.[1]
+    if (!key) return
+    window.history.replaceState({}, '', window.location.pathname + window.location.search)
+    api.signIn(key).then(() => setSignedIn((n) => n + 1)).catch(() => undefined)   // the page asks for the code when it is needed
+  }, [])
+
   const m = path.match(/^\/a\/(an_[0-9a-f]{16})$/)
   return (
     <div className="min-h-[100dvh]">
@@ -89,7 +98,7 @@ export default function App() {
       )}
       <main className="mx-auto max-w-[1400px] px-4 pb-16 sm:px-6">
         {m ? (
-          <AnalysisPage key={m[1]} id={m[1]} catalog={catalog} nav={nav} />
+          <AnalysisPage key={`${m[1]}-${signedIn}`} id={m[1]} catalog={catalog} nav={nav} />
         ) : path === '/history' ? (
           <HistoryPage nav={nav} health={health} />
         ) : path === '/tour' ? (

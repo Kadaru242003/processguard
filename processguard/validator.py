@@ -12,10 +12,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 
-from . import clauses, completeness, dataset_context, direction, question
+from . import clauses, completeness, concentration, dataset_context, direction, question
 from .catalog import DEFAULT_CONFIG, Catalog, UnsupportedConfigError, UnsupportedScenarioError
 from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instruction_spans, named_scenarios,
-                        operative_scenarios, selected_scenarios, trusted_unsupported_spans, unclear_exclusions)
+                        operative_scenarios, selected_scenarios, trusted_unsupported_spans, unclear_exclusions,
+                        continued_exclusions, unexplained_names)
 from .metrics import METRICS, UnsupportedMetricError
 from .numbers import values_in
 from .statistics import disclosure, find_mentions, mentions_near
@@ -45,6 +46,16 @@ class ValidatorReport:
 
     def to_dict(self) -> dict:
         return {"status": self.status, "checks": self.checks, "clarifications": self.clarifications}
+
+
+#: words of a goal that ask for the high end
+_HIGH_GOAL = re.compile(r"(?<!\bbest to )(?<!\blowest to )\b(?:high(?:er|est)|larg(?:er|est)|great(?:er|est)|bigg(?:er|est)|long(?:er|est)|worse|worst|maximum|maximal|maximi[sz]\w*|"
+                        r"mo(?:re|st)(?!\s+(?:[\w-]+\s+){0,2}efficient))\b", re.I)
+_HIGH_ORDER = re.compile(r"\bdescending\b|\bhigh to low\b|\b(?:lowest|best|smallest) last\b|\bmax(?:imum)? first\b|\bleast (?:good|favou?rable|efficient|economical)\b|"
+                         r"\btop (?:OCI|EQI|energy|aeration|operating|effluent)\b", re.I)
+#: the same anywhere in the question, unless the word belongs to a limit ("or higher", "higher than 5", "at most 5")
+_HIGH_ANYWHERE = re.compile(r"(?<!\bbest to )(?<!\blowest to )(?<!\bor )(?<!\bno )(?<!\bnot )(?<!\bany )\b(?:(?:higher|larger|greater|bigger|longer|worse)(?!\s+than\b)|highest|largest|greatest|biggest|longest|worst|maximi[sz]\w*|"
+                            r"mo(?:re|st)\s+(?=(?:[\w-]+\s+){0,2}(?:energy|electricity|power|OCI|EQI|violations?|violation days)\b(?![- ]efficient)))\b", re.I)
 
 
 def _check(rule: str, failures: list[dict]) -> dict:
@@ -125,6 +136,8 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
 
     # Dec 21 (intent): a limit whose number belongs to a part of the question that names no quantity here is not applied
     # to a quantity from another part; the part is asked about, on every interpretation path
+    interp.update(concentration.hold(interp, text))     # a concentration that names no statistic is asked about
+    cons, clar = interp.get("constraints") or [], list(interp.get("clarifications") or [])
     cons, misread = clauses.split_misread(cons, text)
     goal = clauses.misread_goal(obj, text)
     if goal:
@@ -258,6 +271,14 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                      "pending": {"kind": "objective"}})
         f8.append({"code": "UNQUALIFIED_ENERGY_TERM", "message": obj.get("source_span", "")})
         obj = None
+    # "highest OCI with violations under 60 days": the ranking names the lowest, so beside a limit the goal is asked about
+    if obj and kept8 and obj.get("origin", "text") == "text" and METRICS[obj["metric"]].direction == "lower" and (
+            _HIGH_GOAL.search(obj.get("source_span") or "") or _HIGH_ANYWHERE.search(text) or _HIGH_ORDER.search(text)):
+        clar.append({"field": "objective", "question": f'"{obj["source_span"]}" asks for the highest value. Rankings name the lowest, which is the '
+                     "best here. Which quantity should be ranked (lowest is best)?", "options": list(ENERGY_OPTIONS) if obj["metric"] in ENERGY_COST_METRICS
+                     else [obj["metric"]], "source_span": obj["source_span"], "pending": {"kind": "objective"}})
+        f8.append({"code": "HIGHEST_WITH_A_LIMIT", "message": obj["source_span"]})
+        obj = None
     checks.append(_check("R8", f8))
 
     # R4 / R5 ranges and catalog membership (delegated to the M1 request validation)
@@ -292,6 +313,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     would_run = bool(kept8 or obj or interp.get("comparison_requested") or not unsupported)
     trusted = trusted_unsupported_spans(text, [u.get("source_span", "") for u in unsupported])
     if would_run and sel.get("scenario_ids") != "form":
+        after = continued_exclusions(text)
         named = selected_scenarios(text, trusted)
         if named:
             asked = set(named)
@@ -307,12 +329,17 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
                             "message": f"named {sorted(asked)}, would run {sorted(will_run)}"})
         # Dec 22: a scenario the user left out is never run, and one that may have been left out is asked about
         ran = set(interp.get("scenario_ids") or cat.scenarios)
-        kept_in = sorted(ran & excluded_scenarios(text)) or \
-            ([s for s in unclear_exclusions(text) if s in ran] if not named else [])
+        kept_in = sorted(ran & excluded_scenarios(text)) or sorted(after) or \
+            ([s for s in unclear_exclusions(text) if s in ran] if not named else []) or \
+            [s for s in unexplained_names(text, not named and not interp.get("scenario_ids")) if s in ran]
         if kept_in and not any((c.get("pending") or {}).get("kind") == "scenarios" for c in clar):
             clar.append({"field": "form", "options": [], "source_span": "",
-                         "question": f"The question may leave out {', '.join(kept_in)}. Please confirm which scenarios to use in "
-                                     "the structured builder.",
+                         "question": (f"The question names {', '.join(kept_in)} without saying whether to "
+                                      "leave out or to use " + ("it" if len(kept_in) == 1 else "them") + ". Please choose the scenarios to "
+                                      "use in the structured builder." + (f" The question also leaves out {', '.join(sorted(excluded_scenarios(text)))}."
+                                                                         if excluded_scenarios(text) else "") if kept_in == sorted(after) else
+                                      f"The question may leave out {', '.join(kept_in)}. Please confirm which scenarios to use in "
+                                      "the structured builder."),
                          "pending": {"kind": "scenarios", "named": kept_in, "would_run": sorted(ran)}})
             f10.append({"code": "EXCLUDED_SCENARIO_KEPT", "message": ", ".join(kept_in)})
         # Review 4 invariant: never silently run a strict subset of the scenarios the user explicitly named in the
@@ -362,7 +389,8 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
         if not any(u["source_span"] == (x.get("source_span") or "") and x.get("_src") == u.get("_src")
                    for x in unsupported):
             unsupported.append(u)
-    pol = completeness.classify(unsupported, text, reading_ok)
+    asked_at = concentration.asked_ranges(interp, clar, text)
+    pol = completeness.classify(unsupported, text, reading_ok, asked_at)
     # a bare comparison computes something only when the question itself asks for one (the fixed grammar finds a
     # comparison in its words) or names two or more scenarios the data holds; a reader's comparison flag alone on
     # "Is T125 safe?" does not turn a side question into an answer
@@ -382,7 +410,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
         if g_unsup:
             unsupported.extend(u for u in g_unsup if not any(u["source_span"] == x.get("source_span")
                                                               for x in unsupported))
-            pol = completeness.classify(unsupported, text, reading_ok)
+            pol = completeness.classify(unsupported, text, reading_ok, asked_at)
             computes = False
         else:
             guard_ask.append({"field": "form", "options": [], "source_span": "",
@@ -649,6 +677,8 @@ def _r11_statistics(text, kept, obj, unsupported, clar):
         if m in used:
             continue
         held = m.metric() and m.metric() in METRICS and dataset_context.has_metric(m.metric())
+        if held and m.is_limit and any((q.get("at") or [0, 0])[0] < m.end and m.start < (q.get("at") or [0, 0])[1] for q in clar):
+            continue        # the question about that limit already names this statistic
         if held and m.is_limit:
             clar.append({"field": "form", "options": [], "source_span": m.phrase,
                          "question": f'The limit on "{m.phrase}" was not read. Please confirm it in the structured '

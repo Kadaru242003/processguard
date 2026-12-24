@@ -14,6 +14,7 @@ import urllib.request
 from pathlib import Path
 
 import _m2  # noqa: F401
+from _m2 import answer, confirm_as_read  # noqa: E402
 from _support import catalog
 from test_byo_upload import AMMONIA, FIVE, FOUR, ROOT, Http, build, doc, enc, run_upload
 from test_visitor_isolation import ORIGIN, PublicServer
@@ -78,7 +79,7 @@ class Isolation(unittest.TestCase):
                 code, r, h = self.s.req("POST", "/api/analyses", body, token=tok)
                 assert code == 202, (code, r)
                 t = tok or h["Set-Cookie"].split(";")[0].split("=", 1)[1]
-                results.append((ds, self.s.wait(r["id"], t, DONE), t))
+                results.append((ds, self.s.finish(r["id"], t), t))
             except Exception as e:  # noqa: BLE001
                 errors.append(repr(e))
 
@@ -300,9 +301,10 @@ class Units(unittest.TestCase):
         from processguard.server.orchestrator import Orchestrator
         from processguard.server.store import Store
         store = Store(":memory:")
-        o = Orchestrator(store, catalog())
+        o = Orchestrator(store, catalog(), approves=_m2.simulated_user.KIND)
         aid = o.create(AMMONIA, None, False, no_cache=True)
         o.run(aid)
+        confirm_as_read(o, aid)
         res = o._analysis(aid)
         f = Verifier(res.claims, res.outcome, res.request, catalog()).v9(None, [], "S125 meets the BSM2 limit.")
         self.assertEqual(f, [])

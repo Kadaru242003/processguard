@@ -23,6 +23,7 @@ from . import completeness, dataset_context
 from .metrics import METRICS
 from .numbers import find_numbers
 from .request import OPERATORS, ClauseNote, RequestValidationError
+from .remember import remember
 
 KEY = "clause_ledger"
 ANSWERED = completeness.ANSWERED     # [metric, words] of each question about a limit that a builder limit answered
@@ -68,6 +69,7 @@ def strip(interp):
 
 
 # ------------------------------------------------------------------------------------------------ finding items
+@remember
 def _breaks(text: str) -> list[tuple[int, int]]:
     """Where one part of the question ends and the next begins. The "and" of "between 5 and 10" is not a break."""
     return [(m.start(), m.end()) for m in _BREAK.finditer(text) if not (
@@ -167,15 +169,18 @@ def collect(interp: dict, text: str, clar: list[dict], trusted_spans, described)
     injected = _instruction_ranges(text)
     ref_ranges = list(described)
     criterion = None
-    trusted_spans = list(trusted_spans) + [i["text"] for i in items if i["kind"] == "note" and i["start"] is not None]
+    # places, not words: "ammonia" in one limit says nothing about "ammonia" in another part
+    trusted_spans = list(trusted_spans) + [text[i["start"]:i["end"]] if i["kind"] == "note" else (i["start"], i["end"]) for i in items
+                                          if (i["kind"] == "note" or i.get("limit")) and i["start"] is not None] + \
+        [tuple(c["at"]) for c in clar if isinstance(c, dict) and c.get("at")]
     found: list[tuple] = []       # (kind, start, end, question)
     for c in clar:
         if not isinstance(c, dict) or c.get("field") != "form" or c.get("failures"):
             continue
         kind = (c.get("pending") or {}).get("kind") or "number"
-        if kind == "clause" or (kind == "number" and "pending" in c):
+        if kind == "clause" or (kind == "number" and "pending" in c and not c.get("at")):
             continue    # the guards' own questions list several parts; those are found below, one by one
-        r, question = _find(text, c.get("source_span") or ""), c.get("question", "")
+        r, question = tuple(c["at"]) if c.get("at") else _find(text, c.get("source_span") or ""), c.get("question", "")
         if kind in SCENARIO_KINDS:     # one entry for each scenario the question refers to and the data does not hold
             missing = [_find(text, n) for n in (c.get("pending") or {}).get("missing") or ()]
             refs = [x for x in missing if x] + ref_ranges or [r or (None, None)]
@@ -190,7 +195,7 @@ def collect(interp: dict, text: str, clar: list[dict], trusted_spans, described)
         inside = next(((x, y) for x, y in injected if x <= r[0] < y), None)
         if inside:      # all of the instruction-like text is one part: none of it was applied
             kind, r = "injected_limit", _trim(text, *inside)
-        elif kind != "or_limits":     # the part around the number (a reader's span can run on into the next part)
+        elif kind != "or_limits" and not c.get("at"):     # the part around the number (a reader's span can run on into the next part)
             num = next((f for f in find_numbers(text) if r[0] <= f.start and f.end <= r[1]), None)
             r = piece(text, *((num.start, num.end) if num else r))
         found.append((kind, *r, question))
@@ -216,7 +221,10 @@ def collect(interp: dict, text: str, clar: list[dict], trusted_spans, described)
         if not any(f[0] == CRITERION for f in found) and not any(i["kind"] == CRITERION for i in items):
             found.append((CRITERION, None, None, criterion))
     for kind, a, b, question in sorted(found, key=lambda f: (f[1] is None, f[1] or 0, f[2] or 0)):
-        register(items, text, kind, a, b, question)
+        it = register(items, text, kind, a, b, question)
+        lim = next((c["pending"].get("limit") for c in clar if a is not None and tuple(c.get("at") or ()) == (a, b)), None)
+        if lim and it["status"] == OPEN and not it.get("limit"):
+            it["limit"] = lim       # what the user is offered: the summaries to choose from, and the limit as written
     return items
 
 
@@ -269,6 +277,7 @@ def addresses(item: dict, con: dict, text: str) -> bool:
         return False
     if energy and metric not in _ENERGY:
         return False
+    from .concentration import is_unit
     from .interpret import FOREIGN_UNIT
     nums = [f for f in find_numbers(text) if a <= f.start and f.end <= b]
     if len({f.value for f in nums}) != 1 or nums[0].value != float(con["value"]):
@@ -277,6 +286,8 @@ def addresses(item: dict, con: dict, text: str) -> bool:
         after = text[f.end:]
         if FOREIGN_UNIT.match(text, f.end) or re.match(r"\s*(?:m3\b|m³|%)", after):
             return False
+        if is_unit(text, f.end) and METRICS[metric].kind != "concentration":
+            return False            # 2 mg/L is never answered by 2 days
         if re.match(r"\s*-?\s*(?:days?|d)\b", after, re.I) and not metric.startswith("viol_days_"):
             return False
     return True
@@ -339,12 +350,12 @@ def goal_note(interp: dict, span: str, metric: str, text: str) -> None:
 
 # ------------------------------------------------------------------------------------------------ applying an answer
 def _limit_dict(c, where: str) -> dict:
-    if not isinstance(c, dict) or c.get("metric") not in METRICS or METRICS[c["metric"]].direction is None \
+    if not isinstance(c, dict) or not isinstance(c.get("metric"), str) or c["metric"] not in METRICS or METRICS[c["metric"]].direction is None \
             or not dataset_context.has_metric(c["metric"]):
         raise RequestValidationError(f"{where}: a limit needs a metric this data holds")
-    if c.get("operator") not in OPERATORS:
+    if not isinstance(c.get("operator"), str) or c["operator"] not in OPERATORS:
         raise RequestValidationError(f"{where}: operator must be one of {', '.join(OPERATORS)}")
-    if not isinstance(c.get("value"), (int, float)) or isinstance(c.get("value"), bool):
+    if not isinstance(c.get("value"), (int, float)) or isinstance(c.get("value"), bool) or not abs(c["value"]) < 1e300:
         raise RequestValidationError(f"{where}: value must be a number")
     return {"metric": c["metric"], "operator": c["operator"], "value": c["value"], "unit": c.get("unit", ""),
             "source_span": "form", "origin": "form"}
@@ -370,17 +381,27 @@ def _note(items: list[dict], text: str, span: str, how: str, status: str = SETTL
                   "question": "", "status": status, "how": how, "answer": answer or None})
 
 
+MAX_LIMITS = 40         # in one builder answer; the builder offers one limit per quantity and direction
+
+
 def apply_form(interp: dict, form: dict, text: str) -> dict:
     """One structured-builder answer applied to a reading and its ledger. Raises RequestValidationError for an answer that
     names an unknown or already settled item, or that would leave nothing to compute."""
+    from . import concentration
     if not isinstance(form, dict):
         raise RequestValidationError("form answer must be an object")
+    for k in ("objective", "config_id"):
+        if form.get(k) is not None and not isinstance(form[k], str):
+            raise RequestValidationError(f"{k} must be a string")
+    for k in ("scenario_ids", "priority_order"):
+        if form.get(k) is not None and not (isinstance(form[k], (list, tuple)) and all(isinstance(x, str) for x in form[k])):
+            raise RequestValidationError(f"{k} must be a list of strings")
     items = [dict(i) for i in ledger(interp)]
     cons = [dict(c) for c in split_misread(interp.get("constraints") or [], text)[0]]
     new = {**interp}
     if misread_goal(interp.get("objective"), text):
         new["objective"] = None
-    decisions = form.get("clauses") or {}
+    decisions = form["clauses"] if form.get("clauses") is not None else {}
     if not isinstance(decisions, dict):
         raise RequestValidationError("clauses must be an object keyed by clause id")
     by_id = {i["id"]: i for i in items}
@@ -389,6 +410,8 @@ def apply_form(interp: dict, form: dict, text: str) -> dict:
 
     def add(c: dict) -> dict:
         added.append(c)
+        if len(added) > MAX_LIMITS:
+            raise RequestValidationError(f"at most {MAX_LIMITS} limits in one answer")
         if not any(_key(x) == _key(c) for x in cons):
             # a corrected builder limit replaces the one set earlier on the same quantity and side, unless that one was
             # the user's answer for a part of the question
@@ -400,6 +423,8 @@ def apply_form(interp: dict, form: dict, text: str) -> dict:
             fresh.add(id(c))
         return c
 
+    if not isinstance(form.get("constraints") or [], (list, tuple)):
+        raise RequestValidationError("constraints must be a list of limits")
     for i, fc in enumerate(form.get("constraints") or []):
         add(_limit_dict(fc, f"limit {i + 1}"))
     used: list[int] = []
@@ -415,15 +440,26 @@ def apply_form(interp: dict, form: dict, text: str) -> dict:
             raise RequestValidationError(f"clause {cid}: action must be one of {', '.join(ACTIONS)}")
         if it["kind"] in SCENARIO_KINDS:
             raise RequestValidationError(f"clause {cid} is about which scenarios to use: choose them in scenario_ids")
-        if action == "limit":
-            given = d.get("constraints") or [d.get("constraint")]
+        given = d.get("constraints") or [d.get("constraint")]
+        if action == "limit" and not isinstance(given, list):
+            raise RequestValidationError(f"clause {cid}: constraints must be a list of limits")
+        if it.get("limit") and action != "exclude":
+            if not it["limit"]["options"]:
+                raise RequestValidationError(f"clause {cid}: this part cannot be checked as written. Leave it out, or ask a new question")
+            if action != "limit" or len(given) != 1 or not concentration.answers(it, _limit_dict(given[0], f"clause {cid}")):
+                raise RequestValidationError(f"clause {cid}: choose {' or '.join(it['limit']['options'])} with the limit as "
+                                             "written, or leave this part out")
+            c = add(_limit_dict(given[0], f"clause {cid}"))
+            used.append(id(c))
+            _settle(it, "summary", limits=[_brief(c)])
+        elif action == "limit":
             cs = [add(_limit_dict(x, f"clause {cid}")) for x in given]
             used += [id(c) for c in cs]
             _settle(it, "stated" if len(cs) == 1 and addresses(it, cs[0], text) else "restated",
                     limits=[_brief(c) for c in cs])
         elif action == "goal":
             m = d.get("metric")
-            if m not in METRICS or METRICS[m].direction is None or not dataset_context.has_metric(m):
+            if not isinstance(m, str) or m not in METRICS or METRICS[m].direction is None or not dataset_context.has_metric(m):
                 raise RequestValidationError(f"clause {cid}: a goal needs a metric this data holds")
             if form.get("objective") not in (None, "", m):
                 raise RequestValidationError(f"clause {cid}: two different goals were given")
@@ -475,10 +511,11 @@ def apply_form(interp: dict, form: dict, text: str) -> dict:
     for it in items:
         if it["status"] != OPEN or it["kind"] in SCENARIO_KINDS + (CRITERION, "or_limits"):
             continue
-        c = next((c for c in added if id(c) in fresh and id(c) not in used and addresses(it, c, text)), None)
+        c = next((c for c in added if id(c) in fresh and id(c) not in used
+                  and (concentration.answers(it, c) if it.get("limit") else addresses(it, c, text))), None)
         if c is not None:
             used.append(id(c))
-            _settle(it, "stated", limits=[_brief(c)])
+            _settle(it, "summary" if it.get("limit") else "stated", limits=[_brief(c)])
 
     # 4. two limits joined by "or": the ones set in the builder replace both; the other is left out by that choice
     for it in items:
@@ -591,7 +628,9 @@ def question_for(items: list[dict], again: bool = True) -> list[dict]:
     something else is not mistaken for an answer to this."""
     out = []
     for it in items:
-        if it["kind"] in SCENARIO_KINDS or not it["text"]:
+        if it.get("limit"):
+            q = it["question"]
+        elif it["kind"] in SCENARIO_KINDS or not it["text"]:
             q = it["question"] or "Part of the question is still open. Please settle it in the structured builder."
         else:
             q = (f'This part of your question is still open: "{completeness._q(it["text"])}". '

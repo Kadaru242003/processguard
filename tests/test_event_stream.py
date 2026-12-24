@@ -6,6 +6,7 @@ import threading
 import time
 import unittest
 
+import _m2
 from test_m2_api import Server
 
 
@@ -39,13 +40,23 @@ class EventStream(unittest.TestCase):
         self.s.app.pool = SlowWorkers(self.s.app.pool, before=0.6)
         code = self.s.req("POST", f"/api/analyses/{aid}/clarify", {"answers": {"form": {"clauses": {item: {"action": "exclude"}}}}})[0]
         self.assertEqual(code, 202)
+        ev = self.s.sse(aid, ev[-2]["id"])[1]       # words the reader does not know: the scenarios are the user's to pick
+        self.assertEqual(self.last_state(ev), "VALIDATED")
+        me = _m2.sign_in(self.s.base, self.s.app.approvals.key)
+        scope = self.s.req("GET", f"/api/analyses/{aid}", None, me)[1]["scenario_scope"]
+        code, r = self.s.req("POST", f"/api/analyses/{aid}/scenarios", {"scenario_ids": scope["available"], "token": scope["token"]}, me)[:2]
+        self.assertEqual(code, 200)
+        scope = r["scenario_scope"]
+        self.assertEqual(self.s.req("POST", f"/api/analyses/{aid}/confirm", {"scenario_ids": scope["included"], "token": scope["token"]}, me)[0], 202)
         self.assertEqual(self.last_state(self.s.sse(aid, ev[-2]["id"])[1]), "COMPLETED")
 
     def test_a_stream_opened_right_after_a_confirmation_follows_it_too(self):
         aid, ev = self.ask("Lowest OCI?", review_before_run=True)
         self.assertEqual(self.last_state(ev), "VALIDATED")
         self.s.app.pool = SlowWorkers(self.s.app.pool, before=0.6)
-        self.assertEqual(self.s.req("POST", f"/api/analyses/{aid}/confirm", {})[0], 202)
+        me = _m2.sign_in(self.s.base, self.s.app.approvals.key)
+        token = self.s.req("GET", f"/api/analyses/{aid}", None, me)[1]["confirm_token"]
+        self.assertEqual(self.s.req("POST", f"/api/analyses/{aid}/confirm", {"token": token}, me)[0], 202)
         self.assertEqual(self.last_state(self.s.sse(aid, ev[-2]["id"])[1]), "COMPLETED")
 
     def test_no_event_is_written_after_the_stream_has_ended(self):

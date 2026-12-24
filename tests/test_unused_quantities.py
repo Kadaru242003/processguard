@@ -62,6 +62,7 @@ class Base(unittest.TestCase):
     def ask(self, text):
         aid = self.o.create(text, review_before_run=False)
         self.o.run(aid)
+        _m2.confirm_as_read(self.o, aid)
         return aid, self.st.get(aid)
 
 
@@ -103,7 +104,7 @@ class UnusedQuantities(Base):
     def settle(self, form):
         aid, a = self.ask("Ammonia violations under a month, lowest aeration energy")
         item = json.loads(a["interpreted_json"])["clause_ledger"][0]["id"]
-        self.o.clarify(aid, {"form": {"clauses": {item: form}}})
+        _m2.answer(self.o, aid, {"form": {"clauses": {item: form}}})
         return self.st.get(aid)
 
     def test_the_user_can_give_the_number(self):
@@ -175,11 +176,11 @@ class EveryMention(Base):
         aid, a = self.ask(SAME_QUANTITY_ASKED[0][0])
         week, days = json.loads(a["interpreted_json"])["clause_ledger"]
         limit = {"metric": "viol_days_SNH", "operator": "<=", "value": 35}
-        self.o.clarify(aid, {"form": {"clauses": {days["id"]: {"action": "limit", "constraint": limit}}}})
+        _m2.answer(self.o, aid, {"form": {"clauses": {days["id"]: {"action": "limit", "constraint": limit}}}})
         a = self.st.get(aid)
         self.assertEqual((a["state"], a["outcome_json"]), ("AWAITING_CLARIFICATION", None))
         self.assertEqual([i["text"] for i in json.loads(a["interpreted_json"])["clause_ledger"] if i["status"] == "open"], [week["text"]])
-        self.o.clarify(aid, {"form": {"clauses": {week["id"]: {"action": "exclude"}}}})
+        _m2.answer(self.o, aid, {"form": {"clauses": {week["id"]: {"action": "exclude"}}}})
         a = self.st.get(aid)
         self.assertEqual((a["state"], json.loads(a["outcome_json"])["best"]), ("COMPLETED", "S100"))
         self.assertIn(week["text"], a["final_report_md"])

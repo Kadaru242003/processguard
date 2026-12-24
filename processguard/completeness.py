@@ -208,12 +208,19 @@ def _covered_ranges(text: str, interp: dict, extra_spans=()) -> list[tuple[int, 
             if isinstance(u, dict):
                 spans.append(u.get("source_span", ""))
     for sp in spans:
+        if isinstance(sp, tuple):       # a place, not words
+            rng.append(sp)
+            continue
         sp = (sp or "").strip()
         if len(sp) < 2:
             continue
         for m in re.finditer(re.escape(sp), t):
             rng.append((m.start(), m.end()))
-    return rng
+    # "drop any run where ammonia violations exceed 30 days": the first words turned the limit round, so they were read with it
+    from . import direction
+    from .numbers import find_numbers
+    out = [(f, direction.exclusion(t, f)) for f in find_numbers(t)]
+    return rng + [x for f, x in out if isinstance(x, tuple) and any(a <= f.start and f.end <= b for a, b in rng)]
 
 
 def unaccounted_number_spans(text: str, interp: dict, extra_spans=()) -> list[tuple[int, int, str]]:
@@ -365,6 +372,7 @@ def unaccounted_clause_spans(text: str, interp: dict, extra_spans=()) -> list[tu
       names one in a list or an exclusion;
     - before anything was read ("Energy is expensive here, so ..."): background, unless it reads like a condition.
     A part that touches anything a reader or check matched is left to those checks."""
+    from .interpret import metric_phrase_spans
     t = text or ""
     rng = _read_ranges(t, interp, extra_spans)
     hit = lambda a, b: any(x < b and a < y for x, y in rng)  # noqa: E731
@@ -397,9 +405,34 @@ def unaccounted_clause_spans(text: str, interp: dict, extra_spans=()) -> list[tu
         later = seen and not (_PERSONAL.search(piece) and _aside(piece)) and (_about(piece) or _LACKS.match(piece) or listed)
         if lead in _CONDITION_LEADS or later or any(_GOAL_CUE.search(t[x:y]) and _unread(t[x:y]) and not _aside(t[x:y]) for x, y in parts):
             add(a, b)
-    return out
+    # a quantity the data lacks that is listed with one it holds ("nitrite, ammonia under 2", "nitrite & ammonia under 2") shares that
+    # limit. A reader's quote around both says nothing about whether it was read
+    from .interpret import instruction_spans, quoted_spans
+    done = [x for x in extra_spans if isinstance(x, tuple)] + [(m.start(), m.end()) for sp in extra_spans if isinstance(sp, str) and len(sp.strip()) > 1
+                                                             for m in re.finditer(re.escape(sp.strip()), t)] + list(instruction_spans(t)) + list(quoted_spans(t))
+    from .question import find_metrics
+    metrics = metric_phrase_spans(t)
+    held = [x[:2] for x in metrics] + [(f.start, f.end) for f in find_metrics(t)] + [m.span() for m in re.finditer(r"\b(?:energy|electricity|OCI|EQI|cost)\b", t, re.I)]
+    strays = [m.span() for m in _NOT_HELD.finditer(t)] if metrics else []
+    for x, *_ in metrics:
+        m = _LISTED_WITH.search(t, max(0, x - 80), x)
+        if m and _unread(m.group(1)) and not any(a < m.end(1) and m.start(1) < b for a, b in held):
+            strays.append(m.span(1))
+    for a, b in strays:
+        part = next(((lo, hi) for p in pieces for lo, hi in _parts(t, *p[:2]) if lo <= a < hi), (a, b))
+        clause = next((t[p[0]:p[1]] for p in pieces if p[0] <= a < p[1]), "")
+        if re.search(r"\b(?:we|i|they)\b.{0,20}(?:\b(?:not|never|no)\b|n['’]t\b)", clause, re.I):
+            continue        # "we do not dose sodium or iron"
+        if not any(x < b and a < y for x, y in [*done, *[o[:2] for o in out]]) and not _STATES.search(t[part[0]:a] + " " + t[b:part[1]]) and not _PRESENT.match(t[part[0]:part[1]]):
+            add(a, b)
+    return sorted(out)
 
 
+#: Quantities of water quality that no data here holds and no fixed pattern declines
+_NOT_HELD = re.compile(r"\b(?:nitrites?|NO2(?:-N)?|dissolved oxygen|turbidity|alkalinity|conductivity|salinity|sul(?:f|ph)(?:ide|ate)s?|chlorine|chlorides?|fluorides?|"
+                       r"cyanides?|NOx|oxygen|iron|zinc|copper|nickel|cadmium|mercury|arsenic|alumini?um|manganese|chromium|potassium|sodium|calcium|magnesium|"
+                       r"hardness|TDS|VSS|MLSS|dissolved solids|organic (?:carbon|nitrogen)|TOC|DOC)\b|(?-i:\bDO\b)(?=\s*(?:,|&|and\b|or\b|plus\b|under|below|above|over))", re.I)
+_LISTED_WITH = re.compile(r"([A-Za-z][\w-]*)\s*(?:&|/|\+|\bplus\b|\bas well as\b|\balong with\b|\btogether with\b)\s*(?:(?:the|effluent|mean|average|both)\s+)*$", re.I)
 #: Server-only field of a reading, see clauses.ANSWERED
 ANSWERED = "answered"
 #: Words that make a mention of a quantity a condition on it, with or without a number ("under a week", "no", "acceptable")
@@ -451,7 +484,8 @@ def unused_quantities(text: str, interp: dict, extra_spans=()) -> list[tuple[int
     places = lambda spans: [(m.start(), m.end()) for sp in spans if len((sp or "").strip()) > 1  # noqa: E731
                             for m in re.finditer(re.escape(sp.strip()), t)]
     used = places([*(c.get("source_span") for key in ("clarifications", "assumptions") for c in interp.get(key) or []
-                     if isinstance(c, dict)), *extra_spans])
+                     if isinstance(c, dict)), *[x for x in extra_spans if isinstance(x, str)]]) + \
+        [x for x in extra_spans if isinstance(x, tuple)]
     # a goal accounts for its own quantity only: its quote can run across another one ("need hardly any ammonia violations; pick
     # the lowest aeration energy")
     read = lambda d: [d.get("source_span")] if d.get("origin", "text") in ("text", "clarification") else []  # noqa: E731
@@ -508,7 +542,8 @@ def unused_quantities(text: str, interp: dict, extra_spans=()) -> list[tuple[int
                 continue
         if what & first and _PRIORITY.search(t[a:b]) and not amount and not _BOUND.search(t[a:b]):     # it was read as the priority
             continue
-        if not (cons or obj or amount):     # a comparison or a lookup decides nothing, so only a limit in words is missed there
+        # a limit that is still being asked about will be applied, so it counts here
+        if not (cons or obj or amount or any(isinstance(x, tuple) for x in extra_spans)):     # a comparison or a lookup decides nothing, so only a limit in words is missed there
             continue
         bound = amount or bool(_BOUND.search(t[a:b])) or not what & goal and bool(_CHOOSE_BY.search(t[a:b])) and \
             not (what & shown and re.search(r"\b(?:which|what)\b", t[a:b], re.I))      # "... and which has the lowest OCI?": shown
@@ -536,7 +571,7 @@ def unused_parts(text: str, interp: dict, extra_spans=(), known=()) -> list[str]
     from .numbers import find_numbers
     t = text or ""
     rng = _read_ranges(t, interp, extra_spans)
-    side = [(m.start(), m.end()) for sp in extra_spans if len((sp or "").strip()) > 1 for m in re.finditer(re.escape(sp.strip()), t)]
+    side = [(m.start(), m.end()) for sp in extra_spans if isinstance(sp, str) and len(sp.strip()) > 1 for m in re.finditer(re.escape(sp.strip()), t)]
     for k in known:
         i = t.find(k) if k else -1
         if i >= 0:
@@ -643,12 +678,17 @@ def condition_like(u: dict, text: str) -> bool:
                           r"(?:and|but) (?:also )?(?:hold|keep|make sure|ensure))\b[^.;?!]*$", lead))
 
 
-def classify(unsupported: list[dict], text: str, reading_ok: bool = True) -> dict:
-    """Sort the unsupported items and the question's scenario tokens into the policy's conditions."""
+def classify(unsupported: list[dict], text: str, reading_ok: bool = True, asked=()) -> dict:
+    """Sort the unsupported items and the question's scenario tokens into the policy's conditions. `asked`: (start, end) of
+    limits already put to the user; a compliance word that stands only there is not a condition of its own."""
+    def in_asked(u):
+        at = [m.start() for m in re.finditer(re.escape(u.get("source_span") or ""), text or "")]
+        return u.get("code") == "COMPLIANCE" and all(any(a <= i < b for a, b in asked) for i in at)
     valid, invalid = scenario_tokens(text)
     compute = [u for u in unsupported if not is_id_token(u.get("source_span", "")) and (
         (u.get("code") in COMPUTE_CODES and _grounded(u, text, reading_ok))
-        or (u.get("code") in SIDE_CODES and condition_like(u, text) and not _in_instruction(u, text)))]
+        or (u.get("code") in SIDE_CODES and condition_like(u, text) and not _in_instruction(u, text)
+            and not in_asked(u)))]
     side = [u for u in unsupported if u.get("code") in SIDE_CODES and _grounded(u, text, reading_ok)
             and u not in compute]
     return {"compute": compute, "side": side, "valid_ids": valid, "invalid_ids": invalid,
