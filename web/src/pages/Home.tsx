@@ -187,7 +187,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
                               : 'Needs the builder'}
                       </span>
                     </div>
-                    <ParsedRequest text={text} interp={preview.interpreted} request={preview.request} />
+                    <ParsedRequest text={text} interp={preview.interpreted} request={preview.request} scopeText={preview.scenario_scope?.text} />
                     <p className="text-xs text-muted">This preview uses only the deterministic grammar and validator, never an AI model. When a model is configured, the run may read your request differently, and the run's own result shows which one answered. Nothing is stored until you run.</p>
                   </div>
                 )}

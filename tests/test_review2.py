@@ -9,6 +9,7 @@ import json
 import unittest
 
 import _m2
+from _m2 import answer, confirm_as_read  # noqa: E402
 from _support import ROOT, catalog
 
 from processguard import clauses, completeness
@@ -161,6 +162,7 @@ class Flow(unittest.TestCase):
             self.orch._interpret_call = lambda *a, **k: json.loads(json.dumps(reader))
         aid = self.orch.create(q, form, review_before_run=False)
         self.orch.run(aid)
+        confirm_as_read(self.orch, aid)
         return aid
 
     def interp(self, aid):
@@ -175,7 +177,7 @@ class Flow(unittest.TestCase):
         return {i["text"]: i for i in clauses.ledger(self.interp(aid))}
 
     def form(self, aid, **f):
-        return self.orch.clarify(aid, {"form": f})
+        return answer(self.orch, aid, {"form": f})
 
 
 class SeparateEntries(Flow):
@@ -239,7 +241,7 @@ class ReaderReplaced(Flow):
         self.store.update_analysis(aid, interpreted_json=json.dumps(i))
         self.assertEqual(self.form(aid, objective="EQI"), "AWAITING_CLARIFICATION")
         self.assertEqual(self.items(aid)[COLOUR]["status"], "excluded")
-        self.assertEqual(self.orch.clarify(aid, {"0": 40}), "COMPLETED")
+        self.assertEqual(answer(self.orch, aid, {"0": 40}), "COMPLETED")
         self.assertEqual(self.request(aid), ({("viol_days_Ntot", 200.0), ("viol_days_TSS", 5.0), ("viol_days_SNH", 40.0)},
                                              "EQI", ["S100", "S125"], "pkg_1min"))
         self.assertIn(COLOUR, json.loads(self.store.get(aid)["outcome_json"])["headline"])
@@ -259,7 +261,7 @@ class ReaderReplaced(Flow):
         aid = self.decided()
         before = self.interp(aid)
         with self.assertRaises(RequestValidationError):
-            self.orch.clarify(aid, {"0": 9999})
+            answer(self.orch, aid, {"0": 9999})
         self.assertEqual(self.interp(aid), before)
 
     def test_the_new_reading_does_not_bring_back_a_part_that_was_left_out(self):

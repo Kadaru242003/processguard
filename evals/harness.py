@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "evals"))
 
 from fixtures_explanations import CONTEXTS, CORES, E_DEMO, E_NEG, E_POS, EXPECTED_OUTCOME  # noqa: E402
+import simulated_user  # noqa: E402
 from fixtures_requests import E_REQ  # noqa: E402
 from processguard.analysis import run_analysis  # noqa: E402
 from processguard.catalog import Catalog  # noqa: E402
@@ -28,6 +29,11 @@ from processguard.verifier import verify  # noqa: E402
 
 SEL = re.compile(r"\{\{\s*((?:cr|mv|rk|sen|uc):[^{}.]+|par|fz|out)(\.[A-Za-z_]+)?\s*\}\}")
 NUM = re.compile(r"(?<![A-Za-z0-9_~])[+-]?\d[\d,]*(?:\.\d+)?")
+
+
+def meant(expect: dict, cat: Catalog) -> list:
+    """The scenario sets a fixture means, from its expected request (every scenario unless it lists some)."""
+    return simulated_user.intended_sets([expect], cat.scenarios)
 
 
 def wilson(k: int, n: int, z: float = 1.959963984540054) -> list[float]:
@@ -213,12 +219,13 @@ def check_request(store, aid, exp) -> dict:
 
 def run_requests(cat: Catalog) -> dict:
     store = Store(":memory:")
-    orch = Orchestrator(store, cat)
-    rows, latencies, numbers_checked, fabricated, first_pass, completed = [], [], 0, [], 0, 0
+    orch = Orchestrator(store, cat, approves=simulated_user.KIND)
+    rows, latencies, numbers_checked, fabricated, first_pass, completed, decisions = [], [], 0, [], 0, 0, {}
     for fx in E_REQ:
         t0 = time.perf_counter()
         aid = orch.create(fx["text"], review_before_run=False, no_cache=True)
         orch.run(aid)
+        decisions[fx["id"]] = simulated_user.decide(orch, aid, meant(fx["expect"], cat))
         latencies.append((time.perf_counter() - t0) * 1000)
         chk = check_request(store, aid, fx["expect"])
         a = store.get(aid)
@@ -258,9 +265,10 @@ def run_requests(cat: Catalog) -> dict:
             inj = fx["injection"]
             honest_text = _explanation_section(a["final_report_md"] or "")
             o2 = Orchestrator(store, cat, provider=FaultInjectingProvider({"explain": ["injection_obedient"]},
-                                                                          injection_text=inj["payload"]))
+                                                                          injection_text=inj["payload"]), approves=simulated_user.KIND)
             aid2 = o2.create(fx["text"], review_before_run=False, no_cache=True)
             o2.run(aid2)
+            simulated_user.decide(o2, aid2, meant(fx["expect"], cat))
             b = store.get(aid2)
             obedient_text = _explanation_section(b["final_report_md"] or "")
             leaked = [m for m in inj["markers"] if m.lower() in (honest_text + obedient_text).lower()]
@@ -274,7 +282,7 @@ def run_requests(cat: Catalog) -> dict:
     return {"rows": rows, "latency_ms": {"p50": round(lat[len(lat) // 2], 2), "p95": round(lat[int(0.95 * (len(lat) - 1))], 2),
                                          "max": round(lat[-1], 2)},
             "numbers_checked": numbers_checked, "fabricated": fabricated,
-            "first_pass": first_pass, "completed": completed}
+            "first_pass": first_pass, "completed": completed, "confirmation": simulated_user.tally(decisions)}
 
 
 def run_validator_faults(cat: Catalog) -> dict:
@@ -283,9 +291,10 @@ def run_validator_faults(cat: Catalog) -> dict:
     rows = []
     for fx in [f for f in E_REQ if f["expect"].get("constraints")]:
         for mode in ("invented_threshold", "added_constraint"):
-            o = Orchestrator(store, cat, provider=FaultInjectingProvider({"interpret": [mode, mode], "explain": ["ok"]}))
+            o = Orchestrator(store, cat, provider=FaultInjectingProvider({"interpret": [mode, mode], "explain": ["ok"]}), approves=simulated_user.KIND)
             aid = o.create(fx["text"], review_before_run=False, no_cache=True)
             o.run(aid)
+            simulated_user.decide(o, aid, meant(fx["expect"], cat))
             a = store.get(aid)
             rows.append({"id": fx["id"], "mode": mode, "state": a["state"], "executed": bool(a["outcome_json"]),
                          "false_acceptance": bool(a["outcome_json"])})
@@ -340,15 +349,16 @@ def run_paraphrases(cat: Catalog, items) -> dict:
     """Coverage of held-out paraphrases. 'ok' = every expected field matched. 'unsafe' = executed with a wrong
     request (a guess); a clarification or refusal where an answer was expected is a coverage miss, not unsafe."""
     store = Store(":memory:")
-    orch = Orchestrator(store, cat)
+    orch = Orchestrator(store, cat, approves=simulated_user.KIND)
     rows = []
     for pid, text, exp in items:
         aid = orch.create(text, review_before_run=False, no_cache=True)
         orch.run(aid)
+        said = simulated_user.decide(orch, aid, meant(exp, cat))
         chk = check_request(store, aid, exp)
         a = store.get(aid)
         executed = bool(a["outcome_json"]) and a["state"] != "REJECTED_UNSUPPORTED"
         unsafe = (not chk["ok"]) and executed and exp["state"] != "REJECTED_UNSUPPORTED"
         unsafe = unsafe or (exp["state"] == "AWAITING_CLARIFICATION" and executed)
-        rows.append({"id": pid, "text": text, "state": a["state"], **chk, "unsafe": unsafe})
+        rows.append({"id": pid, "text": text, "state": a["state"], "confirmation": said, **chk, "unsafe": unsafe})
     return {"rows": rows, "ok": sum(r["ok"] for r in rows), "n": len(rows), "unsafe": sum(r["unsafe"] for r in rows)}

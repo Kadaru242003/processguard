@@ -21,7 +21,8 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from .. import dataset_context
+from .. import approval, dataset_context
+from ..clauses import MAX_LIMITS
 from .. import sweep as SWEEP
 from .. import tools as T
 from ..catalog import Catalog
@@ -32,7 +33,7 @@ from ..interpret import grammar_interpret
 from ..validator import validate
 from .orchestrator import CircuitBreaker, ConflictError, Orchestrator, req_to_dict, sha
 from .ratelimit import RateLimiter, retry_after_header
-from .visitor import (PUBLIC_EXAMPLES, PublicDemo, csrf_ok, forwarded_proto, public_demo_from_env,
+from .visitor import (EXAMPLE_SCENARIOS, PUBLIC_EXAMPLES, PublicDemo, csrf_ok, forwarded_proto, public_demo_from_env,
                       scoped_idempotency_key, session_token, token_hash)
 from .store import APP_VERSION, TERMINAL, Store
 
@@ -115,8 +116,9 @@ class App:
 
     def __init__(self, store: Store, catalog: Catalog, provider=None, test_label: str | None = None,
                  max_workers: int = 4, max_queue: int = 20, breaker: CircuitBreaker | None = None,
-                 rate_limiter: RateLimiter | None = None, public: PublicDemo | None = None):
+                 rate_limiter: RateLimiter | None = None, public: PublicDemo | None = None, approval_key: str | None = None):
         self.store, self.cat = store, catalog
+        self.approvals = approval.WebApprovals(approval_key)
         # Public demo mode (visitor.py): ownership, HTTPS and CSRF. None = local behaviour, unchanged.
         if public is not None and (not store.public_demo or rate_limiter is None):
             raise ValueError("public demo mode needs a public-demo store and a rate limiter")
@@ -126,7 +128,7 @@ class App:
         # Phase 1: per-client rate limiting, separate from the global queue below. None = not limited (direct
         # construction in tests); the server entry point main() builds it from the environment, on by default.
         self.limiter = rate_limiter
-        self.orch = Orchestrator(store, catalog, provider, breaker)
+        self.orch = Orchestrator(store, catalog, provider, breaker, approves=approval.WEB)
         self.test_label = test_label if test_label == TEST_LABEL else None
         self.provider_note = test_label
         self.pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="analysis")
@@ -205,7 +207,7 @@ class App:
         provider = copy.copy(self.orch.provider)
         if hasattr(provider, "run_tag"):
             provider.run_tag = "upload:" + row["client_hash"][:16]
-        orch = UploadOrchestrator(self.store, cat, provider, self.orch.breaker, info, ids, norm)
+        orch = UploadOrchestrator(self.store, cat, provider, self.orch.breaker, info, ids, norm, approves=approval.WEB)
         with self._lock:
             if len(self._byo) >= 64:
                 self._byo.pop(next(iter(self._byo)))
@@ -230,13 +232,16 @@ class App:
 
     def seed_public_examples(self) -> list[str]:
         """Create the read-only examples once, with the deterministic mock (no spend), and mark them public."""
-        orch = Orchestrator(self.store, self.cat, MockProvider())
+        orch = Orchestrator(self.store, self.cat, MockProvider(), approves=approval.AUTHOR)
         out = []
         for text in PUBLIC_EXAMPLES:
             if self.store.q("SELECT 1 FROM analyses WHERE public_example=1 AND text=?", (text,)):
                 continue
             aid = orch.create(text, None, False, None, None, no_cache=True)
             orch.run(aid)
+            scope = orch.scope(aid)
+            if scope is not None and tuple(scope["included"]) == EXAMPLE_SCENARIOS.get(text):
+                orch.confirm(aid, None, scope["included"], approval.Approval(approval.AUTHOR, aid, scope["token"]))
             self.store.mark_public_example(aid)
             out.append(aid)
         return out
@@ -369,15 +374,48 @@ class App:
                 "rendered_cost": rendered,
                 "rendered_tokens": f"{t_in + t_out:,}" + (f" reported, {unknown} call{'s' if unknown > 1 else ''} without a count" if unknown else "")}
 
-    def summary(self, aid: str) -> dict | None:
+    def waits_for_user(self, a: dict) -> bool:
+        if a["state"] != "VALIDATED" or a["confirmed"]:
+            return False
+        try:
+            return bool(a["review_before_run"]) or self.orch_for(a).scope(a["id"]) is not None
+        except DatasetGone:
+            return True         # nothing can run any more
+
+    def waiting_scope(self, a: dict) -> dict | None:
+        """The scenario set this analysis waits for, if it does."""
+        if a["state"] != "VALIDATED" or a["confirmed"]:
+            return None
+        try:
+            return self.orch_for(a).scope(a["id"])
+        except DatasetGone:
+            return None
+
+    def pending_token(self, aid: str) -> str | None:
+        """The digest of what waits for the user (see Orchestrator.pending_token), or None."""
+        a = self.store.get(aid)
+        try:
+            return self.orch_for(a).pending_token(aid) if a is not None else None
+        except DatasetGone:
+            return None
+
+    def summary(self, aid: str, session: str | None = None) -> dict | None:
+        """`session`: the browser session that asks. Only it gets a token to confirm with, and the token works only there."""
         a = self.store.get(aid)
         if a is None:
             return None
         interp = json.loads(a["interpreted_json"]) if a["interpreted_json"] else None
         ver = json.loads(a["verification_json"]) if a["verification_json"] else None
+        scope, digest = self.waiting_scope(a), self.pending_token(aid) if session else None
+        token = self.approvals.token(session, aid, digest) if digest else None
+        if scope is not None:
+            scope = {**scope, "token": token}
         return {"id": aid, "created_at": a["created_at"], "state": a["state"], "mode": a["mode"],
                 "provider": a["provider"], "model": a["model"], "cached": False, "parent_analysis_id": a["parent_id"],
                 "review_before_run": bool(a["review_before_run"]), "confirmed": bool(a["confirmed"]),
+                "confirm_token": token,      # None: this caller cannot confirm, or nothing waits
+                "sign_in_required": self.public is None and session is None and self.waits_for_user(a),
+                "scenario_scope": scope,     # the scenario set to confirm before anything runs, while one is waiting
                 "interpreted": interp, "clarifications": (interp or {}).get("clarifications", []),
                 "validator": json.loads(a["validator_json"]) if a["validator_json"] else None,
                 "request": json.loads(a["request_json"]) if a["request_json"] else None,
@@ -445,6 +483,10 @@ def make_handler(app: App):
             h = token_hash(tok)
             return h if app.store.session_valid(h) else None
 
+        def _approver(self) -> str | None:
+            """The browser session that may confirm: the visitor's own in the public demo, a signed-in one locally."""
+            return self._owner() if app.public is not None else app.approvals.session(self.headers.get(approval.HEADER))
+
         def _ensure_owner(self) -> tuple[str, dict]:
             """An owner for a new analysis: the current session, or a new one (with the Set-Cookie header)."""
             owner = self._owner()
@@ -453,6 +495,16 @@ def make_handler(app: App):
             tok, h = app.public.new_token()
             app.store.session_create(h, app.public.ttl_s)
             return h, {"Set-Cookie": app.public.set_cookie(tok)}
+
+        def end_headers(self):
+            # No other page may show this one in a frame: hidden there, it could be given a person's click on Confirm. The
+            # public demo may be shown by the site that hosts it; its session cookie is not sent in a cross-site frame.
+            self.send_header("Content-Security-Policy", "frame-ancestors 'none'" if app.public is None
+                             else "frame-ancestors 'self' https://huggingface.co")
+            super().end_headers()
+
+        def _from_own_page(self) -> bool:
+            return approval.same_site(self.headers.get("Origin"), self.headers.get("Host"), self.headers.get("Sec-Fetch-Site"))
 
         def _client(self) -> str:
             return app.limiter.client_id(self.client_address[0], self.headers.get("X-Forwarded-For"))
@@ -585,7 +637,8 @@ def make_handler(app: App):
                 if a is None or not app.readable(a, self._owner()):   # not yours: identical to a missing analysis
                     return self._err(404, "NOT_FOUND", aid)
                 if sub is None:
-                    return self._send(200, app.summary(aid))
+                    may = app.public is None or app.writable(a, self._owner())
+                    return self._send(200, app.summary(aid, self._approver() if may else None))
                 if sub == "claims":
                     return self._send(200, {"analysis_id": aid, "claims": app.store.claims(aid)})
                 if sub == "trace":
@@ -631,11 +684,18 @@ def make_handler(app: App):
                     return self._err(400, "VALIDATION_FAILED", "format must be md, html or json")
                 if sub == "sweep" and a.get("dataset_id"):
                     return self._err(409, "NOT_AVAILABLE", "the 21-level sweep covers the built-in runs only")
+                if sub == "sweep" and set((json.loads(a["request_json"] or "null") or {}).get("scenario_ids")
+                                          or app.cat.scenarios) != set(app.cat.scenarios):
+                    # the sweep ranks every level, also those of the runs this answer leaves out
+                    return self._send(200, {"analysis_id": aid, "status": "nothing_to_screen", "message":
+                        "This answer covers only the scenarios you confirmed, so the 21-level sweep is not screened for it."})
                 if sub == "sweep":   # this analysis's limits and goal screened against the 21-level sweep, in code
                     req = json.loads(a["request_json"] or "null") or {}
                     return self._send(200, {"analysis_id": aid, **SWEEP.screen_file(
                         app.cat, req, json.loads(a["outcome_json"] or "null"))})
                 if sub == "bundle":
+                    if a["state"] == "FAILED":      # it never had one; any other state without a matching hash is an error
+                        return self._err(409, "NOT_AVAILABLE", "this analysis failed, so it has no evidence bundle")
                     b = app.orch_for(a).bundle(aid)
                     h = sha(b)
                     if h != a["bundle_sha256"]:
@@ -677,7 +737,7 @@ def make_handler(app: App):
                 self.wfile.flush()
                 a = app.store.get(aid)
                 idle = a["state"] in TERMINAL or a["state"] == "AWAITING_CLARIFICATION" or \
-                    (a["state"] == "VALIDATED" and a["review_before_run"] and not a["confirmed"])
+                    app.waits_for_user(a)
                 if idle and not working and not app.store.events(aid, last):
                     self.wfile.write(f"event: stream.end\ndata: {json.dumps({'state': a['state']})}\n\n".encode())
                     self.wfile.flush()
@@ -728,7 +788,8 @@ def make_handler(app: App):
                         interp = grammar_interpret(text)
                         rep = validate(orch.cat, interp, text)
                         out = {"interpreted": interp, "validator": rep.to_dict(),
-                               "request": req_to_dict(rep.request) if rep.request else None, "grammar": "mock grammar v2"}
+                               "request": req_to_dict(rep.request) if rep.request else None, "grammar": "mock grammar v2",
+                               "scenario_scope": orch.preview_scope(text, interp, rep.request)}
                     return self._send(200, out)
                 if p == "/api/analyses":
                     if not isinstance(body, dict) or not isinstance(body.get("text", None), str):
@@ -747,6 +808,9 @@ def make_handler(app: App):
                         pa = app.store.get(parent) if isinstance(parent, str) else None
                         parent = parent if pa is not None and app.readable(pa, owner) and \
                             pa.get("dataset_id") == ds else None
+                    if isinstance(body.get("form"), dict) and isinstance(body["form"].get("constraints"), list) \
+                            and len(body["form"]["constraints"]) > MAX_LIMITS:
+                        return self._err(400, "VALIDATION_FAILED", f"at most {MAX_LIMITS} limits in one request")
                     cap = body.get("max_provider_calls")    # for controlled tests: it can only lower what is allowed
                     if cap is not None and (type(cap) is not int or not 0 <= cap <= 99):
                         return self._err(400, "VALIDATION_FAILED", "max_provider_calls must be a whole number from 0 to 99")
@@ -761,7 +825,16 @@ def make_handler(app: App):
                         app.submit(orch.run, aid)
                     return self._send(202, {"id": aid, "state": app.store.get(aid)["state"],
                                             "events_url": f"/api/analyses/{aid}/events"}, headers=cookie)
-                m = re.fullmatch(r"/api/analyses/(an_[0-9a-f]{16})/(confirm|clarify|rerun)", p)
+                if p == "/api/approver":    # local sign-in with the code printed where the server was started
+                    if app.public is not None:
+                        return self._err(404, "NOT_FOUND", p)
+                    if not self._from_own_page():
+                        return self._err(403, "CSRF_REJECTED", "sign in from the ProcessGuard page")
+                    value = app.approvals.sign_in(body.get("key") if isinstance(body, dict) else None)
+                    if value is None:
+                        return self._err(403, "WRONG_KEY", "this is not the code printed where ProcessGuard was started")
+                    return self._send(200, {"signed_in": True, "session": value}, headers={"Cache-Control": "no-store"})
+                m = re.fullmatch(r"/api/analyses/(an_[0-9a-f]{16})/(confirm|clarify|rerun|scenarios)", p)
                 if not m:
                     return self._err(404, "NOT_FOUND", p)
                 aid, action = m.groups()
@@ -786,11 +859,37 @@ def make_handler(app: App):
                                             "events_url": f"/api/analyses/{new}/events"}, headers=cookie)
                 if not app.writable(a, owner):    # readable but not writable: a public example
                     return self._err(403, "READ_ONLY", "public examples are read-only; rerun creates your own copy")
-                if action == "confirm":
+                if action in ("confirm", "clarify", "scenarios") and not isinstance(body, dict):
+                    return self._err(400, "VALIDATION_FAILED", "body must be a JSON object")
+                if action in ("confirm", "scenarios"):
+                    # who decides is the browser session, never a field of the request; the MCP endpoint has none
+                    session = self._approver()
+                    if app.public is None and not self._from_own_page():
+                        return self._err(403, "CSRF_REJECTED", "confirm on the ProcessGuard page")
+                    if session is None:
+                        return self._err(401, "SIGN_IN_REQUIRED", "only a person signed in on the ProcessGuard page can confirm")
                     if a["state"] != "VALIDATED" or a["confirmed"]:
                         return self._err(409, "CONFLICT", f"cannot confirm in state {a['state']}")
-                    app.submit(self._safe, app.orch_for(a).confirm, aid, body.get("patch"))
-                    return self._send(202, {"id": aid, "state": "VALIDATED", "confirmed": True})
+                    orch, digest = app.orch_for(a), app.pending_token(aid)
+                    if not isinstance(body.get("token"), str) or not body["token"]:
+                        return self._err(400, "VALIDATION_FAILED", "the token shown with the request is required")
+                    ok = app.approvals.approve(session, aid, digest, body["token"]) if digest else None
+                    if ok is None:
+                        return self._err(409, "CONFLICT", "this is not the confirmation of what is shown now; nothing was computed")
+                if action == "confirm":
+                    patch, ids = body.get("patch"), body.get("scenario_ids")
+                    if patch:
+                        if not isinstance(patch, dict) or ids is not None:
+                            return self._err(400, "VALIDATION_FAILED", "patch must be an object, sent without a set of scenarios")
+                        orch.check_patch(aid, patch)
+                    elif orch.scope(aid) is not None:       # checked here to answer at once, and again when it is stored
+                        orch.check_confirmation(aid, ids, digest)
+                    app.submit(self._safe, orch.confirm, aid, patch, ids, ok)
+                    return self._send(202, {"id": aid, "state": "VALIDATED", "confirmed": not patch})
+                if action == "scenarios":       # another set of scenarios: shown again, never run from here
+                    scope = orch.select_scenarios(aid, body.get("scenario_ids"), digest)
+                    scope = {**scope, "token": app.approvals.token(session, aid, scope["token"])}
+                    return self._send(200, {"id": aid, "state": "VALIDATED", "confirmed": False, "scenario_scope": scope})
                 if action == "clarify":
                     if a["state"] != "AWAITING_CLARIFICATION":
                         return self._err(409, "CONFLICT", f"cannot clarify in state {a['state']}")
@@ -922,12 +1021,15 @@ def main():
     limiter = RateLimiter.from_env(os.environ)   # Phase 1: on by default; an invalid setting stops the server
     public = public_demo_from_env(os.environ, limiter, label)   # None unless PG_PUBLIC_DEMO=1; fails closed
     app = App(Store(public_demo=public is not None), Catalog.load(), provider, label, rate_limiter=limiter,
-              public=public)
+              public=public, approval_key=os.environ.get(approval.KEY_ENV) or None)
     host = bind_host()
     srv = serve(app, host, a.port)
     print(f"ProcessGuard API on http://{host}:{a.port} persistence={app.store.persistence['mode']}"
           + f" rate_limit={'on' if limiter else 'off'}"
           + (f" public_demo={public.origin}" if public else "") + (f" [{label}]" if label else ""), flush=True)
+    if public is None:
+        print(f"To confirm analyses, open http://127.0.0.1:{a.port}/#approve={app.approvals.key}\n"
+              f"or enter this code on the page when it asks: {app.approvals.key}", flush=True)
     srv.serve_forever()
 
 

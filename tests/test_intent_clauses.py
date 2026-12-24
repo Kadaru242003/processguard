@@ -10,6 +10,7 @@ import re
 import unittest
 
 import _m2
+from _m2 import answer, confirm_as_read  # noqa: E402
 from _support import catalog
 
 from processguard import clauses
@@ -36,10 +37,11 @@ class Base(unittest.TestCase):
     def ask(self, text, form=None):
         aid = self.orch.create(text, form, review_before_run=False)
         self.orch.run(aid)
+        confirm_as_read(self.orch, aid)
         return aid
 
     def answer(self, aid, **form):
-        return self.orch.clarify(aid, {"form": form})
+        return answer(self.orch, aid, {"form": form})
 
     def interp(self, aid):
         return json.loads(self.store.get(aid)["interpreted_json"])
@@ -245,7 +247,7 @@ class Safety(Base):
 
     def test_indexed_answers_take_the_same_path(self):
         aid = self.ask(THREE)
-        self.orch.clarify(aid, {"0": {"constraints": [SNH10], "config_id": "ref_1min"}})
+        answer(self.orch, aid, {"0": {"constraints": [SNH10], "config_id": "ref_1min"}})
         self.assertAsking(aid, SLUDGE, COLOUR)
 
     def test_a_question_read_as_written_is_unchanged(self):

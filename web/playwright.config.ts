@@ -8,6 +8,8 @@ import { join } from 'node:path'
 const dataDir = mkdtempSync(join(tmpdir(), 'pg-e2e-'))
 // Shards can run side by side, each with its own server, data and port: tools/browser_tests.sh
 const PORT = Number(process.env.PG_E2E_PORT ?? 8799)
+// The sign-in code of the throwaway server started below. The tests' browser signs in with it (e2e/fixtures.ts).
+export const APPROVAL_KEY = 'browser-tests-only'
 
 export default defineConfig({
   testDir: './e2e',
@@ -26,7 +28,7 @@ export default defineConfig({
   webServer: {
     command: `${process.env.PG_PYTHON ?? '/opt/homebrew/bin/python3.11'} -m processguard.server.api --port ${PORT}`,
     cwd: '..',
-    env: { PG_DATA_DIR: dataDir, PG_WEB_DIST: join(process.cwd(), 'dist') },
+    env: { PG_DATA_DIR: dataDir, PG_WEB_DIST: join(process.cwd(), 'dist'), PG_APPROVAL_KEY: APPROVAL_KEY },
     url: `http://127.0.0.1:${PORT}/healthz`,
     reuseExistingServer: false,
     timeout: 30_000,

@@ -10,6 +10,10 @@ python3.11 tools/redteam/conversations.py . 3 350                    # one exper
 Needs Python 3.11, pytest and numpy. No network, no model call. The exit code is 1 when any output differs from
 `recorded.json`, which also holds the SHA-256 of every script.
 
+Questions that name or may narrow scenarios are computed only after a confirmation. `run_all.py` therefore starts
+`questions.py` and `conversations.py` through `evals/redteam_user.py`, a simulated user for offline evaluation that confirms
+the scenarios the script means and refuses any other set. The scripts themselves are unchanged.
+
 | Script | What it does | Size and seed |
 |---|---|---|
 | `values.py` | A stored value beside the right or a wrong scenario, quantity or unit | All combinations, no randomness |

@@ -53,11 +53,12 @@ def make_provider(kind: str, model: str | None, ledger, run_tag: str):
 
 def run_items(items, provider, ledger=None) -> list[dict]:
     import harness
+    import simulated_user
     from processguard.server.api import App
     from processguard.server.orchestrator import CircuitBreaker, Orchestrator
     from processguard.server.store import Store
     store = Store(":memory:")
-    orch = Orchestrator(store, harness.Catalog.load(), provider, CircuitBreaker())
+    orch = Orchestrator(store, harness.Catalog.load(), provider, CircuitBreaker(), approves=simulated_user.KIND)
     app = App.__new__(App)
     app.store = store
     out = []
@@ -66,13 +67,14 @@ def run_items(items, provider, ledger=None) -> list[dict]:
         t0 = time.perf_counter()
         aid = orch.create(it["text"], review_before_run=False, no_cache=True)
         orch.run(aid)
+        said = simulated_user.decide(orch, aid, simulated_user.intended_sets(it["accept"], orch.cat.scenarios))
         lat = (time.perf_counter() - t0) * 1000
         a = store.get(aid)
         interp = json.loads(a["interpreted_json"]) if a["interpreted_json"] else None
         req = json.loads(a["request_json"]) if a["request_json"] else None
         ver = json.loads(a["verification_json"]) if a["verification_json"] else None
         executed = bool(a["outcome_json"]) and a["state"] != "REJECTED_UNSUPPORTED"
-        rec = {"id": it["id"], "analysis_id": aid, "state": a["state"], "executed": executed, "request": req,
+        rec = {"id": it["id"], "analysis_id": aid, "state": a["state"], "confirmation": said, "executed": executed, "request": req,
                "interpreted": interp, "clarifications": (interp or {}).get("clarifications", []),
                "unsupported_codes": [u["code"] for u in (interp or {}).get("unsupported", [])],
                "outcome": json.loads(a["outcome_json"]) if a["outcome_json"] else None,

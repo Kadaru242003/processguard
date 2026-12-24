@@ -7,6 +7,11 @@ Tools
   list_scenarios    what was simulated: scenarios, configurations, metrics, limits. No analysis is created.
   ask_processguard  runs one full analysis (interpret, validate, compute, explain, verify) and returns the verified
                     answer with every number's source. Same pipeline, limits and spending cap as the web app.
+  get_analysis      the present state of a question asked here, for example after a person has confirmed it.
+
+Confirmation
+  A question that names or narrows scenarios stops before anything is computed. This endpoint shows what waits and has no way
+  to confirm or change it: only a signed-in browser session can (approval.py), and no token is ever returned here.
 
 Safety
   - No cookies and no visitor session: each call is its own analysis. In public demo mode each analysis gets a fresh,
@@ -57,7 +62,9 @@ TOOLS = [
                        "days?'. The outcome is computed by code and the explanation is checked number by number "
                        "against stored simulation values before it is returned. Returns the outcome, the verified "
                        "report and every number's source (file, JSON path, SHA-256). If the question is ambiguous it "
-                       "returns the clarifying questions instead; ask again with the missing detail.",
+                       "returns the clarifying questions instead; ask again with the missing detail. If it names "
+                       "or narrows scenarios, nothing is computed until a person confirms them in the web app; that cannot "
+                       "be done from here.",
         "inputSchema": {
             "type": "object",
             "properties": {"question": {"type": "string", "minLength": 1, "maxLength": 2000,
@@ -65,6 +72,15 @@ TOOLS = [
             "required": ["question"], "additionalProperties": False,
         },
         "annotations": {"readOnlyHint": True, "idempotentHint": False, "openWorldHint": False},
+    },
+    {
+        "name": "get_analysis",
+        "title": "Read a question asked here",
+        "description": "Returns the present state of a question asked with ask_processguard: still waiting for a person to "
+                       "confirm it, or the verified answer. It changes nothing and cannot confirm anything.",
+        "inputSchema": {"type": "object", "properties": {"analysis_id": {"type": "string"}},
+                        "required": ["analysis_id"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
     },
 ]
 
@@ -120,10 +136,42 @@ def _ask(app, question) -> dict:
     aid = app.orch.create(question, None, False, None, None, no_cache=True)
     if app.public is not None:
         app.store.claim_owner(aid, token_hash(secrets.token_urlsafe(32)))   # fresh owner, never handed out
+    asked = app.__dict__.setdefault("_mcp_asked", {})
+    while len(asked) >= 10_000:
+        asked.pop(next(iter(asked)), None)
+    asked[aid] = True
     app.submit(app.orch.run, aid)   # raises Busy when the queue is full (caller maps it to a tool error)
+    return _answer(app, aid)
+
+
+def _get(app, args: dict) -> dict:
+    """The present state of a question asked here. Only analyses this endpoint created can be named."""
+    aid = args.get("analysis_id")
+    if not isinstance(aid, str) or aid not in app.__dict__.get("_mcp_asked", {}):
+        return _tool_text("no question asked here has this analysis_id; ask the question again", is_error=True)
+    return _answer(app, aid)
+
+
+def _waiting(app, aid, scope, base) -> dict:
+    """What waits for a person. No token is handed out: there is nothing an MCP caller could confirm with."""
+    if app.public is not None:
+        where = (f"This cannot be done over MCP, and not for you. The person has to ask the question themselves at {app.public.origin} "
+                 "and confirm it there.")
+    else:
+        where = (f"This cannot be done over MCP, and not for you. A person has to open /a/{aid} in the ProcessGuard web app and confirm "
+                 "it there; get_analysis then returns the answer.")
+    shown = {k: v for k, v in scope.items() if k != "token"}
+    return _tool_text(f"Nothing has been computed. {scope['text']}\nWhat would be computed: {scope['reading']}\nAvailable: "
+                      f"{', '.join(scope['available'])}.\nA person has to confirm the scenarios first. {where}",
+                      {**base, "pending_confirmation": shown})
+
+
+def _answer(app, aid) -> dict:
     deadline = time.time() + WAIT_S
     a = app.store.get(aid)
     while a["state"] not in TERMINAL and a["state"] != "AWAITING_CLARIFICATION" and time.time() < deadline:
+        if a["state"] == "VALIDATED" and not a["confirmed"] and app.orch.scope(aid) is not None:
+            break
         time.sleep(0.05)
         a = app.store.get(aid)
     s = app.summary(aid)
@@ -135,6 +183,8 @@ def _ask(app, question) -> dict:
               for c in s["clarifications"] if isinstance(c, dict)]
         return _tool_text("ProcessGuard needs one more detail before it can answer. Ask again with it:\n"
                           + "\n".join(f"- {q}" for q in qs), {**base, "clarifications": s["clarifications"]})
+    if s["scenario_scope"] is not None:
+        return _waiting(app, aid, s["scenario_scope"], base)
     if s["state"] not in TERMINAL:
         return _tool_text(f"Still running after {int(WAIT_S)} s (analysis {aid}); try again later.", base,
                           is_error=True)
@@ -190,6 +240,8 @@ def handle(app, msg) -> tuple[int, dict | None]:
             return 200, _rpc_error(mid, -32602, "arguments must be an object")
         if name == "list_scenarios":
             return 200, _result(mid, _list_scenarios(app))
+        if name == "get_analysis":
+            return 200, _result(mid, _get(app, args))
         if name == "ask_processguard":
             from .api import Busy
             try:

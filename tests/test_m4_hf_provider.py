@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 import _m2
+from _m2 import confirm_as_read  # noqa: E402
 from _support import catalog
 
 from processguard.budget import Ledger
@@ -112,7 +113,7 @@ class Base(unittest.TestCase):
     def make(self, router, ledger=None, breaker=None, spec="qwen"):
         prov = HFRouterProvider(CANDIDATES[spec], ledger or self.ledger, run_tag="test", transport=router)
         store = Store(":memory:")
-        orch = Orchestrator(store, catalog(), prov, breaker or CircuitBreaker())
+        orch = Orchestrator(store, catalog(), prov, breaker or CircuitBreaker(), approves=_m2.simulated_user.KIND)
         self.sleeps = []
         orch.sleep = self.sleeps.append
         return store, orch, prov
@@ -120,6 +121,7 @@ class Base(unittest.TestCase):
     def run_text(self, orch, text=DEMO_B):
         aid = orch.create(text, review_before_run=False, no_cache=True)
         orch.run(aid)
+        confirm_as_read(orch, aid)
         return aid
 
     def usage(self, store, aid):

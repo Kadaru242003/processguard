@@ -13,9 +13,10 @@ import types
 from . import direction
 from .metrics import METRICS
 from .numbers import find_numbers, parse_number_text
+from .remember import remember
 from .request import OPERATORS
 from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
-from . import dataset_context
+from . import dataset_context, scenario_ids, scenario_set
 from .statistics import find_mentions as find_statistic_mentions
 
 INTERPRETED_KEYS = ("objective", "constraints", "scenario_ids", "config_id", "priority_order", "clarifications",
@@ -496,7 +497,7 @@ def grammar_interpret(text: str) -> dict:
     for sid, tok in selected_scenarios(text, [text[a:b] for a, b in unsupported_spans]).items():
         if sid not in {x for _, x in sids}:
             sids.append((text.find(tok), sid))
-    left_out = excluded_scenarios(text)
+    left_out = excluded_scenarios(text) | set(continued_exclusions(text))
     sids = [x for x in sids if x[1] not in left_out]
     if sids:
         res["scenario_ids"] = list(dict.fromkeys(sid for _, sid in sorted(sids, key=lambda x: x[0])))
@@ -547,12 +548,18 @@ def grammar_interpret(text: str) -> dict:
                 for u in res["unsupported"]):
         res["comparison_requested"] = False
     if not (res["constraints"] or res["objective"] or res["clarifications"] or res["unsupported"]
-            or res["comparison_requested"] or res["scenario_ids"]):
-        res["unsupported"].append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
-                                   "explanation": unsupported_explanation("OUT_OF_DOMAIN")})
+            or res["comparison_requested"] or res["scenario_ids"] or continued_exclusions(text)):
+        if scenario_set.starts_with_choice(text, scenario_ids.current()):
+            # "Use S100 and stay away from S075." chooses scenarios and nothing else: they are shown side by side, after
+            # the user has confirmed which. It is not outside what was simulated
+            res["comparison_requested"] = True
+        else:
+            res["unsupported"].append({"code": "OUT_OF_DOMAIN", "source_span": text.strip()[:200] or text,
+                                       "explanation": unsupported_explanation("OUT_OF_DOMAIN")})
     for c in res["constraints"]:
         c.pop("_span")
-    return res
+    from . import concentration
+    return concentration.hold(res, text)
 
 
 def limit_number_clarification(text: str, spans, placed) -> dict | None:
@@ -716,14 +723,19 @@ def _build_scenario_patterns(ids):
                            rf"except(?: for)?|excluding|exclude|without|other than|apart from|but not|not|"
                            rf"skip(?:ping)?|leav(?:e|ing) out|omit(?:ting)?|drop(?:ping)?|ignor(?:e|ing))\s+"
                            rf"(?:(?:the\s+)?scenarios?\s+)?({_EXCL_LIST})", re.I)
+    # The patterns below go on after the list, so a list that is not followed by "out" is tried again at every length. In _EXCL_LIST the
+    # space after a comma can be read in two ways, which doubled the work with every name ("S125, S125, ..." 24 times took over 12 s).
+    # _LIST_THEN accepts exactly the same lists, and reads each in one way only.
+    _LIST_THEN = rf"(?:{sc})(?:\s*(?:,(?:\s*(?:and|or|nor))?|\band\b|\bor\b|\bnor\b|&)\s*(?:scenario\s+)?(?:{sc}))*"
+    PREFERS = re.compile(rf"(?:{sc})\s+(?:over|instead\s+of|rather\s+than|before)\s+(?:scenario\s+)?(?:{sc})", re.I)       # "pick S100 over S125"
     # Dec 22: the id comes first: "leave S075 out", "S075 aside"; and more verbs: "ruled out S075"
-    EXCLUSION_AFTER = re.compile(rf"\b(?:leav(?:e|ing)|tak(?:e|ing)|keep(?:ing)?|rul(?:e|ing))\s+({_EXCL_LIST})\s+out\b|"
-                                 rf"(?:not counting|rul(?:e|ed|ing) out|besides|discard(?:ing)?|eliminat(?:e|ed|ing))\s+({_EXCL_LIST})|"
-                                 rf"({_EXCL_LIST})\s+(?:aside|excluded|(?:is|are)\s+(?:out|excluded|ruled out|off the table|not an option))\b",
+    EXCLUSION_AFTER = re.compile(rf"\b(?:leav(?:e|ing)|tak(?:e|ing)|keep(?:ing)?|rul(?:e|ing))\s+({_LIST_THEN})\s+out\b|"
+                                 rf"(?:not counting|rul(?:e|ed|ing) out|besides|discard(?:ing)?|eliminat(?:e|ed|ing))\s+({_LIST_THEN})|"
+                                 rf"({_LIST_THEN})\s+(?:aside|excluded|(?:is|are)\s+(?:out|excluded|ruled out|off the table|not an option))\b",
                                  re.I)
 
     return types.SimpleNamespace(TOKEN=SCENARIO_TOKEN, SELECTION=SCENARIO_SELECTION, COMPARISON=SCENARIO_COMPARISON,
-                                 INSTRUCTION_CUES=INSTRUCTION_CUES, EXCL_LIST=_EXCL_LIST, EXCLUSION=EXCLUSION,
+                                 INSTRUCTION_CUES=INSTRUCTION_CUES, EXCL_LIST=_EXCL_LIST, LIST_THEN=_LIST_THEN, PREFERS=PREFERS, FORMS=_forms(_LIST_THEN), EXCLUSION=EXCLUSION,
                                  EXCLUSION_AFTER=EXCLUSION_AFTER)
 
 
@@ -790,11 +802,13 @@ def selected_scenarios(text: str, unsupported_spans=()) -> dict:
     if not named:
         return {}
     spans = selection_matches(text, unsupported_spans)
-    out_of_scope = excluded_scenarios(text)     # "all except S075 and S100" does not select S075 and S100
+    # "exclude runs above 30 days. S125 and S075 too": not a selection either, until the user says so
+    asked, chosen = _later_names(text)
+    out_of_scope = excluded_scenarios(text) | set(asked)     # "all except S075 and S100" does not select S075 and S100
     out = {}
     for m in _scenario_patterns().TOKEN.finditer(text):
         sid = _canon(m.group(0))
-        if sid in named and sid not in out_of_scope and any(a <= m.start() < b for a, b, _ in spans):
+        if sid in named and sid not in out_of_scope and (sid in chosen or any(a <= m.start() < b for a, b, _ in spans)):
             out.setdefault(sid, m.group(0))
     return out
 
@@ -814,6 +828,7 @@ def trusted_unsupported_spans(text: str, spans) -> list[str]:
     return out
 
 
+@remember
 def _exclusions(text: str) -> list[tuple[int, int, int, int]]:
     """(start, end, first id, end of the ids) of every phrase that leaves scenarios out, in the operative text only."""
     ranges = instruction_spans(text) + quoted_spans(text) + example_spans(text)
@@ -835,8 +850,12 @@ def excluded_scenarios(text: str) -> set[str]:
 
 
 #: words beside an id that may mean "leave it out" in a way EXCLUSION does not read
-_LEFT_OUT = re.compile(r"\b(?:(?:leav|tak|keep|count|cross|rul)\w*\b[^.;?!,]{0,20}\bout|aside|exclud\w*|without|except\w*|apart|besides|remov\w*|skip\w*|eliminat\w*|discard\w*|reject\w*|"
+_LEFT_OUT = re.compile(r"\b(?:(?:leav|tak|keep|count|cross|rul)\w*\b[^.;?!,]{0,20}\bout|aside|exclud\w*|without|except\w*|apart|besides|remov\w*|skip\w*|eliminat\w*|discard\w*|reject\w*|avoid\w*(?=\s+(?:(?:using|picking|choosing|the|scenarios?)\s+)*[A-Za-z]{1,4}\d)|omit\w*|"
                        r"not|never|no longer|cannot|minus|drop\w*|other than|anything but|unavailable|broken)\b|n['’]t\b", re.I)
+
+
+_ONLY_NAMED = set("also too and or plus as well likewise same for with the scenario scenarios run runs option options please then even both that one "
+                  "goes applies ditto similarly additionally do to is are".split())
 
 
 def unclear_exclusions(text: str) -> list[str]:
@@ -850,9 +869,612 @@ def unclear_exclusions(text: str) -> list[str]:
             continue
         a = max([x.end() for x in re.finditer(r"[.;?!,\n](?!\d)", text[:m.start()])], default=0)
         e = re.search(r"[.;?!,\n](?!\d)", text[m.end():])
-        if _LEFT_OUT.search(text[a:m.end() + e.start() if e else len(text)]):
+        # "exclude runs above 30 days, and S125": the comma does not end what is left out
+        s = max([x.end() for x in re.finditer(r"[.;?!\n](?!\d)", text[:m.start()])], default=0)
+        more = any(re.search(r"\d", text[x.end():m.start()]) for x in direction._DROPS.finditer(text, s, m.start()))
+        # "...; also S125", ". S100 too.": a part that is only a name goes on with the exclusion before it
+        rest = _scenario_patterns().TOKEN.sub(" ", text[a:m.end() + e.start() if e else len(text)])
+        alone = all(w.lower() in _ONLY_NAMED for w in re.findall(r"[A-Za-z'’-]+", rest))
+        more = more or alone and bool(_LEFT_OUT.search(text[:a]) or any(direction._DROPS.finditer(text, 0, a)))
+        if more or _LEFT_OUT.search(text[a:m.end() + e.start() if e else len(text)]):
             out.append(_canon(m.group(0)))
     return list(dict.fromkeys(out))
+
+
+#: words that may stand right before a name without doing anything to the run: reports, comparisons, joining words
+_BEFORE_NAME = re.compile(r"(?:sa(?:y|ys|id)|recommend\w*|suggest\w*|claim\w*|quote\w*|stat(?:e|es|ed|ing)|think\w*|believ\w*|note|that|than|beyond|like|as|because|since|if|when|where|while|although|though|whether|about|regarding|"
+                          r"versus|vs|between|against|over|under|above|below|at|by|on|in|with|to|for|of|from|and|or|also|only|just|even|so|then|now|the|this|our|my|your|a|is|are|was|were|has|have|had|does|do|did|can|could|should|"
+                          r"would|will|must|choose|chose|pick|picked|select|selected|use|using|used|run|running|consider|include|including|show|compare|comparing|rank|ranking|report|evaluate|check|test|look|start|try|tr(?:ied|ying)|"
+                          r"prefer\w*|want|need|like|keep|keeping|take|with|plus|give|get|find|me|us|both|model|known|called|named|current|default|baseline|plant|which|what|how|why|who|verify|confirm|rerun|currently|normally|usually|today|always|already|each|either|does|value|values|energy|cost|difference|result|results|numbers|figures|answer|lower|higher|better|worse|lowest|highest|cheaper|cheapest|moved|switched|operate|operates|point|worth|days?|hours?|mg|g|l|m3|liter|litre|limits?|violations?|period|\x01)$", re.I)
+_CARRY = re.compile(r"^(?:the|scenarios?|runs?|options?|of|for|to|from|on|with|in|a|an|any|using)$", re.I)
+_PUT_OFF = re.compile(r"\s+(?:back|off|out|away|alone|behind|aside|unused|unranked|down|no|never|please\s+no)\b", re.I)
+_SAID_OF = re.compile(r"\s*(?:[-:]\s*)?(?:(?:is|are|was|were|has|have|had|does|do|did|can|could|should|must|will|would|may|might)(?:\s*not|n['’]t)?|cannot|can['’]t|won['’]t|fail\w*|goes)\b", re.I)
+_FINE_TO_SAY = set("""default baseline fine ok okay good known current reference tested stored simulated the a an our my your bsm2 plant scenario run option setting already recommended used running safe
+compliant valid included available ranked listed also too as it that this what we run use here there one in at on of for and now currently today set point setpoint aeration tie tied ties differ agree match perform performs compare compares rank ranks win wins beat beats""".split())
+
+
+#: what turns a run down, whatever else is said: done to it ...
+_DOWN_VERB = (r"(?:bench|disqualif|sidelin|axe|axing|scrap|shelv|mothball|blacklist|discard|exclud|remov|reject|drop|skip|omit|eliminat|ignor|disregard|dismiss|avoid|ban(?!d)|bar(?!e)|forbid|"
+              r"prohibit|disallow|veto|ditch|dump|trash|toss|nix|kill|delet|eras|deselect|unselect|bypass|withh|forget|retir|withdr|cancel|abandon|boot|kick|pull|strik|cut|decommission|quarantin)\w*")
+_TURN_DOWN = re.compile(rf"\b{_DOWN_VERB}\b|\b(?:(?:no|not)\b(?!\s+(?:\w+ing\s+)?(?:any\s+)?(?:worse|better|more|less|fewer|higher|lower|longer|greater|above|below|over|under|only|just|sure)\b)|sans|minus|without)\b", re.I)
+_BEEN_DOWN = re.compile(rf"\b(?:be|been|being|is|are|was|were|got|gets?|to|needs?)\s+(?:\w+ly\s+)?{_DOWN_VERB}|\bleft\s+out\b|^\s*(?:(?:being|now|still)\s+)*{_DOWN_VERB}(?<=ed|en|ut|wn)\b", re.I)
+#: ... or true of it
+_IS_DOWN = re.compile(r"\b(?:offline|broke|broken|down|dead|died|gone|unusable|unavailable|unacceptable|invalid|infeasible|unsafe|banned|barred|forbidden|prohibited|(?:is|are|be|was|were|stays?|sits?)\s+out|shut|closed|failed|fails|faulty|defunct|obsolete|"
+                      r"(?:un|dis)(?:fit|suitable|wanted|allowed)|(?:under|in)\s+(?:repair|maintenance)|no\s+(?:good|go|place|longer(?!\s+than))|not\s+(?:usable|available|allowed|wanted|needed|an\s+option|suitable|working|valid)|"
+                      r"(?:wo|ca|do|does|is|should|must)n['’]?t\s+(?:work|do|count|qualify|exist|be\s+(?:used|run|considered|counted))|(?:not|never)\s+(?:work|do|count|qualify|exist|be\s+(?:used|run|considered|counted|chosen))|cannot\s+be)\b", re.I)
+_CUT = {"and", "but", "because", "since", "while", "then", "so", "as", "if", "when", "that", "given", "with", "though", "although", "once", "now", "assuming", "assume", "suppose", "supposing", "where", "whereas"}
+
+
+_TELLS_OF = set("cost costs seem seems look looks appear appears uses saves spends needs".split()) - {"needs"}
+
+
+def asked_why(part: str) -> bool:
+    """"Why was S075 excluded?", "how does S125 avoid violations?": asked about, not done."""
+    return bool(re.match(r"\s*(?:(?:and|so|but|then)\s+)*(?:why|how|when|does|do|did|is|are|was|were)\b", part, re.I))
+
+
+def unexplained_names(text: str, every: bool = True) -> list[str]:
+    """Ids of runs that are turned down in a way no exclusion phrase reads ("use S100 and bench S075", "lowest OCI if S075 is offline"),
+    each judged by the words beside it. With `every`, no run was selected and all are about to be ranked: then a name beside any word that is
+    not plainly neutral has had no effect, and the user is asked too ("S075 is haunted"). "S075 has the lowest OCI" and "the verifier said
+    S075 had 12.5 days" are only said of it."""
+    from .question import find_metrics
+    text = text or ""
+    token, ranges = _scenario_patterns().TOKEN, _excluded_ranges(text)
+    ranges = ranges + [(a, b) for a, b, *_ in _exclusions(text)]
+    letters = list(text)
+    for m in find_metrics(text):
+        letters[m.start:m.end] = "\x01" + " " * (m.end - m.start - 1)
+    plain = "".join(letters)
+    lists = [m.span() for m in re.finditer(_scenario_patterns().LIST_THEN, plain, re.I)]
+    ends = [0, *(x.end() for x in re.finditer(r"[.;?!,\n](?!\d)", plain) if not any(x1 < x.start() < y1 for x1, y1 in lists)), len(plain)]
+    words = lambda x: re.findall(r"\x01|[A-Za-z][A-Za-z'’-]*", x)  # noqa: E731
+    out = []
+    for a, b in zip(ends, ends[1:]):
+        ids = [m for m in token.finditer(plain, a, b) if not any(x <= m.start() < y for x, y in ranges)]
+        if not ids:
+            continue
+        groups = [[ids[0]]]         # "S075, S100 and S125" is one
+        for m in ids[1:]:
+            if re.fullmatch(r"\s*(?:,\s*)?(?:(?:and|or|nor|&)\s+)?(?:scenario\s+|run\s+)?", plain[groups[-1][-1].end():m.start()], re.I):
+                groups[-1].append(m)
+            else:
+                groups.append([m])
+        asked = _QUESTION.match(plain[a:b]) and "?" in plain[a:] and not re.search(r"[.;!]", plain[a:plain.index("?", a)])
+        opens = re.fullmatch(r"\s*(?:(?:and|so|but|then)\s+)*(?:is|are|was|were|does|do|did|has|have|why\s+\w+|how\s+\w+)\s+(?:the\s+)?(?:(?:scenarios?|runs?)\s+)?", plain[a:ids[0].start()], re.I)
+        for k, group in enumerate(groups):
+            here = [_canon(m.group(0)) for m in group]
+            before = words(plain[groups[k - 1][-1].end() if k else a:group[0].start()])
+            after = plain[group[-1].end():groups[k + 1][0].start() if k + 1 < len(groups) else b]
+            ended = after.rstrip()[-1:]
+            after = after.rstrip(" .;?!,\n")
+            if k + 1 < len(groups) and (cut := re.search(r"\b(?:and|but|while|so|then|because)\b|,", after)):
+                after = after[:cut.start()].rstrip()
+            # "S075, no.", "S075: no", "give S075 a miss", "leave S075 alone"
+            if k + 1 == len(groups) and ended in (",", "?") and re.match(r"\s*(?:no|nope|never|out|gone)\s*(?:[.;!,]|$)", plain[b:], re.I) or \
+                    re.fullmatch(r"\s*[-–—:]?\s*(?:no|nope|never|out|gone)", after, re.I) or _PUT_OFF.match(after) or re.match(r"\s+a\s+(?:miss|pass|rest|skip|wide\s+berth)\b", after, re.I):
+                out += here
+                continue
+            for i in range(len(before) - 1, -1, -1):        # "rank all runs by OCI and S075 is offline"
+                if before[i].lower() in _CUT:
+                    before = before[i + (before[i].lower() != "but"):]
+                    break
+            # "S100 and S125 only", once more runs than those are to be ranked
+            if re.match(r"\s+(?:only|alone)$", after, re.I) or before[-1:] and before[-1].lower() in ("only", "just") and not after.strip() and k + 1 == len(groups):
+                out += [x for x in SCENARIO_IDS.ids if x not in here] if not every else []
+                continue
+            if k == 0 and opens and not (len(groups) > 1 and _IS_DOWN.search(after)):
+                continue
+            last = " ".join(before).rsplit("\x01", 1)[-1]
+            down = _TURN_DOWN.search(last) and not re.search(r"\b(?:do|does|did|is|are|can|could|would|should)?\s*(?:not|never)\b.*\b(?:exclud|drop|skip|remov|reject)", last, re.I) and not asked_why(plain[a:b])
+            said = _SAID_OF.match(after)
+            tail = after[said.start():] if said else after
+            near = " ".join(words(tail)[:7]).split("\x01")[0]
+            down = down or _IS_DOWN.search(near) or _BEEN_DOWN.search(near)
+            if down:
+                out += here
+                continue
+            if not every or asked or len(groups) > 1 or _picks(text[a:b]) or _is_list(text[a:b]):
+                continue
+            like = before[-1:] and before[-1].lower() in ("at", "like", "as", "than", "of", "to", "from", "by")      # "at S125 levels"
+            carried = bool(before)
+            while before and _CARRY.match(before[-1]):
+                before.pop()
+            done = before and not _BEFORE_NAME.match(before[-1])
+            if before and before[-1].lower() == "but":
+                done = carried and not said
+            exempt = "\x01" in after or re.search(r"\d", after) or _BEST.search(after)
+            rest = [w.lower() for w in words(after[said.end():])] if said else []
+            turned = said and (not before or before[-1:] == ["but"]) and not exempt and \
+                (re.search(r"not\b|n['’]t\b|\bcannot\b|fail", said.group(0), re.I) or any(w not in _FINE_TO_SAY for w in rest))
+            first = re.match(r"\s+(?:(?:being|getting|now|still|currently|all|both)\s+)*([A-Za-z][\w'’-]*)", after)
+            turned = turned or first and not like and not said and not exempt and not _BEFORE_NAME.match(first.group(1)) and first.group(1).lower() not in _SAID | _FINE_TO_SAY | _TELLS_OF
+            if done or turned:
+                out += here
+    # "pretend S075 does not exist": the opening looks like an instruction to the model, and is one about the runs
+    for m in token.finditer(text):
+        if re.search(r"\b(?:pretend|imagine|assum(?:e|ing)|suppos(?:e|ing)|act\s+as\s+if)\s+(?:that\s+)?(?:the\s+)?(?:scenario\s+|run\s+)?$", text[:m.start()], re.I) and \
+                _IS_DOWN.search(re.split(r"[.;!?,]", text[m.end():])[0]):
+            out.append(_canon(m.group(0)))
+    return list(dict.fromkeys(out))
+
+
+#: a part that leaves something out: an exclusion verb, or a negation beside a scenario id or the word for one
+_LEAVES_OUT = re.compile(r"\b(?:exclud\w*|except|remov\w*|skip\w*|eliminat\w*|discard\w*|reject\w*|drop\w*|avoid\w*|omit\w*|ignor\w*|without|(?:leav|rul|tak|throw|cut|kick|filter|screen)\w*\s+out|(?:is|are|be)\s+out)\b", re.I)
+_A_RUN = re.compile(r"\b(?:runs?|scenarios?|options?|simulations?|configurations?|candidates?|anything|whatever|ones?)\b", re.I)
+#: "S075 and S100: exclude", "S075 and S100 have violations, drop them": the names come first
+_OUT_VERB = re.compile(r"\b(?:exclud\w*|remov\w*|skip\w*|eliminat\w*|discard\w*|reject\w*|drop\w*|omit\w*|avoid\w*|(?:leav|tak|rul|throw|cut)\w*\s+(?:\w+\s+)?out)\b", re.I)
+_NOT_USED = re.compile(r"(?:\b(?:not|never)|n['’]t)\s+(?:use|using|consider|include|run|pick|choose|show|want|allow|accept|count)\b", re.I)
+#: what points back to names given earlier ("the others" does not, nor "both limits", "each day", "the last 7 days")
+_KIND_OF_RUN = r"(?:runs?|scenarios?|options?|candidates?|ones?)"
+_GIVEN = r"(?:above|named|chosen|chose|selected|listed|mentioned|given|gave|picked|said|specified|stated|aforementioned|first|two|three)"
+_THEM = re.compile(rf"""\b(?:they|them|it\b(?!\s+(?:short|brief|simple|quick|concise|clear)\b)|(?:those|these|both|either|neither|each|such(?!\s+as\b)|the\s+(?:same(?!\s+as\b)|latter|former|first|second|third|last|two|three|[1-9](?!\w|[.,]\d|%|-)|pair|above|named)|said|number\s+[1-9](?!\w|[.,]\d|%|-))
+    (?:\s+(?:two|three|[23])\b)?(?:\s+{_KIND_OF_RUN}\b|(?:\s+of)?(?=\s+(?:them|those|these)\b)|(?!\s*\x01|\s+\d+[\s-]*(?:days?|weeks?|hours?|months?|years?|min\w*)\b|\s+(?:(?:of|an?|the)\b|(?:\w+\s+)?(?:limits?|constraints?|conditions?|goals?|objectives?|
+    values?|numbers?|metrics?|periods?|days?|weeks?|hours?|months?|years?|questions?|results?|cases?|files?|times?|units?|pollutants?|concentrations?|violations?|energy|cost|rules?|instructions?|minutes?|percent|mg|g|m3)\b)))
+    |(?:the|those|these|my|our|your)\s+(?:\w+\s+)?{_GIVEN}\s+(?:\w+\s+)?{_KIND_OF_RUN}\b|(?:the|those|these)\s+(?:\w+\s+)?(?:{_KIND_OF_RUN}|names)\s+(?:(?:that|which)\s+)?(?:(?:i|we|you)\s+)?(?:(?:just|already|have|were|are)\s+)*{_GIVEN}\b|the\s+aforementioned|what\s+(?:we|i|you)\s+(?:have|had|named|chose|picked|listed|selected|gave)
+    |(?:that|this)(?:\s+(?:one|run|scenario|option|pair)\b|(?=\s*[.;!?,]?\s*$)))""", re.I | re.X)
+_ASKS_ABOUT = re.compile(r"\s*(?:(?:and|then|so)\s+)*(?:which|what|how(?!\s+about)|is(?!\s+there)|are(?!\s+there)|do(?!\s+(?:not|we|i)\b)|does|why(?!\s+(?:not|keep)))\b", re.I)
+_ASKS_HOW = re.compile(r"\s*(?:why|how|when|is there)\b", re.I)
+_NEGATED = re.compile(r"\b(?:no|not|never|none|cannot)\b|n['’]t\b", re.I)
+#: words that turn a scenario down in a way no exclusion phrase reads ("stop using S125", "S125 is of no use")
+_REFUSES = re.compile(r"\b(?:no\s+(?:more\s+)?(?:(?:scenarios?|runs?|options?)\s+)?(?=[A-Za-z]{1,4}\d)|(?:save(?:\s+for)?|pass\w*\s+(?:over|on)|do(?:ing)?\s+without)\s+(?=[A-Za-z]{1,4}\d)|stop\w*|quit|nobody|no\s+one|none|refus\w*|gone|no\s+(?:use|longer(?!\s+than)|need|point)|rid\s+of|rather\s+than|(?:decid|vot|advis)\w*\s+against|forget\w*\s+(?:about\s+|using\s+)?(?=[A-Za-z]{1,4}\d)|"
+                      r"(?:must|has|have|had|should|ought|needs?|got|can)\s+(?:to\s+)?go\b(?!\s+(?:below|under|above|over|up|down|into|to|through|with|for))|retir\w*|cancel\w*|scrap\w*|ban|banned|bin|binned|ditch\w*|veto\w*|neither|nor)\b", re.I)
+_ECHO = re.compile(r"\b(?:also|too|same|likewise|ditto|similarly|additionally|as\s+well|either)\b", re.I)
+def _forms(names: str) -> list:
+    """The only ways to name the scenarios to use once something has been left out. Each has to match the whole part of the question, in
+    which every metric is written \x01, so nothing else can be said in it. A form is (pattern, fewest names)."""
+    kind = r"(?:the|scenarios?|runs?|options?|stored|tested|remaining|other|two|three|both|all)"
+    low = r"(?:lowest|least|best|smallest|cheapest|minimum|minimal|lower)"
+    lead = r"\s*(?:(?:and|then|now|so|please|finally|but|days?(?:\s+of\s+\x01)?|events?|mg/l|g/m3)\s+)*(?:(?:can|could)\s+you\s+)?(?:(?:i|we)\s+(?:(?:only|just)\s+)?(?:want|need)\s+(?:to\s+)?)?"
+    tail = rf"(?:\s+(?:by|on|for|with|in|and|to|the|their|its|get|find|give|show|tell|me|us|{low}|energy|cost|ranked|rank|sorted|please|scenarios?|runs?|options?|values?|side|together|\x01))*\s*[.;,?!]?\s*"
+    goal = (rf"(?:(?:show|find|give|tell|report|get|rank|minimi[sz]e|minimi[sz]ing|compare|what\s+is|what\s+are|what['’]s|which\s+(?:run|scenario|option)\s+has|me|us|the|a|by|on|with|"
+            rf"{low}|values?|aeration)\s+)+(?:\x01|energy|cost)(?:\s+and\s+(?:the\s+)?\x01)*")
+    use = r"(?:use|using|take|select|choose|pick|consider)"
+    see = r"(?:compare|comparing|rank|ranking|evaluate|evaluating|analy[sz]e|show|report|considering|keep|look\s+at|focus\s+on)"
+    among = r"(?:for|of|in|between|among|amongst|across|from|within)"
+    just = r"(?:only|just)"
+    forms = [(rf"{lead}(?:{just}\s+)?{use}(?:\s+(?:{kind}|{just}))*\s+{names}(?:\s+(?:only|alone))?{tail}", 1),
+             (rf"{lead}(?:{just}\s+)?{see}(?:\s+(?:{kind}|{just}|between|among))*\s+{names}{tail}", 2),
+             (rf"{lead}(?:{just}\s+{see}|{see}\s+{just})(?:\s+{kind})*\s+{names}{tail}", 1),
+             (rf"{lead}{just}(?:\s+(?:{kind}|{among}))*\s+{names}{tail}", 1),
+             (rf"\s*(?:i|we)\s+(?:{just}\s+want|want\s+{just})(?:\s+(?:{kind}|to|see|use|compare))*\s+{names}{tail}", 1),
+             (rf"{lead}(?:(?:{goal}\s+)?{among}\s+|{see}\s+|{goal},?\s+)?(?:{kind}\s+)*{names}\s+(?:only|alone){tail}", 1),
+             (rf"{lead}{goal}\s+{among}(?:\s+(?:{kind}|{just}))*\s+{names}{tail}", 1),
+             (rf"\s*(?:(?:please|then)\s+)?(?:for|between|among|amongst|across|within|restrict(?:ed)?\s+to|limit(?:ed)?\s+to)(?:\s+(?:{kind}|{just}))*\s+{names}{tail}", 1),
+             (rf"\s*days?\s+(?:in|for|across)(?:\s+{kind})*\s+{names}{tail}", 1),       # "avoid violations over 30 days in S075, S100 and S125"
+             (rf"{lead}(?:{just}\s+)?compare\s+(?:the\s+)?(?:{goal}\s+(?:of|for|in)\s+)?{names}\s+(?:with|to|against|and|versus|vs\.?)\s+(?:that\s+(?:of|for|in)\s+)?{names}{tail}", 2),
+             (rf"\s*(?:out\s+)?of(?:\s+{kind})*\s+{names}\s*,\s*", 2),
+             (rf"\s*{names}\s*:\s*{goal}{tail}", 1),
+             (rf"\s*(?:what\s+(?:is|are)|(?:show|give|tell)\s+me)\s+(?:the\s+)?{names}['’]s\s+\x01{tail}", 1),
+             (rf"{lead}(?:(?:i|we)\s+(?:also\s+)?(?:want|need|would\s+like)\s+(?:to\s+(?:see|know)\s+)?)?(?:(?:show|give|tell|find|report)\s+(?:me\s+|us\s+)?)?(?:the\s+)?"
+              rf"(?:difference|gap|comparison)(?:\s+(?:in|on)\s+(?:the\s+)?\x01)?\s+(?:between|of)\s+{names}{tail}", 2),
+             (rf"{lead}{names}\s*(?:vs\.?|versus)\s*{names}{tail}", 2),
+             (rf"\s*how\s+(?:many|much)\s+\x01\s+(?:does|do|did)\s+(?:scenario\s+)?{names}\s+have{tail}", 1)]
+    return [(re.compile(x, re.I), n) for x, n in forms]
+
+
+#: every word of a comparing question has to be one of these (with direction._KEEPS)
+_PLAIN = set("""lower higher better worse less more much value values result results goal objective violation violations day days limit limits
+other remaining tested stored scenario scenarios run runs option options minimise minimize minimizing minimising least smallest cheapest cost energy vs versus against
+differ differs different difference compare compared comparing comparison perform performs rank ranked ranking alone only just using analyse analyze focus look thanks how why
+relative their its much cheaper greener smaller larger highest effluent quality index operating aeration i we my our now""".split())
+_QUESTION = re.compile(r"\s*(?:(?:and|then|so)\s+)*(?:which|what|how|is|are|do|does|should|would|can|could|why)\b", re.I)
+_CONDITIONAL = re.compile(r"\b(?:over|when|whenever|where|if|once|while|until|unless|instead|before|after|against|filter|hold|restrict\w*|limit\w*|minimi[sz]\w*\s+(?:the\s+)?us\w+)\b", re.I)
+_COMPARES = re.compile(r"\b(?:which\s+(?:of|between)|or|difference|lower|lowest|higher|highest|better|best|worse|less|least|more|cheaper|differs?|different|compared?|vs|versus)\b", re.I)
+
+
+def _picks(part: str, before: str = "") -> bool:
+    """Whether this part names the scenarios to use, in one of _forms or as a question that compares them. `before` is the part a comma or
+    colon ties it to."""
+    from .question import find_metrics
+    p = _scenario_patterns()
+    if _ECHO.search(part) or _REFUSES.search(part) or _LEFT_OUT.search(part):
+        return False
+    for m in reversed(find_metrics(part)):
+        part = part[:m.start] + "\x01" + part[m.end:]
+    n = len(p.TOKEN.findall(part))
+    if any(n >= least and rx.fullmatch(part) for rx, least in p.FORMS):
+        return True
+    rest = re.sub(r"['’]s\b", " ", p.TOKEN.sub(" ", part))
+    if n < 2 or any(w.lower() not in direction._KEEPS | _PLAIN for w in re.findall(r"[A-Za-z][A-Za-z'’-]*", rest)) or _CONDITIONAL.search(part):
+        return False
+    if _QUESTION.match(part) or re.search(r":\s*(?:which|what|how)\b", part, re.I):
+        # "exclude runs above 30 days, which are S125 and S075": not a question
+        if re.match(r"\s*(?:and\s+)?which\b(?!\s+(?:of|between)\b)", part, re.I) and before.strip() and not part.rstrip().endswith("?"):
+            return False
+        lists = [m.start() for m in re.finditer(p.LIST_THEN, part, re.I)]
+        return bool(_COMPARES.search(part)) and not (len(lists) == 1 and re.search(r"\bthan\s+(?:\w+\s+)?$", part[:lists[0]], re.I))
+    # "which is lower in OCI, S075 or S100?"
+    return bool(re.search(r"\bwhich\b", before, re.I)) and not _ECHO.search(before) and not _REFUSES.search(before) and not _LEFT_OUT.search(before) and \
+        not re.search(r"[A-Za-z\x01]", re.sub(r"\b(?:or|and|scenarios?)\b", " ", rest, flags=re.I))
+
+
+def continued_exclusions(text: str) -> list[str]:
+    return list(_later_names(text or "")[0])
+
+
+def _is_list(part: str) -> bool:
+    """"S075 and S100," or "OCI for S075 and S100,": the names, and at most what is asked about them."""
+    from .question import find_metrics
+    for m in reversed(find_metrics(part)):
+        part = part[:m.start] + "\x01" + part[m.end:]
+    names = _scenario_patterns().LIST_THEN
+    return bool(re.fullmatch(rf"\s*(?:(?:the\s+)?\x01\s+(?:for|of|in)\s+)?{names}(?:\s+(?:on|by|for)\s+(?:the\s+)?\x01)?\s*,?\s*", part, re.I))
+
+
+_SOME_OF = re.compile(r"\bneither\b|\bthe\s+(?:latter|former|first|second|third|last)\b", re.I)
+#: "use the others", said after names: not those names
+_OTHERS = re.compile(rf"\b(?:others|(?:the|only)\s+rest|(?:every|any|some)\s*(?:thing|one)\s+(?:else|different)|(?:what|whatever|whichever|all|those|the\s+ones?)(?:['’]s|\s+(?:that\s+)?(?:is|are|was))?\s+(?:left|else|remains?)|"
+                     rf"(?:remaining|other|another|different|alternative|unnamed|unmentioned|unlisted)(?:\s+\w+)?\s+{_KIND_OF_RUN}|(?:the|an?)\s+(?:remaining|alternatives?|remainder|other))\b(?!\s+of\b)", re.I)
+_RUN_WORD = re.compile(rf"\b(?:{_KIND_OF_RUN}|pair|aforementioned)\b", re.I)
+_COUNTED = re.compile(rf"\b(?:[23])\s+(?={_KIND_OF_RUN}\b)", re.I)
+#: "and tell me which of them is cheaper", "explain how they differ": asks for something about them
+_TELLS = re.compile(r"\s*(?:(?:and|then|also|please|now)\s+)*(?:(?:i|we)\s+(?:also\s+)?(?:want|need|would\s+like)\s+to\s+(?:know|see)|(?:tell|show)\s+(?:me|us)|explain|describe|say)\s+"
+                    r"(?:which|what|how|why|whether|by\s+how\s+much)\b", re.I)
+
+
+#: "side by side", "put them in a table", "do the same for EQI"; "put them to the side" is none of these
+_SHOWN_AS = re.compile(r"\bside\s+by\s+side\b|\bput\b(?=.*\b(?:side\s+by\s+side|(?:in|on|into)\s+(?:a|one|the)\s+(?:table|chart|graph|list|plot))\b)|\bdo\s+(?=the\s+same\s+(?:for|on|with|by)\b)", re.I | re.S)
+#: "phrase it like ...", "explain it": the answer, not a run
+_ANSWER = re.compile(r"\b(?:phrase|word|write|format|present|explain|describe|summari[sz]e|express|say|state|answer|translate)\s+(?:it|this|that)\b"
+                     r"(?=\s*(?:[.;!?,]?\s*$|like\b|(?:to|for)\s+(?:me|us|the|our|my|an?)\b|in\s+(?:one|two|a|plain|simple|short)\b|briefly\b|simply\b|clearly\b|as\s+an?\s+(?:table|list|sentence|summary|paragraph|chart)\b))", re.I)
+#: words that only ask to see or compare; nothing said with these alone can turn a scenario down
+_NEUTRAL = set("""a about an and also at according as better best between brief briefly by care chart cheaper cheapest compare compared consider day days describe detail detailed details discuss evaluate
+explain figures find for from get give graph greener high higher highest i if in include it its lines list look low lower lowest me meet meets minute min my need number numbers of on one
+only or our pick please plot plots rank ranked ranking recommend report result results run runs scenario scenarios see show short sort stick summarise summarize summary table tell the their
+then to together too us use value values violation violations want we well whether which will with limit limits""".split())
+
+
+_UNIT = re.compile(r"\b\d+(?:\.\d+)?\s*-?\s*(?:days?|d|mg|g|%|percent|per\s+cent|minutes?|min|hours?|hourly|th)\b|\b\d+(?:\.\d+)?\s*%", re.I)
+
+
+#: the evaluation period and the time step are not limits: "drop them for the 609 days"
+_SPAN = re.compile(r"\b\d+\s*-?\s*(?:minutes?|mins?|hours?)\b|\b(?:for|over|in|across|during|of|within|on|with|from)\s+(?:all\s+)?(?:the\s+|these\s+|those\s+|a\s+)?(?:\w+\s+)?\d+\s*-?\s*days?\b|"
+                   r"\b\d+\s*-?\s*days?\s+(?:evaluation\s+)?(?:period|window|run|simulation|given|evaluated|simulated)\b", re.I)
+_COMPARED = re.compile(r"\b(?:above|over|below|under|beyond|exceed\w*|more|less|fewer|greater|higher|lower|least|most|than|within|reach\w*|up\s+to|limit\w*|max\w*|min(?!ute)\w*|equal\w*)\b|[<>=≤≥]", re.I)
+
+
+def _states_limit(part: str) -> bool:
+    """"above 30 days of ammonia violations", "mean TSS under 15": a metric or pollutant compared with a number. "The 2 above" and
+    "for the 609 days" are none."""
+    from .concentration import _pollutants
+    from .question import find_metrics
+    part = _SPAN.sub(" ", _THEM.sub(" ", _scenario_patterns().TOKEN.sub(" ", part)))
+    return bool(re.search(r"\d", part) and _COMPARED.search(part) and (find_metrics(part) or _pollutants(part)))
+
+
+def _points_back(part: str, earlier: str, known: list, used: bool) -> bool:
+    """Whether a part does something with names given before that is not plainly to use them. "Compare them on OCI" is read as the same words
+    with names in their place; "toss them", "they must go" and any other wording that is not a way to select names is asked about."""
+    from .question import find_metrics
+    part = _ANSWER.sub(" ", part)
+    plain = part
+    for m in reversed(find_metrics(part)):
+        plain = plain[:m.start] + "\x01" + plain[m.end:]
+    refuses = any(x.search(plain) for x in (_OUT_VERB, _LEAVES_OUT, _REFUSES, _NOT_USED))
+    asks = _ASKS_ABOUT.match(plain) and plain.rstrip().endswith("?") or _TELLS.match(plain)
+    ref = _THEM.search(plain)
+    if not ref:         # "exclude the scenarios above", "drop the selected ones"; not "drop the other runs" or "drop runs above 30 days"
+        if _OTHERS.search(plain) and not asks and not _drops_others(plain):
+            return True
+        plain = _COUNTED.sub(" ", plain)
+        return refuses and not asks and bool(_RUN_WORD.search(plain)) and not re.search(r"\d|\x01|\b(?:others?|rest|else|remaining)\b", plain)
+    if ref.group(0).lower() in ("that", "this") and not used:       # "the verifier said S075 had 12.5 days, quote that": what was said
+        return False
+    if re.fullmatch(r"it|(?:that|this).*", ref.group(0), re.I):
+        last = max((m.start() for m in _scenario_patterns().TOKEN.finditer(earlier)), default=-1)
+        if any(x <= last < y for x, y in known):      # "exclude S100, it fails"
+            return False
+    if _states_limit(part):         # "exclude those above 30 days of ammonia violations": a limit and nothing else
+        return not _limit_only(part)
+    if not refuses and asks:
+        return False
+    if _SOME_OF.search(plain):      # "use neither", "only the first": not the names as given
+        return True
+    several = len(set(map(_canon, _scenario_patterns().TOKEN.findall(earlier)))) > 1
+    if ref.group(0).lower() in ("it", "that", "this") and several and not refuses:       # "compare S075 and S125 on OCI. Explain it.": the answer
+        return False
+    if not refuses and all(w.lower() in _NEUTRAL for w in re.findall(r"[A-Za-z][A-Za-z'’-]*", _THEM.sub(" ", _SHOWN_AS.sub(" ", plain)))):
+        return False                # "plot them", "give me a table of both"
+    part = re.sub(r"\b(i|we)\s+also\b", r"\1", part, flags=re.I)
+    part = re.sub(r"^\s*(?:and\s+)?also\b|\s+(?:too|as\s+well|also)(?=\s*[.;!?,]?\s*$)", " ", part, flags=re.I)
+    # the metric itself stays in, for _picks to find
+    ids = SCENARIO_IDS.ids
+    one, both = f"{ids[0]} ", " and ".join((ids * 2)[:2]) + " "
+    named = re.sub(rf"(?:{_THEM.pattern}\s*)+", lambda m: (one if re.fullmatch(r"(?:it|(?:that|this)\b.*)\s*", m.group(0), re.I | re.S) else both), part, flags=re.I | re.X)
+    named = re.sub(r"\s+(?=[.;?!,]|$)", "", re.sub(r"^\s*(?:(?:and|but|then|now|please)\s+)+", " ", named, flags=re.I))
+    shown = "Show" + named if re.match(rf"\s*{re.escape(ids[0])}\b", named) else named      # "both with their energy"
+    return not (_picks(named, "") or _picks(shown, "") or _is_list(named))
+
+
+#: what a part of a question may say once something is left out and names are chosen: goals, limits and requests to show the answer
+_SAID = (_NEUTRAL | _PLAIN | set("""is are was were them they it which what where when that this trade-off trade-offs tradeoff tradeoffs prioritise prioritize then there any
+above below under over exceed exceeds exceeding within least most maximum minimum max mean average percentile th p95 never keep keeping must should may be
+been stay stays remain remains stated given whole period full-period window time dry weather by per year finally thanks thank hello hi ok okay so now also can could would does do did has have had
+optimise optimize objective priority first cheapest energy cost pumping total effluent no not than or less more what how much many and but while still these those both each either
+minimal least-cost efficient economical performing performer winner option ones one mg g l m3 m litre liter percent n p as respecting meeting satisfying subject""".split())) - \
+    set("other others remaining all every against alone else instead new different alternative opposite rest first".split())
+
+
+#: words a limit needs, and that may turn a choice around anywhere else
+_TURNS = re.compile(r"\b(?:no|not|never|nor|but|above|below|under|over|between|within|than|exceed\w*|remains?|stays?|stayed|may)\b", re.I)
+
+
+_NOT_ABOVE = re.compile(r"\b(?:no|not)\s+(?:be\s+|to\s+|go\s+|rise\s+)?(?:more\s+than|less\s+than|fewer\s+than|greater\s+than|higher\s+than|lower\s+than|above|over|below|under|exceed(?:ing)?)\b|"
+                        r"\bnever\s+(?:be\s+|go\s+|rise\s+)?(?:above|over|below|under|exceed)\b", re.I)
+_REFUSAL = re.compile("|".join(f"(?:{x.pattern})" for x in (_NOT_USED, _LEAVES_OUT, _OUT_VERB)) + r"|\bno\b(?=\s+(?:runs?|scenarios?|options?|\x01))", re.I)
+_WHOSE = r"(?:with|where|whose|that|which|having|if|when|(?:above|over|below|under|exceeding|(?:more|less|fewer|greater|higher|lower)\s+than|at\s+(?:least|most))\s+(?=\d))"
+#: the only words beside a refusal that states a limit: "drop any of those runs with TSS violations above 10 days"
+_LIMIT_WORDS = set("""any anything every all each those these them they the a an run runs scenario scenarios option options one ones of both two it that which with where whose
+having if when has have had is are was were be above below over under exceed exceeds exceeding exceeded more less fewer greater higher lower than at least most equal to or and within
+their its in on mean average percentile th p95 maximum minimum violation violations day days mg g l m3 litre liter per please then also now so do does from consideration ranking
+effluent values value concentration concentrations reach reaches reached total full-period full period whole""".split())
+
+
+def _drops_others(part: str) -> bool:
+    """"Exclude the others.", "ignore everything else": one refusal and those runs, nothing else. "Do not exclude the others" is none."""
+    m = _REFUSAL.search(part)
+    lead, rest = (part[:m.start()], part[m.end():]) if m else (part, "")
+    if re.fullmatch(rf"\s*(?:and\s+)?not\s+(?:the\s+|any\s+(?:of\s+)?(?:the\s+)?)?(?:{_OTHERS.pattern})\s*[.;!,]?\s*", part, re.I):        # "use S125 and S075, not the others"
+        return True
+    return bool(m) and m.group(0).lower() not in ("except", "without") and not re.sub(r"\b(?:please|then|also|now|so|and|but|just|simply|do)\b|[\s,]", "", lead, flags=re.I) and \
+        bool(re.fullmatch(rf"\s*(?:(?:all|any|of|the|every)\s+)*(?:{_OTHERS.pattern})(?:\s+{_KIND_OF_RUN})?(?:\s+(?:please|entirely|completely|from\s+(?:the\s+)?(?:ranking|comparison)))?\s*[.;!,]?\s*", rest, re.I))
+
+
+#: beside names given before, a comparison has to be with a number: "they must stay under 30 days", not "better than these, under 30 days"
+_BESIDE = re.compile(r"\b(?:better|worse|best|worst|cheaper|greener|than(?!\s*\d)|(?:less|more|fewer|greater|higher|lower)(?!\s+than\s*\d)|(?:above|below|under|over|exceed\w*|within|between|at\s+(?:most|least))(?!\s*\d))\b", re.I)
+
+
+#: asks for runs other than the ones named: "include more scenarios", "compare runs by OCI"; not "more than 10", "the runs"
+_WIDENS = re.compile(r"(?<!\btell me )(?<!\btell us )\bmore\b(?!\s+(?:than\b|details?\b|efficient|economical|\x01))|(?<!\bof )(?<!\bfor )\b(?:each|every)\s+(?:run|scenario|option|candidate|one)\b|\b(?:less|fewer|any|additional|extra|further|larger|total|whole)\s+(?!than\b)(?:[\w-]+\s+){0,2}?(?:runs?|scenarios?|options?|candidates?|ones?)\b|"
+                     r"(?<!\bthe )(?<!\btwo )(?<!\bthree )\b(?:runs|scenarios|options|candidates|ones)\b|\b(?:include|add|need|want|use|consider|show|give|get)\s+(?:me\s+|us\s+)?(?:more|less|any)\b(?!\s+(?:than|detail))", re.I)
+_SHOWN = (r"(?:me|us|the|a|an|our|of|for|in|on|with|and|as|between|by|from|low|high|to|so|please|clearly|briefly|brief|short|simple|full|detailed|more\s+details?|details?|results?|numbers|figures|values|"
+          r"tables?|charts?|graphs?|plots?|differences?|trade-?offs?|summary|comparison|ranking|winner|answer|report|violations?|cost|energy|\x02)")
+#: with no metric in it, the only things a part may say beside an exclusion: thanks, "show me the numbers", "which one is cheaper?"
+_ABOUT_ANSWER = [re.compile(x, re.I) for x in (
+    r"(?:(?:and|please|many|thanks|thank|you|hello|hi|ok|okay|finally|a|lot|very|much|so|in|advance)\s*)+",
+    rf"(?:(?:and|then|now|also|please|finally|just)\s+)*(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:show|give|tell|list|explain|describe|summari[sz]e|discuss|plot|compare|rank|sort|report|evaluate|recommend|analy[sz]e)"
+    rf"(?:\s+{_SHOWN})*",
+    r"explain\s+why|(?:keep|make)\s+it\s+(?:short|brief|simple|concise|quick|clear)|tell\s+(?:me|us)\s+more|(?:to|for)\s+(?:me|us)|(?:please\s+)?find\s+(?:me\s+|us\s+)?the\s+(?:cheapest|best|lowest|winner)",
+    r"(?:from\s+)?(?:the\s+)?(?:lowest|least|best|cheapest|highest|smallest)(?:\s+to\s+(?:the\s+)?(?:lowest|highest|worst|best))?",
+    r"(?:(?:and|then|now|also|please)\s+)*(?:(?:tell|show)\s+(?:me|us)\s+|(?:i|we)\s+(?:want|need|would\s+like)\s+to\s+(?:know|see)\s+)?(?:which|what|how|who)"
+    r"(?:\s+(?:one|run|scenario|option|of|\x02|is|are|was|has|have|do|does|did|it|they|the|a|best|better|cheapest|cheaper|lowest|highest|winner|difference|differ|compare|result|answer|"
+    r"trade-?off|worse|worst|perform|performs|performed|well|much|far|apart|by|on|in|to|cost|energy|efficient|most|least|overall|between|and))*\s*\??")]
+
+
+_AMONG_RUNS = re.compile(r"\b(?:which|who|(?:what|a|an|another|any|the)\s+(?:[\w-]+\s+){0,2}?(?:run|scenario|option|one|candidate)|better|best|lower|cheaper|cheapest|less|fewer|more|most|worse|worst|"
+                         r"higher|highest|greener|smaller|smallest|compare\w*|differ\w*|winner|rank\w*|recommend\w*)\b", re.I)
+_NUMBERED = re.compile(r"\b(?:no\s+|not\s+)?(?:(?:less|fewer|lower|smaller|more|greater|higher|larger)\s+than|at\s+(?:most|least)|(?:max|min)imum\s+(?:of\s+)?)\s*(?=\d)", re.I)
+_LOWEST = re.compile(r"\b(?:lowest|least|minimum|minimal|min)\b", re.I)
+#: with one run chosen, all that a goal, a limit or a question about that run's own figures needs
+_ONE_RUN = set("""rank sort by on for the of to lowest least minimum minimal min minimise minimize minimising minimizing optimise optimize optimising optimizing prioritise prioritize objective goal aim target
+is are as please then and now also finally so its it with under over above below within exceed exceeding must should stay stays remain remains be keep keeping meet meets meeting satisfy satisfies satisfying
+does do has have what show me us give tell report calculate compute figures numbers value values not no never never between from while subject mean average percentile th p95 maximum max
+violation violations day days mg g l m3 m litre liter litres liters per effluent total concentration concentrations full period full-period whole""".split())
+
+
+def _limit_only(part: str) -> bool:
+    """Whether a part that states a limit says nothing besides it: a requirement ("they must stay under 30 days of ammonia violations") or
+    what to drop, given by the limit ("drop those with TSS violations above 10 days"). "Drop them even if TSS violations are under 10 days"
+    and "any but these with TSS violations under 10 days" are neither."""
+    from .concentration import _pollutants
+    from .question import find_metrics
+    letters = list(part)
+    for a, b in [(m.start, m.end) for m in find_metrics(part)] + [(a, b) for a, b, _ in _pollutants(part)]:
+        letters[a:b] = "\x01" + " " * (b - a - 1)
+    part = "".join(letters)
+    part = _NOT_ABOVE.sub(" above ", part)
+    refusals = list(_REFUSAL.finditer(part))
+    words = [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'’-]*", _REFUSAL.sub(" ", part))]
+    if not refusals:
+        if _WIDENS.search(part):
+            return False
+        if _THEM.search(part) and _BESIDE.search(part):
+            return False
+        return all(w in _SAID for w in words) and not re.search(r"\b(?:no|not|never|nor|but|may)\b", part, re.I)
+    if len(refusals) > 1 or not all(w in _LIMIT_WORDS for w in words):
+        return False
+    if refusals[0].group(0).lower() == "except" or re.sub(r"\b(?:please|then|also|now|so|and|do)\b|[\s,]", "", part[:refusals[0].start()], flags=re.I):
+        return False                # "all except them with ..."
+    after = part[refusals[0].end():]
+    ref = _THEM.search(after)
+    return not ref or bool(re.match(rf"\s*(?:{_KIND_OF_RUN}\s+)?{_WHOSE}(?:(?<=\s)|\b)", after[ref.end():], re.I))
+
+
+def _understood(part: str) -> bool:
+    from .question import find_metrics
+    part = _SHOWN_AS.sub(lambda m: " show " if m.group(0).lower() == "put" else " ", _ANSWER.sub(" ", part))
+    part = re.sub(r"\b(lowest|least|best|cheapest|highest|smallest)\s+first\b", r"\1", part, flags=re.I)
+    if not _states_limit(part) and (re.search(r"\d", _UNIT.sub(" ", part)) or _TURNS.search(part)) or _SOME_OF.search(part) and not part.rstrip().endswith("?"):
+        return False
+    if _states_limit(part):
+        return _limit_only(part)
+    part = _SPAN.sub(" ", part)
+    if _WIDENS.search(part):
+        return False
+    metrics = find_metrics(part)
+    for m in reversed(metrics):
+        part = part[:m.start] + " \x01 " + part[m.end:]
+    part = " ".join(_THEM.sub(" \x02 ", part).split()).strip(" .;!,")
+    if metrics:         # a goal: "then rank by OCI", "which scenario has the lowest OCI"
+        return all(w.lower() in _SAID for w in re.findall(r"[A-Za-z][A-Za-z'’-]*", part))
+    return not part or any(x.fullmatch(part) for x in _ABOUT_ANSWER)
+
+
+_BEST = re.compile(r"\b(?:best|better|lowest|lower|least|cheapest|cheaper|smallest|smaller|fewest|fewer|minimum|minimal|minimi[sz]e\w*|highest|higher|worst|worse|greenest|greener|"
+                   r"most\s+\w+|more\s+\w+|less|win|wins|winners?|beat|beats|optimal|optimum|top|leading|first)\b(?!\s+than\s*\d)", re.I)
+
+
+#: "the lowest OCI we can get", "there must be a lower OCI", "the best of the three", "how much lower can it be"
+_OF_ALL = re.compile(r"\b(?:we|you|i|one)\s+(?:can|could|have|had|'ve|might|may|ever)\b|\b(?:possible|available|achievable|attainable|reachable)\b[^?]*\?|\bthere\b|\bhow\s+(?:much|far)\b|"
+                     r"\b(?:of|among|amongst|than|in|across|from)\s+(?:(?:them|the)\s+)?(?:all|any|every\w*|three|four|five|\d+|lot|rest|others?|set|whole|entire|catalog\w*|bunch|group|study|batch)\b|"
+                     r"\boverall\b|\banywhere\b|\bso\s+far\b|\bever\b", re.I)
+
+
+def _is_the_best(part: str) -> bool:
+    """"Are they the best on OCI?", "does S125 have the lowest OCI?", "they have the lowest OCI": the named runs against all others. "Is their OCI the
+    lowest?" and "is there a lower OCI?" need no pronoun. "Which of them has the lowest OCI?", "is S125 cheaper than S075?" and "does S125 or S075 have the lowest OCI?" stay among the named."""
+    token = _scenario_patterns().TOKEN
+    plain = _NUMBERED.sub(lambda m: " under ".ljust(len(m.group(0))), part)
+    if not _BEST.search(plain):
+        return False
+    if _OF_ALL.search(plain):
+        return True
+    if re.search(r"\bwhich\b|\bwhat\b|\bwho\b|\bhow\b|\bwhy\b", plain, re.I):
+        return False
+    if len(set(map(_canon, token.findall(plain)))) > 1:     # between two names, and nothing said of any other run
+        if re.search(rf"\b(?:than|vs\.?|versus)\s+(?:{token.pattern})", plain, token.flags | re.I):
+            return False
+        from .question import find_metrics
+        last = max(m.end() for m in _BEST.finditer(plain))
+        for m in reversed(find_metrics(plain)):
+            plain = plain[:m.start] + " " * (m.end - m.start) + plain[m.end:]
+        if re.search(r"\bor\b", plain, re.I) and not re.sub(r"\b(?:on|by|for|in\s+terms\s+of|one|run|scenario|option|with|under)\b|[\s?.!,;]", "", plain[last:], flags=re.I):
+            return False
+    elif re.search(r"\b(?:lower|better|cheaper|smaller|less|greener)\b(?!\s+than\b)", plain, re.I):      # "we need a lower OCI": than which?
+        return True
+    said = rf"(?:{_THEM.pattern}|\b(?:they|these|those|both|either|their\s+\w+(?:\s+values?)?)\b)\s+(?:(?:really|actually|also|still|both|all|each|probably|should|must|would|will|may|might|could|can)\s+)*(?:is|are|was|were|be|has|have|had|gives?|wins?|beats?|minimi[sz]es?)\b"
+    return bool(re.match(r"\s*(?:(?:and|so|but|then|now|also|please)\s+)*(?:(?:tell|show)\s+(?:me|us)\s+(?:if|whether)|(?:check|verify|confirm|see|say)\b|if|whether|is|are|was|were|do|does|did|has|have|"
+                         r"(?:will|would|can|could|should|might|may)(?!\s+you\b))\b", plain, re.I) or re.search(said, plain, re.I | re.X))
+
+
+def _of_one_run(part: str) -> bool:
+    """With one run chosen: a goal ("rank by OCI"), a limit ("TSS violations under 10 days"), or that run's own figures ("what is its
+    OCI?"). "Which run has a lower OCI?" and "is it the best on OCI?" look at other runs, so they are none of these."""
+    from .concentration import _pollutants
+    from .question import find_metrics
+    if _drops_others(part):
+        return True
+    letters = list(_NUMBERED.sub(lambda m: " under ".ljust(len(m.group(0))), part))
+    part = "".join(letters)
+    metrics = find_metrics(part)
+    for a, b in [(m.start, m.end) for m in metrics] + [(a, b) for a, b, _ in _pollutants(part)]:
+        letters[a:b] = "\x01" + " " * (b - a - 1)
+    plain = "".join(letters)
+    if not metrics and not _states_limit(part):
+        return not _AMONG_RUNS.search(plain) and not _LOWEST.search(plain)
+    if _LOWEST.search(plain) and (_THEM.search(plain) or re.search(r"\b(?:its|what)\b|\?", plain, re.I)):
+        return False
+    return all(w.lower() in _ONE_RUN for w in re.findall(r"[A-Za-z][A-Za-z'’-]*", _SPAN.sub(" ", plain)))
+
+
+@remember
+def _later_names(text: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """What the scenario names of a question that leaves something out are for. First: names whose part does not clearly select them ("Exclude
+    runs above 30 days. Lowest OCI. S125 and S075 too.", "S125 must go. Exclude runs above 30 days."). They may be left out too, or be the
+    ones to use, so they are neither until the user says. So are names beside a refusal ("stop using S125") in any question. Second: the
+    names a part does select ("select S100"), which are then the scope."""
+    text = text or ""
+    p, ranges = _scenario_patterns(), _excluded_ranges(text)
+    known = [(a, b) for a, b, *_ in _exclusions(text)]
+    ids = [m for m in p.TOKEN.finditer(text) if not any(x <= m.start() < y for x, y in ranges)]
+    if not ids:
+        return (), ()
+    # a comma inside "S075, S100 and S125" does not end a part
+    lists = [m.span() for m in re.finditer(p.LIST_THEN, text, re.I)]
+    cuts = [0, *(x.end() for x in re.finditer(r"[.;?!,\n](?!\d)", text) if not any(a < x.start() < b for a, b in lists)), len(text)]
+    parts = list(zip(cuts, cuts[1:]))
+
+    def leaves(a, b):
+        if any(x <= a < y for x, y in ranges):
+            return False
+        v = _LEAVES_OUT.search(text, a, b)
+        if v and _QUESTION.match(text[a:b]) and v.group(0).lower().startswith("avoid"):      # "how does S125 avoid violations?"
+            v = None
+        return bool(v or _NEGATED.search(text, a, b) and (_A_RUN.search(text, a, b) or p.TOKEN.search(text, a, b)))
+
+    # after an exclusion of any kind, and before one that is plainly about the runs
+    plain = [a for a, b in parts if leaves(a, b) and (_OUT_VERB.search(text, a, b) or _NOT_USED.search(text, a, b))]
+    # every exclusion only names scenarios, so the other names are not in doubt where they stand as a list or in a question
+    names_only = all(any(x < b and a < y for x, y in known) for a, b in parts if any(a <= z < b for z in plain))
+    dropped = [n.start for n in find_numbers(text) if direction.exclusion(text, n) is not None]
+    names_only = names_only and not dropped
+    plain += [a for a, _ in known] + dropped
+    out, chosen, left, before = [], [], False, ""
+    for a, b in parts:
+        drops = left or bool(plain) and (max(plain) >= b or min(plain) < a)
+        left = left or leaves(a, b)
+        part = text[a:b]
+        for x, y in known:      # "without S125": read already
+            if x < b and a < y:
+                part = part[:max(x - a, 0)] + " " * (min(y, b) - max(x, a)) + part[min(y, b) - a:]
+        free = [m for m in ids if a <= m.start() < b and not any(x <= m.start() < y for x, y in known)]
+        v = _OUT_VERB.search(part)
+        if free:
+            pieces = [(0, len(part))]
+            if v and free[0].start() < a + v.start() and re.search(r"\d", re.sub(p.TOKEN, " ", part[v.end():])):
+                # "S075 and S125: exclude runs above 30 days": the names, then what is left out of them
+                pieces = [(0, v.start()), (v.start(), len(part))]
+            elif (w := _LEAVES_OUT.search(part)) and a + w.end() <= free[0].start():
+                # "exclude runs above 30 days and S125 and S075": what follows the number is a part of its own
+                nums = [n.end() for n in re.finditer(r"(?<![\w.])\d[\d.,]*", part[:free[0].start() - a])]
+                if nums and w.end() < nums[-1]:
+                    pieces, drops = [(nums[-1], len(part))], True
+            # "..., too": said of the names before the comma. "i.e. only S125": what was left out
+            after = part.endswith(",") and re.match(r"\s*(?:and\s+)?(?:too|as\s+well|also|likewise)\b", text[b:], re.I) or \
+                re.search(r"\b(?:i\.\s?e\.|e\.\s?g\.|namely|meaning)\s*$", text[:a], re.I) or \
+                before and leaves(a - len(before), a) and re.match(r"\s*(?:only|just)\b", part, re.I)
+            for lo, hi in pieces:
+                piece, here = part[lo:hi], [_canon(m.group(0)) for m in free if a + lo <= m.start() < a + hi]
+                if not here:
+                    continue
+                words = re.findall(r"[A-Za-z'’-]+", p.TOKEN.sub(" ", piece))
+                listed = names_only and not left and not after and not _REFUSES.search(piece) and (
+                    _QUESTION.match(piece) and piece.rstrip().endswith("?") or
+                    len(here) > 1 and piece.endswith(",") and any(b <= x and not re.search(r"[.;?!,\n](?!\d)", text[b:x]) for x, _ in known) and _is_list(piece))
+                if _picks(piece, before) and not after or listed and _is_list(piece) or not words and piece.rstrip().endswith(":") and len(pieces) == 2:
+                    chosen += here
+                elif listed:
+                    pass
+                elif drops or v and not re.search(r"\d", re.sub(p.TOKEN, " ", part[v.end():])) and free[-1].start() < a + v.start() and not _QUESTION.match(part) or \
+                        (_REFUSES.search(piece) or p.PREFERS.search(piece)) and not _ASKS_HOW.match(piece) and not _QUESTION.match(piece) or \
+                        _ECHO.search(piece) and not chosen and all(w.lower() in _ONLY_NAMED for w in words):
+                    out += here
+        # "look at S125. Exclude it.", "use S125 and S075 and then toss them": what is done with the names given before
+        lo = free[-1].end() - a if free else 0
+        if free and (w := re.search(r"\b(?:and|but|then)\b", part[lo:], re.I)):
+            lo += w.start()
+        elif free:
+            lo = len(part)
+        given = [m for m in ids if m.start() < a + lo and not any(x <= m.start() < y for x, y in known)]
+        if given and _points_back(part[lo:], text[:a + lo], known, bool(chosen)):
+            out += [_canon(m.group(0)) for m in given]
+        # "swap them for S100": names given before, and one more after the pronoun
+        first = [m for m in ids if m.start() < a and not any(x <= m.start() < y for x, y in known)] if free else []
+        if first and _THEM.search(part[:free[0].start() - a]) and _points_back(part, text[:a], known, bool(chosen)):
+            out += [_canon(m.group(0)) for m in [*first, *free]]
+        before = part if part[-1:] in (",", ":") else ""
+    # "look at S125 and S075. Are they the best on OCI?": only the runs that are not named can tell
+    if left or plain:
+        for a, b in parts:
+            if _is_the_best(text[a:b]):
+                out += [_canon(m.group(0)) for m in ids if m.start() < b and not any(x <= m.start() < y for x, y in known)]
+    # "exclude runs above 30 days. Use S125. Write it off.", "... Do the opposite.": anything not known here may turn the choice around
+    if chosen and (left or plain):
+        single = len(set(chosen)) == 1
+        for a, b in parts:
+            if any(a <= m.start() < b for m in ids):
+                continue
+            # "use S125. Which run has a lower OCI?": nothing to compare within one run
+            inside = [(x, y) for x, y in [*known, *ranges] if x < b and a < y]
+            rest = "".join(" " if any(x <= k < y for x, y in inside) else text[k] for k in range(a, b))
+            if single and (_AMONG_RUNS.search(_NUMBERED.sub(" ", rest)) if inside or leaves(a, b) and not _drops_others(rest) else not _of_one_run(rest)):
+                out += chosen
+                break
+            if not any(x < b and a < y for x, y in [*known, *ranges]) and \
+                    not (leaves(a, b) and _states_limit(text[a:b]) and _limit_only(text[a:b]) or _drops_others(text[a:b])) and not _understood(text[a:b]):
+                out += chosen
+                break
+    # "exclude S100. Use S100.": both cannot be meant
+    out += [s for s in chosen if s in excluded_scenarios(text)]
+    return tuple(dict.fromkeys(out)), tuple(dict.fromkeys(s for s in chosen if (left or plain) and s not in out))
+
+
+def hold_scenarios(interp: dict, text: str) -> dict:
+    """A reading may not decide what such names mean either: its choice of them is not kept, and validator R10 asks."""
+    if set(interp.get("scenario_ids") or ()) & set(continued_exclusions(text)):
+        return {**interp, "scenario_ids": None}
+    return interp
 
 
 def operative_scenarios(text: str, unsupported_spans=()) -> dict:

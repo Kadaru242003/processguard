@@ -16,7 +16,7 @@ export const METRIC_SHORT: Record<string, string> = {
 
 export function metricLabel(id: string | null | undefined, catalog?: { id: string; label: string }[]): string {
   if (!id) return ''
-  return METRIC_SHORT[id] || catalog?.find((m) => m.id === id)?.label || id
+  return METRIC_SHORT[id] || catalog?.find((m) => m.id === id)?.label || statisticOf(id)?.title || id
 }
 
 export const METRIC_GROUPS: { title: string; ids: string[] }[] = [
@@ -32,6 +32,44 @@ export const ENERGY_OPTION_HELP: Record<string, { title: string; body: string }>
   AE: { title: 'Aeration energy', body: 'Blower electricity only (kWh/d).' },
   energy_subtotal_AE_PE_ME: { title: 'Aeration + pumping + mixing', body: 'Modeled electricity subtotal (kWh/d).' },
   OCI: { title: 'Operating cost index', body: 'BSM2 dimensionless index. Not money.' },
+}
+
+const COMPONENT_NAME: Record<string, string> = {
+  SNH: 'Ammonia', SNO: 'Nitrate and nitrite', TKN: 'Kjeldahl nitrogen', Ntot: 'Total nitrogen', TSS: 'Suspended solids', COD: 'COD', BOD5: 'BOD5',
+}
+const STATISTIC: Record<string, { title: string; body: string }> = {
+  viol_days: { title: 'violation time', body: 'Total time above the limit' },
+  viol_events: { title: 'violation events', body: 'Separate periods above the limit' },
+  viol_pct: { title: 'violation time share', body: 'Share of the simulated time above the limit' },
+  fw_mean: { title: 'mean concentration', body: 'Flow-weighted mean over the simulated period' },
+  p95: { title: '95th percentile concentration', body: '95th percentile over the simulated period' },
+}
+const UNIT_WORDS: Record<string, string> = { d: 'days' }
+
+/** Title and description for a violation or concentration metric, from its two parts (statistic and component). */
+function statisticOf(id: string): { title: string; body: string } | undefined {
+  const [, stat, comp] = /^(viol_days|viol_events|viol_pct|fw_mean|p95)_(.+)$/.exec(id) ?? []
+  return stat && COMPONENT_NAME[comp] ? { title: `${COMPONENT_NAME[comp]} ${STATISTIC[stat].title}`, body: STATISTIC[stat].body } : undefined
+}
+
+export const isConcentration = (id: string) => /^(fw_mean|p95)_/.test(id)
+
+/** "fw_mean_SNH < 2" as a reader would write it. The server's text keeps the internal id. */
+export function limitWords(detail: string): string {
+  return detail.replace(/\b(?:fw_mean|p95)_\w+ (?:[<>]=?) [\d.e+-]+/g, (s) => {
+    const [id, op, value] = s.split(' ')
+    return `${metricLabel(id)} ${OP_LABEL[op]} ${value} g/m3`
+  })
+}
+
+/** A metric offered as an answer: a readable name, and what it measures with the catalog's unit. Never the internal id. */
+export function metricOption(id: string, catalog?: { id: string; label: string; unit: string }[]): { title: string; body: string } {
+  if (ENERGY_OPTION_HELP[id]) return ENERGY_OPTION_HELP[id]
+  const m = catalog?.find((x) => x.id === id)
+  const unit = m?.unit ? UNIT_WORDS[m.unit] ?? m.unit : ''
+  const s = statisticOf(id)
+  if (s) return { title: s.title, body: `${s.body}${unit ? ` (${unit})` : ''}.` }
+  return { title: METRIC_SHORT[id] ?? m?.label ?? 'Unnamed quantity', body: unit ? `Unit: ${unit}.` : '' }
 }
 
 export const CONFIG_INFO: Record<string, { key: string; title: string; short: string }> = {

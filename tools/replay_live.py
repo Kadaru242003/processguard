@@ -18,13 +18,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(ROOT / "evals")]
 
 from processguard.catalog import Catalog  # noqa: E402
 from processguard.llm_contract import ContractError, adapt_interpretation, explanation_from_model  # noqa: E402
 from processguard.providers import LLMError  # noqa: E402
 from processguard.server.orchestrator import Orchestrator  # noqa: E402
 from processguard.server.store import Store  # noqa: E402
+
+import simulated_user  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "live_2026_12_22" / "replies.json"
 FORM = {"constraints": [{"metric": "viol_days_SNH", "operator": "<", "value": 35}], "objective": "AE", "config_id": "ref_1min"}
@@ -59,13 +61,18 @@ class RecordedReplies:
 def replay(key: str, scenario: dict, catalog=None, **kw) -> dict:
     """Run one recorded scenario to its end: {orchestrator, id, provider, state, asked}."""
     provider = RecordedReplies(scenario["calls"])
-    orch = Orchestrator(Store(":memory:"), catalog or Catalog.load(), provider, **kw)
+    orch = Orchestrator(Store(":memory:"), catalog or Catalog.load(), provider, approves=simulated_user.KIND, **kw)
     aid = orch.create(scenario["question"], None, False, no_cache=True)
-    state, asked = orch.run(aid), []
+    orch.run(aid)
+    # none of the ten questions leaves a scenario out: every scenario is meant, and the simulated user refuses any other set
+    simulated_user.decide(orch, aid, [list(orch.cat.scenarios)])
+    state, asked = orch.store.get(aid)["state"], []
     for answer in ANSWERS.get(key, []):
         if state == "AWAITING_CLARIFICATION":
             asked += [c["question"] for c in json.loads(orch.store.get(aid)["interpreted_json"])["clarifications"]]
-            state = orch.clarify(aid, answer)
+            orch.clarify(aid, answer)
+            simulated_user.decide(orch, aid, [list(orch.cat.scenarios)])
+            state = orch.store.get(aid)["state"]
     if state == "AWAITING_CLARIFICATION":
         asked += [c["question"] for c in json.loads(orch.store.get(aid)["interpreted_json"])["clarifications"]]
     return {"orchestrator": orch, "id": aid, "provider": provider, "state": state, "asked": asked}

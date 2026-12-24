@@ -5,6 +5,8 @@ from pathlib import Path
 import os; ROOT = Path(os.environ.get("PGROOT", Path(__file__).resolve().parents[2])); sys.path.insert(0, str(ROOT))
 spec = importlib.util.spec_from_file_location("run_fresh", ROOT / "evals/byo2/run_fresh.py")
 rf = importlib.util.module_from_spec(spec); spec.loader.exec_module(rf)
+spec = importlib.util.spec_from_file_location("dev_check", Path(__file__).resolve().parent / "dev_check.py")
+dc = importlib.util.module_from_spec(spec); spec.loader.exec_module(dc)     # confirms the scenarios each item means
 from processguard.providers import MockProvider
 from processguard.llm_contract import adapt_interpretation, ContractError
 from processguard.providers import LLMError
@@ -26,7 +28,7 @@ class Replay(MockProvider):
 items = json.loads((rf.SET / "dev.json").read_text())["items"]
 runs, scored = [], []
 for it in items:
-    r = rf.run_one(it, Replay(rec[it["id"]]["llm_calls"])); s = rf.score(it, r); runs.append(r); scored.append(s)
+    r = dc.run_item(it, Replay(rec[it["id"]]["llm_calls"]), {}); s = rf.score(it, r); runs.append(r); scored.append(s)
 m = rf.aggregate(scored)
 json.dump({"metrics": m, "scored": scored, "runs": runs}, open(sys.argv[2], "w"), indent=1, default=str)
 print(json.dumps({k: m[k] for k in ("behavior_correct", "full_correct_auto_only", "false_refusal_on_answer_items", "false_acceptance")}))

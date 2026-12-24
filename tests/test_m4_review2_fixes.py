@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 import _m2
+from _m2 import confirm_as_read  # noqa: E402
 from _support import ROOT, catalog
 from test_m4_adapter import model_out, obj, run
 from test_m4_eval_gate import PROBE, PROBE_INTERP, good_probe, probe_stage, write_probe
@@ -198,10 +199,12 @@ class SharedScenarioRule(unittest.TestCase):
             store, orch = _m2.mem_orch()
             aid = orch.create(D07, review_before_run=True, no_cache=True)
             orch.run(aid)
+            confirm_as_read(orch, aid)
         self.assertEqual(store.get(aid)["state"], "AWAITING_CLARIFICATION")
         aid2 = orch.create("", form={"objective": "OCI", "scenario_ids": ["S100", "S125"], "config_id": "ref_1min"},
                            review_before_run=False, no_cache=True)
         orch.run(aid2)
+        confirm_as_read(orch, aid2)
         self.assertEqual(json.loads(store.get(aid2)["request_json"])["scenario_ids"], ["S100", "S125"])
 
 
@@ -333,6 +336,7 @@ class ConfigOrigin(unittest.TestCase):
         store, orch = _m2.mem_orch()
         aid = orch.create(text, form=form, review_before_run=review, no_cache=True)
         orch.run(aid)
+        confirm_as_read(orch, aid)
         return store, orch, aid
 
     def lifecycle(self, store, orch, aid):
@@ -353,7 +357,7 @@ class ConfigOrigin(unittest.TestCase):
         store, orch, aid = self.run_one(DEMO_B, review=True)
         self.assertEqual(store.get(aid)["state"], "VALIDATED")
         self.assertEqual(json.loads(store.get(aid)["request_json"])["config_origin"], "default")
-        orch.confirm(aid)
+        _m2.confirm(orch, aid)
         self.assertEqual(self.lifecycle(store, orch, aid)[:3], ("default",) * 3)
 
     def test_configuration_stated_in_the_request(self):
@@ -373,7 +377,7 @@ class ConfigOrigin(unittest.TestCase):
 
     def test_review_patch_from_the_builder_becomes_form(self):
         store, orch, aid = self.run_one(DEMO_B, review=True)
-        orch.confirm(aid, patch={"config_id": "ref_15min"})
+        _m2.confirm(orch, aid, patch={"config_id": "ref_15min"})
         self.assertEqual(json.loads(store.get(aid)["request_json"])["config_origin"], "form")
 
     def test_serialization_and_old_records(self):

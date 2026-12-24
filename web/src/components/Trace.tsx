@@ -56,8 +56,10 @@ export function describe(e: PgEvent): Desc {
       return { icon: HandPalm, tone: 'sens', title: 'Waiting for your answer', detail: `${(p.clarifications || []).length} question(s); no default is assumed` }
     case 'clarification.answered':
       return { icon: CheckCircle, tone: 'accent', title: 'Answer received' }
+    case 'scenarios.proposed':
+      return { icon: HandPalm, tone: 'sens', title: 'Scenarios shown for confirmation', detail: (p.included || []).length ? `${p.included.join(', ')}; nothing runs before you confirm` : 'not certain, so you choose them' }
     case 'request.confirmed':
-      return { icon: CheckCircle, tone: 'accent', title: 'Run confirmed by you', detail: p.patched ? 'with edits' : undefined }
+      return { icon: CheckCircle, tone: 'accent', title: 'Run confirmed by you', detail: p.scenario_ids ? `scenarios ${p.scenario_ids.join(', ')}` : p.patched ? 'with edits' : undefined }
     case 'review.skipped':
       return { icon: Circle, tone: 'plain', title: 'Review skipped', detail: 'only unsupported items; nothing would run' }
     case 'plan.created':
@@ -188,10 +190,10 @@ export function stageStatuses(events: PgEvent[], state: State | undefined, revie
   out.push({ id: 'interpret', title: 'Interpret', status: has('request.interpreted') ? 'done' : state === 'INTERPRETING' || state === 'RECEIVED' ? 'active' : 'pending' })
   const validDone = events.some((e) => e.type === 'request.validated' && e.payload.status === 'valid')
   out.push({ id: 'validate', title: 'Validate', status: state === 'AWAITING_CLARIFICATION' ? 'waiting' : validDone ? 'done' : has('request.interpreted') ? 'active' : 'pending', note: state === 'AWAITING_CLARIFICATION' ? 'needs your answer' : undefined })
-  if (review) out.push({ id: 'review', title: 'Review', status: has('request.confirmed') ? 'done' : has('review.skipped') ? 'skipped' : state === 'VALIDATED' ? 'waiting' : 'pending', note: has('review.skipped') ? 'nothing to run' : state === 'VALIDATED' ? 'waiting for you' : undefined })
-  out.push({ id: 'tools', title: 'Compute', status: has('outcome.decided') ? 'done' : state === 'EXECUTING_TOOLS' ? 'active' : 'pending' })
-  // A declined request is decided without claims (nothing to cite), so its decision counts as done too.
-  out.push({ id: 'outcome', title: 'Decide', status: has('claims.built') || (rejected && has('outcome.decided')) ? 'done' : 'pending' })
+  if (review || has('scenarios.proposed')) out.push({ id: 'review', title: 'Review', status: has('request.confirmed') ? 'done' : has('review.skipped') ? 'skipped' : state === 'VALIDATED' ? 'waiting' : 'pending', note: has('review.skipped') ? 'nothing to run' : state === 'VALIDATED' ? 'waiting for you' : undefined })
+  out.push({ id: 'tools', title: 'Compute', status: rejected ? 'skipped' : has('outcome.decided') ? 'done' : state === 'EXECUTING_TOOLS' ? 'active' : 'pending', note: rejected ? 'No calculation was run' : undefined })
+  // A declined request is decided without lookups or claims (nothing to cite): its decision is the decline itself.
+  out.push({ id: 'outcome', title: 'Decide', status: rejected || has('claims.built') ? 'done' : 'pending', note: rejected ? 'Request declined' : undefined })
   const fails = count('verify.failed')
   // Count repair rounds, not failed checks: after the last failed attempt there is no repair, only the fallback.
   const repairs = count('repair.started')

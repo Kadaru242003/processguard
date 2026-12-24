@@ -43,6 +43,9 @@ PUBLIC_EXAMPLES = (
     "Set KLa to 100 in reactors 3 and 4 and tell me if it's safe for my plant.",
     "Among S100 and S125, which has lower OCI?",
 )
+# The scenarios the authors of the examples mean, for each example that waits for them to be confirmed. An example whose
+# question reads as any other set stays unanswered.
+EXAMPLE_SCENARIOS = {"Among S100 and S125, which has lower OCI?": ("S100", "S125")}
 
 
 @dataclass(frozen=True)

@@ -54,7 +54,7 @@ class TestTraces(unittest.TestCase):
         with self.assertRaises(ConflictError):
             self.o._transition(aid, "EXPLAINING")
         with self.assertRaises(ConflictError):
-            self.o.confirm(aid)
+            _m2.confirm(self.o, aid)
 
     def test_idempotency(self):
         a1 = self.o.create(DEMO_B, idempotency_key="k1")
@@ -66,12 +66,12 @@ class TestTraces(unittest.TestCase):
         aid = self.o.create(DEMO_B)  # review_before_run defaults to True
         self.assertEqual(self.o.run(aid), "VALIDATED")
         self.assertEqual(self.store.claims(aid), [])
-        self.assertEqual(self.o.confirm(aid), "COMPLETED")
+        self.assertEqual(_m2.confirm(self.o, aid), "COMPLETED")
 
     def test_confirm_with_patch_revalidates(self):
         aid = self.o.create(DEMO_B)
         self.o.run(aid)
-        st = self.o.confirm(aid, {"constraints": [{"metric": "viol_days_Ntot", "operator": "<", "value": 25}]})
+        st = _m2.confirm(self.o, aid, {"constraints": [{"metric": "viol_days_Ntot", "operator": "<", "value": 25}]})
         self.assertEqual(st, "COMPLETED")
         req = json.loads(self.store.get(aid)["request_json"])
         self.assertEqual([c["metric"] for c in req["constraints"]], ["viol_days_SNH", "viol_days_Ntot"])

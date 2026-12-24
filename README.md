@@ -424,12 +424,17 @@ To see every headline number above next to the result file and JSON field it com
 
 ## Use it from an AI assistant (MCP)
 
-The server is also a Model Context Protocol server (Streamable HTTP, JSON responses) at `POST /mcp`, with two tools:
+The server is also a Model Context Protocol server (Streamable HTTP, JSON responses) at `POST /mcp`, with three tools:
 
 - `list_scenarios`: the scenarios, configurations, evaluation window and limits.
 - `ask_processguard`: a question in plain words. The result has the headline, the passing set, the best scenario,
   the verifier's result, every claim with its source file, JSON path and SHA-256, the model cost and a full report.
   Ambiguous questions come back as a clarifying question; out-of-scope questions come back declined with a reason.
+- `get_analysis`: the present state of a question asked there.
+
+An assistant cannot confirm for you. A question that names no scenario is answered at once. A question that names or narrows scenarios comes back as waiting, with the scenarios
+and what would be computed, and nothing is computed until a person confirms it in the web app. Locally, open the analysis
+in your browser. On the public demo, ask the question yourself on the site.
 
 ```
 claude mcp add --transport http processguard https://kadaru-processguard.hf.space/mcp
@@ -486,7 +491,10 @@ cd web && npm ci && npm run build && cd ..        # frontend -> web/dist
 PG_DATA_DIR=./data python3.11 -m processguard.server.api --port 8000
 ```
 
-Then open http://127.0.0.1:8000. End-to-end browser tests: `cd web && npx playwright install chromium && npx playwright test`.
+Then open http://127.0.0.1:8000. The server also prints a link with a sign-in code. Each browser tab needs that code once before
+it can confirm an analysis, so that a program that only reaches the server cannot confirm for you. A program that can read
+your terminal could still see the code. A question that names no scenario needs no confirmation: it is computed at once
+unless you ask for the review step. End-to-end browser tests: `cd web && npx playwright install chromium && npx playwright test`.
 
 Docker (local, published on 127.0.0.1 only): `docker compose up -d --build`.
 
@@ -504,6 +512,7 @@ More: [architecture](docs/ARCHITECTURE.md), [results on one page](docs/RESULTS.m
 |---|---|---|
 | `PG_DATA_DIR` | required | SQLite database folder; `/healthz` reports whether it is durable or ephemeral |
 | `PG_BIND_HOST` | `127.0.0.1` | Listen address; set to `0.0.0.0` only inside a container |
+| `PG_APPROVAL_KEY` | random, printed at start | Local use: the sign-in code, 16 to 128 letters, digits, `-` or `_`. The public demo uses the visitor session instead |
 | `PG_LLM_MODE` | `mock` | `hf` uses the one selected, provider-pinned Hugging Face model |
 | `HF_TOKEN` | none | Hugging Face token, read at call time, never logged or stored |
 | `PG_DEPLOYMENT_CAP_USD` | none | Spending cap for a deployment; can lower the built-in limit, never raise it (the demo uses 5) |

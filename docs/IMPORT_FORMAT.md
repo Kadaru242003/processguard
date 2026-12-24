@@ -8,8 +8,10 @@ Two ways to use it:
 
 - **Public demo:** the "Your results" page (`/upload`). Each file is stored for 24 hours, readable only by the visitor
   who uploaded it, and every question about it counts against a separate model budget (below).
-- **Command line, offline:** `python3 tools/byo.py FILE "QUESTION" [--bundle OUT.json] [--json]`. Nothing is
-  stored. The model stage uses the offline mock unless `PG_LLM_MODE=hf` is set.
+- **Command line, offline:** `python3 tools/byo.py FILE "QUESTION" [--scenarios ID,ID] [--bundle OUT.json] [--json]`. A question that
+  names or narrows scenarios is shown at the terminal with its exact scenarios and what will be computed, and runs only
+  after you type `yes`. `--scenarios` proposes a set; you still confirm it. In a pipe or a script nothing is computed and
+  the exit code is 3. Nothing is stored. The model stage uses the offline mock unless `PG_LLM_MODE=hf` is set.
 
 The machine-readable schema is [`import_format.schema.json`](import_format.schema.json) (JSON Schema 2020-12). It is
 generated from `processguard/upload.py`, and a test keeps the two equal. The schema cannot express every rule below;

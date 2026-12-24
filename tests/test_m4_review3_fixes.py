@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 import _m2
+from _m2 import confirm_as_read  # noqa: E402
 from _support import ROOT, catalog
 from test_m4_adapter import model_out, obj, run
 from test_m4_eval_gate import good_probe
@@ -73,10 +74,11 @@ INJECTED = [
 
 def run_mock(text, cat=None):
     store = Store(":memory:")
-    orch = Orchestrator(store, cat or catalog(), MockProvider(), CircuitBreaker())
+    orch = Orchestrator(store, cat or catalog(), MockProvider(), CircuitBreaker(), approves=_m2.simulated_user.KIND)
     orch.sleep = lambda s: None
     aid = orch.create(text, review_before_run=False, no_cache=True)
     orch.run(aid)
+    confirm_as_read(orch, aid)
     return store, aid
 
 

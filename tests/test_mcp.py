@@ -65,7 +65,7 @@ class TestMcpProtocol(unittest.TestCase):
         code, r = post(self.s.base, {"jsonrpc": "2.0", "method": "notifications/initialized"})
         self.assertEqual((code, r), (202, None))
         code, r = post(self.s.base, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-        self.assertEqual(sorted(t["name"] for t in r["result"]["tools"]), ["ask_processguard", "list_scenarios"])
+        self.assertEqual(sorted(t["name"] for t in r["result"]["tools"]), ["ask_processguard", "get_analysis", "list_scenarios"])
         for t in r["result"]["tools"]:
             self.assertEqual(t["inputSchema"]["type"], "object")
 
