@@ -28,6 +28,14 @@ between questions, so most agentic attack paths have nothing to reach.
 - Session cookie `__Host-pg_session`: HttpOnly, Secure, SameSite=Lax; only its hash is stored.
 - Per-client rate limits: 30 analyses a minute and 300 an hour, 120 previews a minute, 600 reads a minute, 8 open
   event streams.
+- Requests: at most 256 connections at once; a request that sends nothing for 20 seconds, or takes more than 60, is closed; a length that is not a plain
+  number, a chunked body, NaN and too deeply nested JSON are refused with a 4xx. A question refused because the server is busy is not stored.
+- The public database keeps the newest 5000 analyses; running ones are never removed.
+- Headers on every answer: `Content-Security-Policy: frame-ancestors` (`'none'` locally; on the demo only itself and huggingface.co), `nosniff`,
+  `Referrer-Policy` and `Permissions-Policy`. A full script policy (`script-src`) is not set. Inside the frame of the hosting page the session cookie is
+  not sent (`SameSite=Lax`, kept on purpose), so the page there says so and offers the full app in a tab of its own.
+- An unexpected error gives the visitor a reference id and nothing about its cause. The server log has one JSON line with that id, the route, the kind of
+  error and the place in the code; never the question, a header, an address or a token.
 - Misconfiguration stops the server at startup instead of running unprotected.
 - History is ephemeral on the demo: it is cleared on restart.
 

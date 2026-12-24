@@ -56,8 +56,8 @@ def scenario_tokens(text: str) -> tuple[dict, dict]:
     prefixes = {x[0] for x in ids.ids}
     for m in ID_TOKEN.finditer(text):
         tok = m.group(0)
-        if tok[0] == "C" and "C" not in prefixes:
-            continue
+        if tok[0] == "C" and "C" not in prefixes or tok in ("P50", "P75", "P90", "P95", "P98", "P99") and "P" not in prefixes:
+            continue        # "P95 ammonia" is a statistic (statistics.py)
         sid = ids.canon(tok)
         if sid in ids.ids:
             valid.setdefault(sid, tok)
@@ -556,7 +556,8 @@ def unused_quantities(text: str, interp: dict, extra_spans=()) -> list[tuple[int
         a += len(t[a:b]) - len(t[a:b].lstrip())
         b -= len(t[a:b]) - len(t[a:b].rstrip())
         # a limit on it was read elsewhere, and this mention adds no word that could be another condition: quoted, not asked about
-        again = any(what & m for *_, m in limits_at) and all(
+        # (a number of its own that no limit took is one: "events at most 90, events shorter than 40")
+        again = any(what & m for *_, m in limits_at) and not find_numbers(ID_TOKEN.sub(" ", t[a:b])) and all(
             w in _TO_SEE or w in ("meet", "meets", "limits") for w in _words(ID_TOKEN.sub(" x ", t[a:start] + " " + t[end:b])))
         out.append((a, b, bool(again or _STATES.search(t[a:b]) or _PRESENT.match(t[a:b])) and not bound))
     return list(dict.fromkeys(out))

@@ -2,6 +2,8 @@
 // Rule: the UI never formats or rounds result numbers. Every displayed value is a backend `rendered` string,
 // and every PASS/FAIL label is the backend verdict computed from unrounded values.
 
+import { FRAMED } from './frame'
+
 export type State =
   | 'RECEIVED' | 'INTERPRETING' | 'VALIDATED' | 'EXECUTING_TOOLS' | 'OUTCOME_DECIDED' | 'EXPLAINING'
   | 'VERIFYING' | 'REPAIRING' | 'AWAITING_CLARIFICATION' | 'COMPLETED' | 'COMPLETED_FALLBACK'
@@ -179,6 +181,8 @@ const approver = (): Record<string, string> => {
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  if (FRAMED && init?.method === 'POST' && path !== '/api/interpret/preview')
+    throw new ApiError(0, 'EMBEDDED', 'This page is shown inside another site, where your browser keeps no session for it. Use "Open the full app" at the top.')
   const r = await fetch(path, { ...init, headers: { 'Content-Type': 'application/json', ...approver(), ...(init?.headers || {}) } })
   const ct = r.headers.get('Content-Type') || ''
   const body = ct.includes('json') ? await r.json() : await r.text()
@@ -200,6 +204,7 @@ export const api = {
   dataset: (id: string) => call<DatasetInfo>(`/api/datasets/${id}`),
   /** The file's bytes go up as they are; the server parses, validates and hashes them. */
   uploadDataset: async (body: Blob | string): Promise<DatasetInfo> => {
+    if (FRAMED) throw new ApiError(0, 'EMBEDDED', 'This page is shown inside another site, where your browser keeps no session for it. Use "Open the full app" at the top.')
     const r = await fetch('/api/datasets', { method: 'POST', body, headers: { 'Content-Type': 'application/json' } })
     const out = await r.json().catch(() => ({}))
     if (!r.ok) throw new ApiError(r.status, (out as UploadRejected).code || (out as { error?: string }).error || 'ERROR', (out as { message?: string }).message || `upload failed (${r.status})`)
@@ -222,19 +227,44 @@ export const api = {
   recent: (n = 30) => call<{ analyses: Summary[] }>(`/api/analyses?recent=${n}`),
 }
 
-/** Stream persisted events with Server-Sent Events over fetch (supports every event type and resume by seq). */
-export function streamEvents(id: string, after: number, onEvent: (e: PgEvent) => void, onEnd: (state: State) => void): () => void {
+export type StreamStatus = 'live' | 'reconnecting' | 'lost'
+const RETRY_MS = [500, 1000, 2000, 4000, 8000, 8000]
+const SILENT_MS = 45_000        // the server sends a sign of life every 15 seconds
+const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done) => {
+  const t = window.setTimeout(done, ms)
+  signal.addEventListener('abort', () => { window.clearTimeout(t); done() }, { once: true })
+})
+
+/**
+ * Stream persisted events with Server-Sent Events over fetch (supports every event type and resume by seq).
+ * A stream that breaks off, falls silent or reaches the server's time limit is opened again after the last event seen. That only reads: the
+ * analysis runs once on the server, whoever listens. After RETRY_MS.length failures in a row it gives up and says 'lost'. The end the server
+ * announces is final, and so is an answer that the analysis is not there.
+ */
+export function streamEvents(id: string, after: number, onEvent: (e: PgEvent) => void, onEnd: (state: State | null) => void, onStatus: (s: StreamStatus) => void = () => undefined): () => void {
   const ctrl = new AbortController()
-  ;(async () => {
+  let last = after
+  /** One connection. True when nothing more will come. */
+  async function once(): Promise<{ ended: boolean; progress: boolean }> {
+    const one = new AbortController()
+    const drop = () => one.abort()
+    ctrl.signal.addEventListener('abort', drop, { once: true })
+    let progress = false
+    let silence = window.setTimeout(drop, SILENT_MS)
+    const opened = Date.now()
     try {
-      const r = await fetch(`/api/analyses/${id}/events?after=${after}`, { signal: ctrl.signal, headers: { Accept: 'text/event-stream' } })
-      if (!r.body) return
+      const r = await fetch(`/api/analyses/${id}/events?after=${last}`, { signal: one.signal, headers: { Accept: 'text/event-stream' } })
+      if (r.status === 404 || r.status === 410) { onEnd(null); return { ended: true, progress } }
+      if (!r.ok || !r.body) return { ended: false, progress }
+      onStatus('live')
       const reader = r.body.getReader()
       const dec = new TextDecoder()
       let buf = ''
       for (;;) {
         const { value, done } = await reader.read()
         if (done) break
+        window.clearTimeout(silence)
+        silence = window.setTimeout(drop, SILENT_MS)
         buf += dec.decode(value, { stream: true })
         let i: number
         while ((i = buf.indexOf('\n\n')) >= 0) {
@@ -248,12 +278,32 @@ export function streamEvents(id: string, after: number, onEvent: (e: PgEvent) =>
           }
           if (!data) continue
           const parsed = JSON.parse(data)
-          if (type === 'stream.end') { onEnd(parsed.state); return }
-          onEvent(parsed as PgEvent)
+          if (type === 'stream.end') { onEnd(parsed.state); return { ended: true, progress } }
+          const e = parsed as PgEvent
+          if (e.seq <= last) continue
+          last = e.seq
+          progress = true
+          onEvent(e)
         }
       }
+      return { ended: false, progress: progress || Date.now() - opened > 20_000 }      // the server's own time limit is not a failure
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') console.error('event stream error', e)
+      if (!one.signal.aborted) console.warn('event stream interrupted', (e as Error).name)
+      return { ended: false, progress }
+    } finally {
+      window.clearTimeout(silence)
+      ctrl.signal.removeEventListener('abort', drop)
+    }
+  }
+  ;(async () => {
+    let failures = 0
+    while (!ctrl.signal.aborted) {
+      const { ended, progress } = await once()
+      if (ended || ctrl.signal.aborted) return
+      failures = progress ? 0 : failures + 1
+      if (failures > RETRY_MS.length) { onStatus('lost'); return }
+      onStatus('reconnecting')
+      await wait(RETRY_MS[Math.max(0, failures - 1)], ctrl.signal)
     }
   })()
   return () => ctrl.abort()

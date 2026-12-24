@@ -2,6 +2,7 @@ name: CI
 
 # Runs on every push and pull request. No secrets, no paid model calls: the evaluation uses the rules-only
 # interpreter, and the held-out set is only hash-checked, never scored.
+# The actions are pinned to the full commit each release tag pointed to on Dec 24, 2026 (GitHub API): a tag can be moved, a commit cannot.
 on:
   push:
   pull_request:
@@ -13,8 +14,8 @@ jobs:
   python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.11"
       - name: Install the test runner (the app itself uses only the standard library)
@@ -32,8 +33,8 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: "22"
           cache: npm

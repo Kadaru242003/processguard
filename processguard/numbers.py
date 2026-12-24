@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 
 from .remember import remember
 
@@ -18,7 +19,10 @@ UNITS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six":
 TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
 SCALES = {"hundred": 100, "thousand": 1000}
 _WORD = "|".join(sorted([*UNITS, *TENS, *SCALES], key=len, reverse=True))
-DIGITS_RX = re.compile(r"(?<![A-Za-z\d.,])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\d,])|(?<![A-Za-z\d.,])\d+(?:\.\d+)?(?![\d])")
+#: "4.5k", "4.5 K", "4.5 thousand": part of the number, never dropped (Dec 24). Any other scale ("4.5M") is a unit question: interpret.FOREIGN_UNIT
+THOUSAND = r"(?:\s?[kK](?![A-Za-z0-9/])|\s+(?i:thousand)\b)"
+DIGITS_RX = re.compile(rf"(?:(?<![A-Za-z\d.,])\d{{1,3}}(?:,\d{{3}})+(?:\.\d+)?(?![\d,])|(?<![A-Za-z\d.,])\d+(?:\.\d+)?(?![\d])){THOUSAND}?")
+_THOUSAND_END = re.compile(rf"{THOUSAND}$")
 WORDS_RX = re.compile(rf"\b(?:{_WORD})(?:(?:[- ]|\s+and\s+)(?:{_WORD}))*\b", re.I)
 
 
@@ -36,6 +40,10 @@ def parse_number_text(s: str) -> float | None:
     s = (s or "").strip()
     if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", s):
         return float(s.replace(",", ""))
+    m = _THOUSAND_END.search(s)
+    if m and re.fullmatch(r"[\d,.]+", s[:m.start()]):
+        n = parse_number_text(s[:m.start()])
+        return None if n is None else float(Decimal(str(n)) * 1000)     # 4.35k is 4350, not 4349.999
     return _words_value(s)
 
 
@@ -80,7 +88,7 @@ def _words_value(s: str) -> float | None:
 def find_numbers(text: str) -> list[FoundNumber]:
     out, taken = [], []
     for m in DIGITS_RX.finditer(text or ""):
-        out.append(FoundNumber(m.group(0), float(m.group(0).replace(",", "")), m.start(), m.end(), "digits"))
+        out.append(FoundNumber(m.group(0), parse_number_text(m.group(0)), m.start(), m.end(), "digits"))
         taken.append((m.start(), m.end()))
     for m in WORDS_RX.finditer(text or ""):
         if any(a < m.end() and m.start() < b for a, b in taken):

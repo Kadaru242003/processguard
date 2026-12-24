@@ -353,7 +353,10 @@ def stated(text: str, num: FoundNumber, lower_is_better: bool = True) -> str | N
     return FLIP[op]
 
 
-_UNIT = [(re.compile(r"\s*-?\s*(?:days?|d)\b(?!\s*/)", re.I), ("violation_days",)),
+#: written like a number or an energy a run could have, and not one: no quantity fits it ("9 thousand five hundred", "4500 kWh per year", "4.5 kkWh/d")
+_NO_UNIT = re.compile(r"\s*(?:kWh\s*(?:(?:/|per\b|an?\b|each\b|every\b)\s*(?:year|yr|month|week|wk|hour|hr|h\b|minute|m3|m³|kg|ton|PE\b|capita|person|event)|(?:yearly|annually|monthly|weekly|hourly)\b)|"
+                      r"[A-Za-z]kWh|k?W\b|(?:grand|dozen|lakh|hundred)\b|(?:thousand\s+)?(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|\w+ty)\s+hundred\b)", re.I)
+_UNIT = [(_NO_UNIT, ()), (re.compile(r"\s*-?\s*(?:days?|d)\b(?!\s*/)", re.I), ("violation_days",)),
          (re.compile(r"\s*kWh\b", re.I), ("energy",)),
          ]
 
@@ -410,6 +413,15 @@ def problem(con: dict, text: str, goal: bool = False) -> tuple[str, str] | None:
             # "lowest aeration energy with at most 35 ammonia violations": the number counts what is written after it
             of = re.match(r"\s*(?:days?\s+(?:of|with|for)\s+)?(?:the\s+)?", text[f.end:]).end() + f.end
             named = next((q for q in find_metrics(text) if q.start == of), None)
+            if named is None and con["metric"].startswith("viol_"):      # "less than 40 days ammonia violations"
+                from .interpret import _metric_spans, _pollutant_after
+                day = re.match(r"\s*days?\b", text[f.end:], re.I)
+                after = _pollutant_after(text, _metric_spans(text), f.start, f.end + day.end())[0] if day else []
+                named = next((q for q in find_metrics(text) if after and q.start == after[0][0]), None)
+            if named and named.comp and con["metric"].startswith("viol_") and not con["metric"].endswith(named.comp):
+                from .bindings import shares_limit
+                if shares_limit(text, f, named.comp, con["metric"]):
+                    named = None        # "fewer than 30 days of ammonia and TSS violations" limits both
             if named and not con["metric"].endswith(named.comp or named.metric or ""):
                 verdicts.append(("LIMIT_QUANTITY_MISMATCH", f'"{text[f.start:named.end]}": the number stands beside {named.phrase}, but it was '
                                  f"read as a limit on {METRICS[con['metric']].label}, so it was not applied. Please set the limit in the "

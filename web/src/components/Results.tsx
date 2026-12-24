@@ -1,5 +1,5 @@
 import { CheckCircle, Prohibit, SealCheck, ShieldWarning, Trophy, Warning, WarningOctagon, X, XCircle } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { BoundedComparison, Claim, Report, StageModelUsage, TokenSection } from '../api'
 import { CONFIG_INFO, configInfo, CONFIG_ORIGIN_LABEL, FLAG_LABEL, METRIC_SHORT, OP_LABEL, OUTCOME_INFO, SCENARIO_INFO, STABILITY_LABEL, UNSUPPORTED_LABEL, metricLabel, outcomeTitle } from '../labels'
 import { Mono, Panel, SensTag, Tag, Verdict, cx, shortHash } from '../ui'
@@ -619,12 +619,33 @@ export function RejectedView({ report }: { report: Report }) {
 
 /* ---------------------------------------------------------------- provenance drawer */
 export function ProvenanceDrawer({ claim, onClose, configId, configOrigin, uploaded }: { claim: Claim | null; onClose: () => void; configId?: string; configOrigin?: string; uploaded?: boolean }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onClose])
   const [showRaw, setShowRaw] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  useEffect(() => { close.current = onClose })
+  const open = claim !== null
+  // While it is open the keyboard stays in it; Escape closes it; then the focus is back on the number it was opened from
+  useEffect(() => {
+    if (!open) return
+    const from = document.activeElement as HTMLElement | null
+    const inside = () => [...(box.current?.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]), a[href], [tabindex="0"]') ?? [])]
+    inside()[0]?.focus()
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return close.current()
+      if (e.key !== 'Tab') return
+      const all = inside()
+      const at = all.indexOf(document.activeElement as HTMLElement)
+      if (at < 0 || (e.shiftKey ? at === 0 : at === all.length - 1)) {
+        e.preventDefault()
+        all[e.shiftKey ? all.length - 1 : 0]?.focus()
+      }
+    }
+    window.addEventListener('keydown', k)
+    return () => {
+      window.removeEventListener('keydown', k)
+      if (from?.isConnected) from.focus()
+    }
+  }, [open])
   if (!claim) return null
   const row = (label: string, v: React.ReactNode) => (
     <div className="grid gap-1 py-2 sm:grid-cols-[132px_minmax(0,1fr)] sm:gap-3">
@@ -634,13 +655,14 @@ export function ProvenanceDrawer({ claim, onClose, configId, configOrigin, uploa
   )
   const w = claim.evaluation_window
   return (
-    <div className="fixed inset-0 z-30" role="dialog" aria-modal="true" aria-label={`Provenance of claim ${claim.claim_id}`}>
-      <button className="absolute inset-0 bg-overlay" aria-label="Close" onClick={onClose} />
+    <div ref={box} className="fixed inset-0 z-30" role="dialog" aria-modal="true" aria-labelledby="provenance-title">
+      <button className="absolute inset-0 bg-overlay" aria-hidden="true" tabIndex={-1} onClick={onClose} />
       <aside className="enter absolute right-0 top-0 grid h-full w-[min(560px,100vw)] grid-rows-[auto_minmax(0,1fr)] border-l border-line bg-surface shadow-[0_0_40px_rgba(17,24,32,0.15)]" data-testid="provenance">
         <header className="flex items-start justify-between gap-4 border-b border-line p-5">
           <div className="grid gap-1">
             <span className="text-[13px] text-muted">Claim provenance</span>
-            <h3 className="flex items-center gap-2 text-xl font-semibold">
+            <h3 id="provenance-title" className="flex items-center gap-2 text-xl font-semibold">
+              <span className="sr-only">Provenance of claim</span>
               <span className="num">{claim.claim_id}</span>
               <Tag>{claim.type}</Tag>
             </h3>
@@ -649,7 +671,7 @@ export function ProvenanceDrawer({ claim, onClose, configId, configOrigin, uploa
             <X size={18} />
           </button>
         </header>
-        <div className="overflow-y-auto p-5">
+        <div className="overflow-y-auto p-5" tabIndex={0} role="region" aria-label="Details of this claim">
           <div className="mb-4 grid gap-1 rounded-[var(--radius-control)] bg-sunken p-4">
             <span className="text-[13px] text-muted">Displayed as</span>
             <span className="num text-2xl font-semibold" data-testid="prov-rendered">{claim.rendered}</span>
@@ -676,7 +698,7 @@ export function ProvenanceDrawer({ claim, onClose, configId, configOrigin, uploa
             {claim.sensitivity.result_stability && row('Stability', claim.sensitivity.result_stability.startsWith('SENSITIVE') ? <SensTag>{STABILITY_LABEL[claim.sensitivity.result_stability]}</SensTag> : <span>{STABILITY_LABEL[claim.sensitivity.result_stability] || claim.sensitivity.result_stability}</span>)}
             {claim.result_ref && row('Tool result', <Mono>{claim.result_ref}</Mono>)}
           </dl>
-          <button onClick={() => setShowRaw(!showRaw)} className="mt-4 text-sm font-medium text-accent hover:underline">{showRaw ? 'Hide' : 'Show'} raw claim JSON</button>
+          <button onClick={() => setShowRaw(!showRaw)} aria-expanded={showRaw} className="mt-4 text-sm font-medium text-accent hover:underline">{showRaw ? 'Hide' : 'Show'} raw claim JSON</button>
           {showRaw && <pre className="num mt-2 max-h-[360px] overflow-auto rounded-[var(--radius-control)] bg-sunken p-3 text-[12px] leading-relaxed">{JSON.stringify(claim, null, 2)}</pre>}
         </div>
       </aside>

@@ -1,9 +1,8 @@
 import { ArrowRight, Prohibit, Question } from '@phosphor-icons/react'
 import type { Interpreted, RequestDict } from '../api'
-import { configInfo, CONFIG_ORIGIN_LABEL, OP_LABEL, UNSUPPORTED_LABEL, configOrigin, isConcentration, limitWords, metricLabel } from '../labels'
+import { configInfo, CONFIG_ORIGIN_LABEL, OP_LABEL, UNSUPPORTED_LABEL, configOrigin, limitWords, metricLabel, unitOf } from '../labels'
 import { SpanHighlight, Tag } from '../ui'
 
-const UNIT: Record<string, string> = { EQI: 'kg PU/d', OCI: '', AE: 'kWh/d', PE: 'kWh/d', ME: 'kWh/d', energy_subtotal_AE_PE_ME: 'kWh/d' }
 const ORIGIN: Record<string, string> = { text: 'from your words', clarification: 'from your answer', form: 'from the builder' }
 
 /** "What will run": the structured request, shown before anything executes. */
@@ -15,7 +14,11 @@ export function ParsedRequest({ text, interp, request, compact, uploaded, scenar
     ...interp.clarifications.map((c) => ({ span: c.source_span || '', tone: 'warn' as const })),
     ...interp.unsupported.map((u) => ({ span: u.source_span, tone: 'warn' as const })),
   ]
-  const cs = interp.constraints
+  // Once there is a request, it is what is shown: the very limits and goal that are computed. The reading only says where each came from.
+  const cs = request
+    ? request.constraints.map((c) => ({ ...c, origin: interp.constraints.find((x) => x.metric === c.metric && x.operator === c.operator && x.value === c.value)?.origin }))
+    : interp.constraints
+  const goal = request ? request.objective : interp.objective
   return (
     <div className="grid gap-4" data-testid="parsed-request">
       {text && !compact && (
@@ -31,7 +34,7 @@ export function ParsedRequest({ text, interp, request, compact, uploaded, scenar
             <div key={i} className="flex flex-wrap items-center gap-2" data-testid="parsed-constraint">
               <span className="font-medium">{metricLabel(c.metric)}</span>
               <span className="num rounded-[6px] bg-accent-soft px-2 py-0.5 font-semibold text-accent-ink">
-                {OP_LABEL[c.operator]} {c.value} {UNIT[c.metric] ?? (isConcentration(c.metric) ? 'g/m3' : 'd')}
+                {OP_LABEL[c.operator]} {c.value} {unitOf(c.metric)}
               </span>
               <span className="text-xs text-muted">{ORIGIN[c.origin || 'text']}</span>
             </div>
@@ -39,7 +42,7 @@ export function ParsedRequest({ text, interp, request, compact, uploaded, scenar
         </dd>
         <dt className="text-muted">Objective</dt>
         <dd data-testid="parsed-objective">
-          {interp.objective ? <span className="font-medium">Minimize {metricLabel(interp.objective.metric).toLowerCase()}</span> : <span className="text-muted">None (scenarios are not ranked)</span>}
+          {goal ? <span className="font-medium">Minimize {metricLabel(goal.metric).toLowerCase()}</span> : <span className="text-muted">None (scenarios are not ranked)</span>}
         </dd>
         <dt className="text-muted">Configuration</dt>
         <dd>

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 import os
 import re
 import time
@@ -20,7 +21,7 @@ import uuid
 import weakref
 from dataclasses import asdict
 
-from .. import clauses, concentration, dataset_context, scenario_set
+from .. import bindings, clauses, concentration, dataset_context, scenario_set
 from ..analysis import AnalysisResult, run_analysis
 from ..approval import Approval
 from ..catalog import Catalog, canonical_json
@@ -34,6 +35,7 @@ from ..scenario_ids import ScenarioIds
 from ..request import AnalysisRequest, ClauseNote, Constraint, Objective, RequestValidationError, Unsupported
 from ..validator import apply_clarifications, validate
 from ..verifier import verify
+from . import oplog
 from .store import TERMINAL, Store
 
 TRANSITIONS = {
@@ -174,7 +176,7 @@ class Orchestrator:
                 return hit["id"]
         aid = "an_" + uuid.uuid4().hex[:16]
         from .store import now
-        self.store.insert_analysis({
+        row = {
             "id": aid, "created_at": now(), "updated_at": now(), "state": "RECEIVED",
             "mode": "mock" if isinstance(self.provider, MockProvider) and self.provider.name == "mock" else "provider",
             "provider": self.provider.name, "model": self.provider.model, "text": text,
@@ -182,7 +184,14 @@ class Orchestrator:
             "no_cache": int(no_cache), "parent_id": parent_id, "cache_key": self.cache_key(text, form),
             "idempotency_key": idempotency_key, "catalog_sha256": self.cat.content_sha256,
             "prompt_versions_json": json.dumps({k: {"version": v, "sha256": prompt_sha256(k, v)}
-                                                for k, v in self._versions(self.provider).items()})})
+                                                for k, v in self._versions(self.provider).items()})}
+        try:
+            self.store.insert_analysis(row)
+        except sqlite3.IntegrityError:      # the same key arrived twice at once: both callers get the one analysis
+            hit = self.store.find_by("idempotency_key", idempotency_key) if idempotency_key else None
+            if hit is None:
+                raise
+            return hit["id"]
         self.store.append_event(aid, "state.changed", "orchestrator", {"from": None, "to": "RECEIVED"})
         if max_provider_calls is not None:
             self._event(aid, CALL_LIMIT, "orchestrator", {"max_provider_calls": max_provider_calls})
@@ -226,12 +235,17 @@ class Orchestrator:
                 raise
             except Exception as e:  # noqa: BLE001 - every unexpected error ends as FAILED with a code
                 code = getattr(e, "code", "INTERNAL")
-                self.store.update_analysis(aid, error_json=json.dumps({"code": code, "message": str(e)[:500]}))
+                message = str(e)[:500]
+                if not hasattr(e, "code") and not isinstance(e, RequestValidationError):      # not one of this program's own errors: its words may quote a path or the question
+                    rid = oplog.request_id()
+                    oplog.record("analysis", e, rid=rid, aid=aid, state=st)
+                    message = f"something went wrong on the server; reference {rid}"
+                self.store.update_analysis(aid, error_json=json.dumps({"code": code, "message": message}))
                 cur = self.store.get(aid)["state"]
                 if cur not in TERMINAL:
                     self.store.update_analysis(aid, state="FAILED")
                     self._event(aid, "state.changed", "orchestrator", {"from": cur, "to": "FAILED"})
-                    self._event(aid, "analysis.failed", "orchestrator", {"code": code, "message": str(e)[:500]})
+                    self._event(aid, "analysis.failed", "orchestrator", {"code": code, "message": message})
                 return "FAILED"
 
     def resume_incomplete(self) -> dict[str, str]:
@@ -329,7 +343,7 @@ class Orchestrator:
         rep = validate(self.cat, interp, a["text"])
         if rep.status != "valid":
             raise RequestValidationError(json.dumps(rep.to_dict())[:500])
-        return interp, rep
+        return rep.interp, rep       # the reading as it will be computed, like _after_validation
 
     def check_patch(self, aid: str, patch: dict) -> None:
         """Raises RequestValidationError when a change sent with a confirmation cannot be used."""
@@ -506,7 +520,8 @@ class Orchestrator:
 
     def _interpret_call(self, aid, payload, attempt) -> dict:
         try:
-            return hold_scenarios(concentration.hold(clauses.strip(self._llm(aid, "interpret", payload, attempt)), payload["text"]), payload["text"])
+            text = payload["text"]
+            return hold_scenarios(bindings.hold(concentration.hold(clauses.strip(self._llm(aid, "interpret", payload, attempt)), text), text), text)
         except LLMError as e:
             self._event(aid, "fallback.used", "interpreter", {"reason": e.code, "fallback": "mock grammar"})
             return grammar_interpret(payload["text"])

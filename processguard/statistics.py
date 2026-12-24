@@ -16,16 +16,24 @@ from dataclasses import dataclass
 
 from .remember import remember
 
+def with_short_name(rx: str) -> str:
+    """A pollutant's names, with one of them repeated in brackets read as the same mention: "suspended solids (TSS)", "NH4 (ammonia)"."""
+    return rf"(?:{rx})(?:\s*[(\[]\s*(?:{rx})(?:[- ]N)?\s*[)\]])?"
+
+
+#: "BOD 5" only where the 5 cannot be the number of a limit
+BOD = r"(?:\bBOD(?:-?5)?\b(?!\s5\b)|\bBOD\s5(?=\s*(?:,|&|and\b|or\b|plus\b|violat|exceed|concentration|\)))|biochemical oxygen demand)"
+
 #: component words -> component id (concentration components the format knows)
-COMPONENTS = [
-    (r"total nitrogen|\bN\s?tot\b|\bTN\b", "Ntot"),
+COMPONENTS = [(with_short_name(rx), comp) for rx, comp in (
+    (r"total nitrogen|\bN\s?tot\b|\bTN\b|\btotal[- ]N\b", "Ntot"),
     (r"ammoni(?:a|um)(?:[- ]nitrogen)?|\bNH4(?:-N)?\b|\bNH3\b|\bSNH\b", "SNH"),
     (r"nitrate|\bNO3(?:-N)?\b|\bSNO\b", "SNO"),
     (r"\bTKN\b|kjeldahl", "TKN"),
-    (r"suspended solids|\bTSS\b", "TSS"),
+    (r"(?:\btotal )?(?:suspended solids|\bTSS\b)", "TSS"),
     (r"\bCOD\b|chemical oxygen demand", "COD"),
-    (r"\bBOD5?\b|biochemical oxygen demand", "BOD5"),
-]
+    (BOD, "BOD5"),
+)]
 _COMP = "|".join(f"(?:{rx})" for rx, _ in COMPONENTS)
 
 _ADJ = r"(?:hourly|daily|weekly|fortnightly|quarterly|yearly|annual|diurnal|instantaneous|(?:hour|day|week)[- ]averaged?)\b"

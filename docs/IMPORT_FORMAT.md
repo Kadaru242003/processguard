@@ -159,4 +159,5 @@ python3 tools/byo.py evals/byo/uploads/sweep_four_levels.json "Which scenario ha
 python3 tools/verify_bundle.py b.json
 ```
 
-This proves that the answer follows from the file. It does not prove that the file's values are right.
+The second command ends with exit code 3, "consistent, not authenticated": it was given no hash to compare the file with. Add `--expect` with the id
+shown on the analysis page for that. This proves that the answer follows from the file. It does not prove that the file's values are right.

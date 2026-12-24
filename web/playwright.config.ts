@@ -28,7 +28,9 @@ export default defineConfig({
   webServer: {
     command: `${process.env.PG_PYTHON ?? '/opt/homebrew/bin/python3.11'} -m processguard.server.api --port ${PORT}`,
     cwd: '..',
-    env: { PG_DATA_DIR: dataDir, PG_WEB_DIST: join(process.cwd(), 'dist'), PG_APPROVAL_KEY: APPROVAL_KEY },
+    env: { PG_DATA_DIR: dataDir, PG_WEB_DIST: join(process.cwd(), 'dist'), PG_APPROVAL_KEY: APPROVAL_KEY,
+      // one browser asks more in a minute than a person would
+      PG_RATE_LIMIT_WORK: process.env.PG_RATE_LIMIT_WORK ?? '300/60' },
     url: `http://127.0.0.1:${PORT}/healthz`,
     reuseExistingServer: false,
     timeout: 30_000,

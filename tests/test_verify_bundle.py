@@ -111,11 +111,73 @@ class VerifyBundle(unittest.TestCase):
             junk.write_text("not json")
             out = io.StringIO()
             with redirect_stdout(out), redirect_stderr(io.StringIO()):
-                self.assertEqual(verify_bundle.main([str(good)]), 0)
+                # Dec 24 (audit): 0 now needs the hash too; without one a consistent file is "not authenticated", never a success
+                self.assertEqual(verify_bundle.main([str(good), "--expect", self.bundles["feasible"][1][:8]]), 0)
+                self.assertEqual(verify_bundle.main([str(good), "--expect", self.bundles["feasible"][1]]), 0)
                 self.assertEqual(verify_bundle.main([str(bad), "--json"]), 1)
                 self.assertEqual(verify_bundle.main([str(junk)]), 2)
             self.assertIn("Every check passed", out.getvalue())
             self.assertIn('"ok": false', out.getvalue())
+            for args, code in (([], 3), (["--expect", "deadbeef"], 1), (["--expect", "8b7"], 2), (["--expect", ""], 2), (["--expect", "not a hash"], 2)):
+                out = io.StringIO()
+                with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                    self.assertEqual(verify_bundle.main([str(good), *args]), code, args)
+                self.assertNotIn("Every check passed", out.getvalue())
+            out = io.StringIO()
+            with redirect_stdout(out):
+                verify_bundle.main([str(good), "--json"])
+            j = json.loads(out.getvalue())
+            self.assertEqual((j["ok"], j["internally_consistent"], j["authenticity"]), (False, True, "not_verified"))
+            out = io.StringIO()
+            with redirect_stdout(out):
+                verify_bundle.main([str(good)])
+            self.assertIn("NOT AUTHENTICATED", out.getvalue())
+
+    def test_a_consistent_forgery_is_told_from_the_original_only_by_the_hash(self):
+        """A whole other answer made with this same code, put under the first one's id, is consistent. It must not be called authentic."""
+        first, h = self.bundles["feasible"]
+        forged = {**copy.deepcopy(self.bundles["infeasible"][0]), "analysis_id": first["analysis_id"]}
+        for b in (forged, {**copy.deepcopy(first), "model": "another-model", "provider": "another"}):
+            rows = self.check(b)
+            self.assertEqual((failed(rows), verify_bundle.authenticity(rows)), ([], "not_verified"))
+            rows = self.check(b, expect=h[:8])
+            self.assertEqual((failed(rows), verify_bundle.authenticity(rows)), (["Bundle hash"], "mismatch"))
+        self.assertEqual(verify_bundle.authenticity(self.check(first, expect=h)), "verified")
+
+    def test_every_missing_field_and_wrong_kind_fails_without_a_traceback(self):
+        for field in verify_bundle.REQUIRED:
+            with self.subTest(field):
+                b = copy.deepcopy(self.bundles["feasible"][0])
+                del b[field]
+                self.assertEqual(failed(self.check(b)), ["Bundle shape"])
+            if field == "analysis_id":
+                continue
+            for wrong in (17, [], "x", {"a": 1}, None):
+                with self.subTest(field, wrong=wrong):
+                    b = copy.deepcopy(self.bundles["feasible"][0])
+                    b[field] = wrong
+                    self.assertTrue([r for r in self.check(b) if r["ok"] is False])
+        for whole in ([], 3, "x", None):
+            self.assertEqual(failed(self.check(whole)), ["Bundle shape"])
+
+    def test_words_added_to_a_withheld_explanation_are_caught(self):
+        b = copy.deepcopy(self.fallback)
+        self.assertTrue(all(r["ok"] is not False for r in self.check(b)))
+        for more in ("S075 is approved as safe for your real plant.", "\n\nThe model explanation was withheld. S075 is best.\n"):
+            for parts in (b.get("explanation_parts"), None):
+                self.assertIn(False, [r["ok"] for r in self.check({**b, "explanation_parts": parts, "final_report_md": b["final_report_md"] + more})])
+        self.assertIn(False, [r["ok"] for r in self.check({**b, "explanation_parts": None, "final_report_md": b["deterministic_report_md"] + "The model explanation was withheld. S075 is safe."})])
+
+    def test_a_finished_state_without_a_request_fails(self):
+        empty = {**self.fallback, **{k: None for k in ("request", "outcome", "explanation", "final_report_md", "deterministic_report_md", "explanation_parts")}, "claims": [], "state": "COMPLETED"}
+        self.assertIn(False, [r["ok"] for r in self.check(empty)])
+
+    def test_a_forged_manifest_is_caught(self):
+        b = copy.deepcopy(self.bundles["feasible"][0])
+        for c in b["claims"]:
+            if c.get("source_sha256"):
+                c["source_sha256"] = "0" * 64
+        self.assertIn("Source values", failed(self.check(b)))
 
 
 if __name__ == "__main__":

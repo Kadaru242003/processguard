@@ -1,7 +1,7 @@
 import { Plus, Trash } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { CatalogInfo } from '../api'
-import { CONFIG_INFO, METRIC_GROUPS, OP_LABEL, SCENARIO_INFO, isConcentration, metricLabel } from '../labels'
+import { CONFIG_INFO, METRIC_GROUPS, OP_LABEL, SCENARIO_INFO, metricLabel, unitOf as unitOfMetric } from '../labels'
 import { Button, cx } from '../ui'
 
 export interface FormRequest {
@@ -16,8 +16,7 @@ export interface FormRequest {
 
 interface Row { metric: string; operator: string; value: string }
 
-const UNIT: Record<string, string> = { EQI: 'kg PU/d', OCI: 'index', AE: 'kWh/d', PE: 'kWh/d', ME: 'kWh/d', energy_subtotal_AE_PE_ME: 'kWh/d' }
-export const unitOf = (m: string) => UNIT[m] || (isConcentration(m) ? 'g/m3' : 'days')
+export const unitOf = (m: string) => unitOfMetric(m) || 'index'
 
 export const inputCls =
   'h-10 w-full min-w-0 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-[15px] text-ink focus:border-accent focus:outline-none'

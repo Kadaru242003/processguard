@@ -80,7 +80,8 @@ def prose_label(metric_id: str) -> str:
         return f"effluent {metric_id[4:]} upper-percentile concentration"
     if metric_id == "energy_subtotal_AE_PE_ME":
         return "modeled energy subtotal (aeration, pumping and mixing)"
-    return re.sub(r"\d", "", m.label).strip().lower() if metric_id not in ("EQI", "OCI") else \
+    # Dec 24 (audit): "BOD5" is the name of the quantity, not a number in the sentence ("bod" is not a quantity here)
+    return re.sub(r"(?<!BOD)\d", "", m.label).strip().lower().replace("bod5", "BOD5") if metric_id not in ("EQI", "OCI") else \
         {"EQI": "effluent quality index (EQI)", "OCI": "operating cost index (OCI)"}[metric_id]
 
 
@@ -298,6 +299,11 @@ def _configurations(keys: list[str]) -> str:
         ks if len(ks) == 1 else ", ".join(ks[:-1]) + " and " + ks[-1])
 
 
+def _quantity(metric: str) -> str:
+    """Days, events and share of time of one pollutant's violations are called by one name in a sentence about its limit."""
+    return re.sub(r"^viol_(?:days|events|pct)_", "viol_", metric)
+
+
 def template_explanation(p: dict) -> dict:
     """Deterministic explanation built only from the claim table (used by MockProvider)."""
     out, rq, rows = p["outcome"], p["request"], p["claims"]
@@ -330,11 +336,21 @@ def template_explanation(p: dict) -> dict:
         con = rq["constraints"][r["constraint_index"]]
         ok = [k for k in "ABCD" if r["per_config_pass"].get(k) is True]
         bad = [k for k in "ABCD" if r["per_config_pass"].get(k) is False]
-        sec["robustness"].append({"text": f"For {r['scenario']}, the {con['label']} result is "
-                                          f"{{{{{r['id']}}}}} across the tested configurations.", "claim_refs": [r["id"]]})
+        # Dec 24 (audit): the checker has no words for a share of time, so a limit on one was read as a limit on days and the sentence was
+        # refused. With one limit the sentence need not name it; with several it would not say which is meant, so it is left out
+        # (the constraint table still shows the sensitivity)
+        share = con["metric"].startswith("viol_pct_")
+        if not share or len(rq["constraints"]) == 1:
+            what = "pass or fail" if share else con["label"]
+            sec["robustness"].append({"text": f"For {r['scenario']}, the {what} result is "
+                                              f"{{{{{r['id']}}}}} across the tested configurations.", "claim_refs": [r["id"]]})
         # which configurations change it, with the computed value of each; left out when two limits share the quantity,
         # because the sentence would not say which of the two is meant
-        if ok and bad and sum(x["metric"] == con["metric"] for x in rq["constraints"]) == 1:
+        # "the effluent ammonia upper-percentile limit" beside another ammonia limit is read as either of them, so it is left out as well
+        shared = con["metric"].startswith("p95_") and any(x["index"] != con["index"] and x["metric"].endswith("_" + con["metric"][4:]) for x in rq["constraints"])
+        # the verifier has no name for nitrate and Kjeldahl nitrogen, so beside other limits such a sentence is checked against all of them
+        shared = shared or len(rq["constraints"]) > 1 and con["metric"].endswith(("_SNO", "_TKN"))
+        if ok and bad and not shared and (not share or len(rq["constraints"]) == 1) and sum(_quantity(x["metric"]) == _quantity(con["metric"]) for x in rq["constraints"]) == 1:
             of = lambda ks: ", ".join(f"{{{{{r['id']}.{k}}}}}" for k in ks)  # noqa: E731
             sec["robustness"].append({"text": f"On the {con['label']} limit, {r['scenario']} passes in {_configurations(ok)} ({of(ok)}) "
                                               f"but fails in {_configurations(bad)} ({of(bad)}).", "claim_refs": [r["id"]]})

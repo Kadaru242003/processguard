@@ -27,21 +27,26 @@ export function clauseAnswer(d: Decisions): { clauses?: Record<string, unknown>;
 }
 
 /**
- * A concentration limit that names no statistic: pick one stored summary for the limit as written, or leave the part out.
- * Nothing is preselected. A summary the catalog does not give in g/m3 (the same as mg/L) is not offered.
+ * A limit that can mean several stored quantities (a concentration that names no statistic, a "frequency" of violations): pick one of them
+ * for the limit as written, or leave the part out. With none to pick (a time of day, a season, days in a row) it can only be left out, and
+ * the reason is said. Nothing is preselected. A concentration the catalog does not give in g/m3 (the same as mg/L) is not offered.
  */
-function SummaryChoice({ limit, decision, onChange, catalog }: {
-  limit: NonNullable<OpenClause['limit']>; decision?: Decision; onChange: (d: Decision) => void; catalog: CatalogInfo | null
+function SummaryChoice({ limit, why, decision, onChange, catalog }: {
+  limit: NonNullable<OpenClause['limit']>; why: string; decision?: Decision; onChange: (d: Decision) => void; catalog: CatalogInfo | null
 }) {
-  const options = limit.options.filter((o) => catalog?.metrics.find((m) => m.id === o)?.unit === 'g/m3')
+  const count = limit.unit === 'count'
+  const options = limit.options.filter((o) => {
+    const unit = catalog?.metrics.find((m) => m.id === o)?.unit
+    return count ? unit !== undefined && unit !== 'g/m3' : unit === 'g/m3'
+  })
   const card = (on: boolean) => cx('grid content-start gap-1 rounded-[var(--radius-control)] border p-3 text-left', on ? 'border-accent bg-accent-soft' : 'border-line-strong hover:border-ink-2')
   const leftOut = decision?.action === 'exclude'
   return (
     <div className="grid min-w-0 gap-2">
       <p className="text-sm text-ink-2">
-        {options.length ? <>A run passes when it is <b className="num">{OP_WORDS[limit.operator]} {limit.value} {limit.unit}</b>. Check it against:</> : 'This part cannot be checked as written, so it can only be left out here.'}
+        {options.length ? <>A run passes when it is <b className="num">{OP_WORDS[limit.operator]} {limit.value}{count ? '' : ` ${limit.unit}`}</b>. Check it against:</> : <><b>This part cannot be checked as written, so it can only be left out here.</b> {why}</>}
       </p>
-      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Stored concentration summary">
+      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={options.length ? 'Stored summary to check' : 'What to do with this part'}>
         {options.map((o) => {
           const label = metricOption(o, catalog?.metrics)
           const on = decision?.action === 'limit' && decision.metric === o
@@ -56,10 +61,10 @@ function SummaryChoice({ limit, decision, onChange, catalog }: {
         <button type="button" role="radio" aria-checked={leftOut} data-testid="part-exclude" className={card(leftOut)}
           onClick={() => onChange({ ...START, action: 'exclude' })}>
           <span className="text-[15px] font-semibold">Leave it out</span>
-          <span className="text-[13px] text-ink-2">This limit is not checked.</span>
+          <span className="text-[13px] text-ink-2">{options.length ? 'This limit is not checked.' : 'This condition is not checked.'}</span>
         </button>
       </div>
-      <p className="text-sm text-muted">Screening a modeled summary does not establish permit compliance.</p>
+      {!count && options.length > 0 && <p className="text-sm text-muted">Screening a modeled summary does not establish permit compliance.</p>}
     </div>
   )
 }
@@ -81,7 +86,7 @@ export function OpenParts({ parts, value, onChange, catalog }: {
         return (
           <fieldset key={p.id} className="grid min-w-0 gap-3 rounded-[var(--radius-control)] border border-sens-line p-3" data-testid="open-part" data-clause={p.id}>
             <legend className="px-1 text-[15px] font-medium"><q>{p.text || p.question}</q></legend>
-            {p.limit && <SummaryChoice limit={p.limit} decision={value[p.id]} onChange={(next) => onChange({ ...value, [p.id]: next })} catalog={catalog} />}
+            {p.limit && <SummaryChoice limit={p.limit} why={p.question} decision={value[p.id]} onChange={(next) => onChange({ ...value, [p.id]: next })} catalog={catalog} />}
             {!p.limit && <div className="flex flex-wrap gap-2">
               {CHOICES.map((c) => (
                 <button
