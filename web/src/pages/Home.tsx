@@ -1,7 +1,7 @@
 import { ArrowRight, CaretRight, Compass, ListChecks, SealCheck, TextAa } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { Nav } from '../App'
-import { ApiError, api, type CatalogInfo, type Preview } from '../api'
+import { ApiError, api, type CatalogInfo, type Health, type Preview } from '../api'
 import { Builder, type FormRequest } from '../components/Builder'
 import { ParsedRequest } from '../components/Parsed'
 import { SweepPanel } from '../components/Sweep'
@@ -51,7 +51,7 @@ const PROOF: { value: string; label: string; alone: string }[] = [
   { value: '0', label: 'numbers that match no stored value', alone: '20' },
 ]
 
-export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | null }) {
+export function HomePage({ nav, catalog, health }: { nav: Nav; catalog: CatalogInfo | null; health: Health | null }) {
   const [prefill] = useState<FormRequest | undefined>(() => {
     const raw = sessionStorage.getItem('pg-builder-prefill')
     sessionStorage.removeItem('pg-builder-prefill')
@@ -106,7 +106,14 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
             </p>
           </div>
 
+          {health?.provider === 'mock' && (
+            <p className="max-w-[68ch] rounded-[var(--radius-control)] border border-line bg-sunken px-4 py-3 text-[15px] leading-relaxed text-ink-2" data-testid="mode-notice">
+              <b className="font-semibold text-ink">{health.public_demo ? 'This public demo' : 'This server'} runs on fixed rules only.</b> No AI model is called: rules read your question, code computes and checks the answer, and the explanation is a fixed template. Where a model is switched on, it may read the question and word the explanation; the same code still decides and checks everything.
+            </p>
+          )}
+
           <div className="grid gap-2" data-testid="proof-strip">
+            <h2 className="text-sm font-semibold text-ink-2">Measured earlier, with an AI model (DeepSeek) switched on{health?.provider === 'mock' ? '. Not this demo' : ''}</h2>
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-panel)] border border-line bg-line sm:grid-cols-4">
               {PROOF.map((p) => (
                 <div key={p.label} className="grid content-start gap-1 bg-surface px-4 py-3">
@@ -117,7 +124,7 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
               ))}
             </dl>
             <p className="text-xs leading-relaxed text-muted">
-              60 held-out questions, hashed before any tuning and evaluated once, on Dec 17, 2026, against an earlier code version. Scored the same way for DeepSeek alone (given the full data table) and DeepSeek inside ProcessGuard. The cost: it answers less often (26 of 30 fully answerable questions fully right).
+              60 held-out questions, hashed before any tuning and evaluated once, on Dec 17, 2026, against an earlier code version. The large numbers are DeepSeek inside ProcessGuard. Scored the same way for DeepSeek alone (given the full data table) and DeepSeek inside ProcessGuard. The cost: it answers less often (26 of 30 fully answerable questions fully right).
             </p>
           </div>
 
@@ -208,14 +215,14 @@ export function HomePage({ nav, catalog }: { nav: Nav; catalog: CatalogInfo | nu
         <aside className="grid min-w-0 content-start gap-4 xl:col-span-5">
           <Panel className="enter grid gap-2 border-accent bg-accent-soft p-5" data-testid="tour-callout">
             <h2 className="flex items-center gap-2 text-[17px] font-semibold text-accent-ink"><Compass size={18} weight="bold" /> Judging this? Take the two-minute tour</h2>
-            <p className="text-sm text-ink-2">Six questions built to break it: a condition it cannot check, a hidden instruction, an untested setting, a permit claim, a quantity it does not hold. Each runs in one click and says what to look for.</p>
+            <p className="text-sm text-ink-2">Six questions built to break it: a condition it cannot check, a hidden instruction, an untested setting, a permit claim, a quantity it does not hold. Each starts with one click, says what to look for, and asks you first where a decision is yours.</p>
             <div>
               <Button onClick={() => nav('/tour')} data-testid="open-tour">
                 Open the judge tour <ArrowRight size={16} weight="bold" />
               </Button>
             </div>
           </Panel>
-          <h2 className="pt-2 text-lg font-semibold">Three demos, one click each</h2>
+          <h2 className="pt-2 text-lg font-semibold">Three demos, each started with one click</h2>
           {DEMOS.map((d) => (
             <Panel key={d.id} className="enter grid gap-3 p-5" data-testid={`demo-${d.id}`}>
               <div className="flex items-start justify-between gap-3">

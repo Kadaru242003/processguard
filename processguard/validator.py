@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 
-from . import clauses, completeness, concentration, dataset_context, direction, question
+from . import bindings, clauses, completeness, concentration, dataset_context, direction, question
 from .catalog import DEFAULT_CONFIG, Catalog, UnsupportedConfigError, UnsupportedScenarioError
 from .interpret import (ENERGY_OPTIONS, FOREIGN_UNIT, excluded_scenarios, instruction_spans, named_scenarios,
                         operative_scenarios, selected_scenarios, trusted_unsupported_spans, unclear_exclusions,
@@ -40,6 +40,7 @@ class ValidatorReport:
     request: AnalysisRequest | None = None
     clarifications: list[dict] = field(default_factory=list)
     interp: dict | None = None        # the interpretation after the shared step (question.augment)
+    canonical: tuple | None = None    # (limits, goal) of the reading exactly as they stand in `request`
 
     def failures(self) -> list[dict]:
         return [f for c in self.checks for f in c["failures"]]
@@ -67,8 +68,13 @@ def validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
     # (processguard/question.py) before the rules below; its findings are reported as rule R13
     notes = []
     if isinstance(interp, dict):
+        interp = bindings.hold(interp, text)    # before a quantity can be read as a lookup
         interp, notes = question.augment(interp, text)
     rep = _validate(cat, interp, text)
+    if rep.request is not None and rep.canonical is not None:
+        # Dec 24 (audit): one canonical request. What the page shows as the reading is what will be computed: a limit that a rule
+        # corrected (R11: the statistic its words name) is written back, and never read a second time for display
+        interp = {**interp, "constraints": rep.canonical[0], "objective": rep.canonical[1]}
     rep.interp = interp
     rep.checks.append(_check("R13", [n for n in notes if n["code"] in ("ID_NOT_EXACT", "RANK_METRIC_AMBIGUOUS",
                                                                        "RANK_COMPONENT_AMBIGUOUS",
@@ -565,7 +571,7 @@ def _validate(cat: Catalog, interp: dict, text: str) -> ValidatorReport:
         return ValidatorReport("invalid", checks, None, clar)
     if clar:
         return ValidatorReport("needs_clarification", checks, None, clar)
-    return ValidatorReport("valid", checks, req, [])
+    return ValidatorReport("valid", checks, req, [], canonical=([dict(c) for c in kept8], dict(obj) if obj else None))
 
 
 def apply_clarifications(interp: dict, answers: dict, text: str = "") -> dict:
@@ -627,7 +633,8 @@ def _component(metric_id: str) -> str | None:
 
 def _r11_statistics(text, kept, obj, unsupported, clar):
     """Rule R11 (see _validate). Returns kept, obj, unsupported, clar, blocked, failures."""
-    mentions = [m for m in find_mentions(text) if m.stat != "mean"]
+    said = find_mentions(text)
+    mentions = [m for m in said if m.stat != "mean"]
     f11, blocked, used, out = [], False, set(), []
     if not mentions:
         return kept, obj, unsupported, clar, False, f11
@@ -653,6 +660,17 @@ def _r11_statistics(text, kept, obj, unsupported, clar):
         if item["metric"].startswith("viol_") and re.search(r"violat|exceed|\bviol\b|\bdays?\b", span, re.I):
             i = text.find(span)
             near = [m for m in near if m.start < i + len(span) and i < m.end]
+        elif comp and METRICS[item["metric"]].kind == "concentration":
+            # Dec 24 (audit): "mean ammonia below 4 mg/L and p95 ammonia below 10 mg/L": a limit keeps the statistic inside its own
+            # words. One beside it is used only when the limit names none itself and the statistic is not part of another limit
+            i = text.find(span)
+            own = [m for m in said if m.comp == comp and m.start < i + len(span) and i < m.end]
+            others = [(j, j + len(x["source_span"])) for x in kept if x is not item and x.get("origin", "text") == "text" and
+                      x.get("source_span") and x["source_span"] != span and (j := text.find(x["source_span"])) >= 0]
+            if own and all(m.stat == "mean" for m in own):
+                near = own[:1]      # its words say the mean, whatever a reader made of it
+            else:
+                near = [m for m in near if m in own] if own else [m for m in near if not any(a < m.end and m.start < b for a, b in others)]
         if not near:
             return item
         m = near[0]

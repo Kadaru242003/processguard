@@ -1,7 +1,7 @@
 import { HandPalm } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { CatalogInfo, Clarification, Interpreted } from '../api'
-import { METRIC_GROUPS, OP_LABEL, metricLabel, metricOption } from '../labels'
+import { METRIC_GROUPS, OP_LABEL, metricLabel, metricOption, unitOf } from '../labels'
 import { Builder, type FormRequest } from './Builder'
 import { Button, Panel, cx } from '../ui'
 import { OpenParts, clauseAnswer, type Decisions } from './OpenParts'
@@ -70,7 +70,7 @@ export function ClarifyCard({ text, clarifications, catalog, onSubmit, busy, err
             {isThreshold ? (
               <label className="grid max-w-[360px] gap-2">
                 <span className="text-sm font-medium">
-                  {metricLabel(c.pending?.metric)} {OP_LABEL[c.pending?.operator || '<='] || ''} how many days?
+                  {metricLabel(c.pending?.metric)} {OP_LABEL[c.pending?.operator || '<='] || ''} {unitOf(c.pending?.metric || 'viol_days_SNH') === 'days' ? 'how many days?' : `what value (${unitOf(c.pending!.metric!) || 'index'})?`}
                 </span>
                 <input
                   data-testid="clarify-number"

@@ -1,7 +1,8 @@
 import { CaretLeft, Copy, DownloadSimple, FileArrowUp, FileText, PencilSimple, Play, SealCheck, ShieldWarning } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Nav } from '../App'
-import { ApiError, TERMINAL, api, streamEvents, type CatalogInfo, type DatasetInfo, type PgEvent, type Report, type State, type Summary } from '../api'
+import { ApiError, TERMINAL, api, streamEvents, type CatalogInfo, type DatasetInfo, type PgEvent, type Report, type State, type StreamStatus, type Summary } from '../api'
+import { FRAMED } from '../frame'
 import type { FormRequest } from '../components/Builder'
 import { ClarifyCard } from '../components/Clarify'
 import { ParsedRequest } from '../components/Parsed'
@@ -23,6 +24,8 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notFound, setNotFound] = useState(false)
+  const [link, setLink] = useState<StreamStatus>('live')
+  const gone = useRef(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [showMd, setShowMd] = useState(false)
   const [early, setEarly] = useState<Report | null>(null)
@@ -43,16 +46,26 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
       metrics: catalog.metrics.filter((m) => dataset.metrics.includes(m.id)) }
   }, [catalog, dataset, summary?.dataset])
 
+  /** Reads what is stored now. A connection that fails is tried again a few times, then the page says so instead of waiting for ever. */
   const refresh = useCallback(async () => {
-    try {
-      const s = await api.get(id)
-      setSummary(s)
-      if (TERMINAL.includes(s.state)) setReport(await api.report(id))
-      return s
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) setNotFound(true)
-      return null
+    for (const pause of [0, 700, 2000, 5000]) {
+      if (pause) await new Promise((done) => window.setTimeout(done, pause))
+      if (gone.current) return null
+      try {
+        const s = await api.get(id)
+        const r = TERMINAL.includes(s.state) ? await api.report(id) : null
+        if (gone.current) return null
+        if (r) setReport(r)
+        setSummary(s)
+        return s
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) { setNotFound(true); return null }
+        if (e instanceof ApiError && e.status < 500 && e.status !== 429) break
+        setLink('reconnecting')
+      }
     }
+    setLink('lost')
+    return null
   }, [id])
 
   /** Open (or resume) the SSE stream from the last seen sequence number. */
@@ -70,15 +83,33 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
       },
       async () => {
         setLive(false)
-        await refresh()
+        if (await refresh()) setLink('live')
+      },
+      (s) => {
+        setLink(s)
+        setLive(s === 'live')
       },
     )
   }, [id, refresh])
 
-  useEffect(() => {
-    refresh().then((s) => s && listen())
-    return () => stop.current?.()
+  /** Show what is stored, then follow it. Opening the page, "Check again" and a network that comes back all do this; it only reads. */
+  const resume = useCallback(async () => {
+    if (!(await refresh()) || gone.current) return
+    setLink('live')
+    listen()
   }, [refresh, listen])
+
+  useEffect(() => {
+    gone.current = false
+    void resume()
+    return () => { gone.current = true; stop.current?.() }
+  }, [resume])
+
+  useEffect(() => {
+    if (link !== 'lost') return
+    window.addEventListener('online', resume)
+    return () => window.removeEventListener('online', resume)
+  }, [link, resume])
 
   /**
    * Show the decided answer while the explanation is still being written and verified.
@@ -136,13 +167,19 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
   if (notFound) {
     return (
       <Panel className="mt-10 grid gap-3 p-8">
-        <h1 className="text-2xl font-semibold">Analysis not found</h1>
-        <p className="text-ink-2">It may have been created on another server or with ephemeral storage that has since been reset.</p>
+        <h1 className="text-2xl font-semibold">{FRAMED ? 'This analysis cannot be shown inside another site' : 'Analysis not found'}</h1>
+        <p className="text-ink-2">{FRAMED ? 'An analysis belongs to your browser session, and your browser does not send that session here. Open the full app with the button at the top and ask again.' : 'It may have been created on another server or with ephemeral storage that has since been reset.'}</p>
         <div><Button variant="secondary" onClick={() => nav('/')}>Back to start</Button></div>
       </Panel>
     )
   }
-  if (!summary) return <Skeleton />
+  const lost = link !== 'live' && (
+    <div role="status" className="flex flex-wrap items-center gap-3 rounded-[var(--radius-panel)] border border-sens-line bg-sens-soft px-4 py-3 text-[15px] text-ink" data-testid="connection" data-status={link}>
+      <span>{link === 'lost' ? 'The connection to the server was lost. The analysis itself was not started again; what the server has stored can be read when it is reachable.' : 'The connection was interrupted. Reconnecting to the same analysis.'}</span>
+      {link === 'lost' && <Button variant="secondary" onClick={() => void resume()} data-testid="connection-retry">Check again</Button>}
+    </div>
+  )
+  if (!summary) return <div className="grid gap-4 pt-6">{lost}<Skeleton /></div>
 
   const st = summary.state
   const scope = st === 'VALIDATED' && !summary.confirmed ? summary.scenario_scope : null
@@ -173,6 +210,8 @@ export function AnalysisPage({ id, catalog, nav }: { id: string; catalog: Catalo
           <span className={cx('num rounded-full border px-2.5 py-0.5 font-semibold', TERMINAL.includes(st) ? 'border-line text-ink-2' : 'border-accent/30 bg-accent-soft text-accent-ink')} data-testid="state">{st}</span>
         </div>
       </div>
+
+      {(!TERMINAL.includes(st) || !report) && lost}
 
       <TourBanner id={id} done={TERMINAL.includes(st) || st === 'AWAITING_CLARIFICATION' || awaitingReview} nav={nav} />
 

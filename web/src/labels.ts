@@ -52,13 +52,18 @@ function statisticOf(id: string): { title: string; body: string } | undefined {
   return stat && COMPONENT_NAME[comp] ? { title: `${COMPONENT_NAME[comp]} ${STATISTIC[stat].title}`, body: STATISTIC[stat].body } : undefined
 }
 
+const UNIT: Record<string, string> = { EQI: 'kg PU/d', OCI: '', AE: 'kWh/d', PE: 'kWh/d', ME: 'kWh/d', energy_subtotal_AE_PE_ME: 'kWh/d' }
+const FAMILY_UNIT: Record<string, string> = { viol_days: 'days', viol_events: 'events', viol_pct: '%', fw_mean: 'g/m3', p95: 'g/m3' }
+/** The unit a limit on this metric is given in. A count of events is never shown as days. */
+export const unitOf = (id: string): string => UNIT[id] ?? FAMILY_UNIT[/^(viol_days|viol_events|viol_pct|fw_mean|p95)_/.exec(id)?.[1] ?? ''] ?? ''
+
 export const isConcentration = (id: string) => /^(fw_mean|p95)_/.test(id)
 
 /** "fw_mean_SNH < 2" as a reader would write it. The server's text keeps the internal id. */
 export function limitWords(detail: string): string {
-  return detail.replace(/\b(?:fw_mean|p95)_\w+ (?:[<>]=?) [\d.e+-]+/g, (s) => {
+  return detail.replace(/\b(?:fw_mean|p95|viol_events|viol_pct)_\w+ (?:[<>]=?) [\d.e+-]+/g, (s) => {
     const [id, op, value] = s.split(' ')
-    return `${metricLabel(id)} ${OP_LABEL[op]} ${value} g/m3`
+    return `${metricLabel(id)} ${OP_LABEL[op]} ${value} ${unitOf(id)}`
   })
 }
 

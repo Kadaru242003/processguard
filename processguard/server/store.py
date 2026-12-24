@@ -277,5 +277,28 @@ class Store:
                                        "rowid LIMIT ?)", (extra,)).rowcount
         return n
 
+    def trim_analyses(self, keep: int, busy=()) -> int:
+        """Delete the oldest analyses beyond `keep` with everything recorded for them. Never a public example, one in `busy`, or one
+        that is still being computed. Returns how many were deleted."""
+        with self.exclusive():
+            extra = self.conn.execute("SELECT COUNT(*) FROM analyses WHERE public_example=0").fetchone()[0] - keep
+            if extra <= 0:
+                return 0
+            done = tuple(TERMINAL) + ("AWAITING_CLARIFICATION", "VALIDATED")
+            old = [r[0] for r in self.conn.execute(f"SELECT id FROM analyses WHERE public_example=0 AND state IN ({','.join('?' * len(done))}) "
+                                                   "ORDER BY created_at, rowid LIMIT ?", (*done, extra)) if r[0] not in busy]
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                for aid in old:
+                    for table in ("events", "tool_results", "claims", "llm_calls"):
+                        self.conn.execute(f"DELETE FROM {table} WHERE analysis_id=?", (aid,))
+                    self.conn.execute("UPDATE analyses SET parent_id=NULL WHERE parent_id=?", (aid,))
+                    self.conn.execute("DELETE FROM analyses WHERE id=?", (aid,))
+            except BaseException:
+                self.conn.execute("ROLLBACK")
+                raise
+            self.conn.execute("COMMIT")
+        return len(old)
+
     def mark_public_example(self, aid: str) -> None:
         self.x("UPDATE analyses SET public_example=1, owner_hash=NULL WHERE id=?", (aid,))

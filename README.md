@@ -9,6 +9,11 @@ Research prototype. Simulation only. Not for operating a real plant.
 **Live demo:** https://kadaru-processguard.hf.space · [Results on one page](docs/RESULTS.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Who pays for it](docs/BUSINESS.md)
 
+**The public demo runs on fixed rules only.** It calls no AI model (`model_mode: mock`, Provider: mock, model `grammar-template-v1`; see
+[/healthz](https://kadaru-processguard.hf.space/healthz)). Rules read the question, code computes and checks the answer, and the explanation is a fixed
+template. Where a deployment switches a model on (`PG_LLM_MODE=hf`), the model may read the question and word the explanation; the same code still
+validates, computes and verifies. The DeepSeek and Qwen numbers below were measured with a model switched on, on earlier code. They do not describe this demo.
+
 ProcessGuard answers plain-language questions about wastewater aeration strategies, and every number in its
 answer can be traced to a stored simulation result. A plant engineer asks something like "Which scenario uses the
 least blower power while keeping ammonia violations under 30 days?" and gets the answer, the scenarios that pass
@@ -429,6 +434,7 @@ The server is also a Model Context Protocol server (Streamable HTTP, JSON respon
 - `list_scenarios`: the scenarios, configurations, evaluation window and limits.
 - `ask_processguard`: a question in plain words. The result has the headline, the passing set, the best scenario,
   the verifier's result, every claim with its source file, JSON path and SHA-256, the model cost and a full report.
+  It also holds the request as it was run or is waiting (`request`: scenarios, configuration, each limit with its unit, goal), with what was left out or cannot be checked.
   Ambiguous questions come back as a clarifying question; out-of-scope questions come back declined with a reason.
 - `get_analysis`: the present state of a question asked there.
 
@@ -479,7 +485,7 @@ python3.11 -m pytest tests                         # Python tests (or: python3.1
 # - The version after it (Dec 22, 2026; measured before it was committed; not deployed when this was written): 1173 passed, 6 skipped,
 #   0 failed on macOS and 1172 passed, 7 skipped, 0 failed in Linux containers (arm64 and x86-64). The 131 added tests cover conditions that no limit uses, the event stream and the release check
 #   (deploy/github/). Browser tests: 26 of 26 passed on macOS (Chromium).
-#   That version is commit 32042b2, on GitHub main and in the live demo since Dec 22, 2026.
+#   That version is commit 32042b2, on GitHub main and in the live demo on Dec 22, 2026.
 # - The version after 32042b2 (Dec 22, 2026; measured before it was committed; not deployed when this was written): 1284 passed, 6 skipped,
 #   0 failed on macOS and 1283 passed, 7 skipped, 0 failed in Linux containers (arm64 and x86-64). The 111 added tests cover what the live DeepSeek
 #   test found: negated limits, false "stable" statements, who wrote each section, calls and cost. Browser tests: 26 of 26 passed on macOS (Chromium).
@@ -502,7 +508,7 @@ Live demo: a public Hugging Face Docker Space built from `deploy/hf-space/` (`ba
 It runs in public demo mode: each visitor sees only their own analyses, requests are rate limited, cross-site
 requests are refused, HTTPS is required, and history is not kept between restarts.
 `bash deploy/hf-space/enable_real_model.sh` switches it to the selected real model with a separate inference-only
-token and its own spending cap; `--off` switches it back.
+token and its own spending cap; `--off` switches it back. It is off: the demo runs on fixed rules only (checked Dec 24, 2026).
 
 More: [architecture](docs/ARCHITECTURE.md), [results on one page](docs/RESULTS.md), [security](docs/SECURITY.md), [who it is for](docs/BUSINESS.md).
 
@@ -522,6 +528,7 @@ More: [architecture](docs/ARCHITECTURE.md), [results on one page](docs/RESULTS.m
 | `PG_RATE_LIMIT` | `on` | Per-client limits; `PG_RATE_LIMIT_WORK`, `_PREVIEW`, `_READ`, `_SSE_CONCURRENT` tune them |
 | `PG_PUBLIC_EXAMPLES` | off | `on` shows read-only example analyses to new visitors |
 | `PG_UPLOAD_CAP_USD` | `1.00` | Public mode: total model spend for questions about uploaded files, inside the deployment cap |
+| `PG_BUILD_ID` | from the staged package | The commit shown as `build` in `/healthz` and `/api/version`; anything that is not a commit id shows as `unknown` |
 | `PG_UPLOAD_VISITOR_DAILY_USD` | `0.05` | Public mode: model spend per visitor address per 24 hours for uploaded files |
 
 ## Error handling

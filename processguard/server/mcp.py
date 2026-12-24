@@ -24,11 +24,15 @@ Safety
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import time
 from urllib.parse import urlparse
 
+from .. import clauses
 from .. import tools as T
+from ..metrics import METRICS
+from ..scenario_set import reading
 from .store import TERMINAL
 from .visitor import token_hash
 
@@ -133,23 +137,80 @@ def _ask(app, question) -> dict:
         return _tool_text("question (a non-empty string) is required", is_error=True)
     if len(question) > 2000:
         return _tool_text("question exceeds 2000 characters", is_error=True)
-    aid = app.orch.create(question, None, False, None, None, no_cache=True)
-    if app.public is not None:
-        app.store.claim_owner(aid, token_hash(secrets.token_urlsafe(32)))   # fresh owner, never handed out
-    asked = app.__dict__.setdefault("_mcp_asked", {})
-    while len(asked) >= 10_000:
-        asked.pop(next(iter(asked)), None)
-    asked[aid] = True
-    app.submit(app.orch.run, aid)   # raises Busy when the queue is full (caller maps it to a tool error)
+    with app.reserved() as place:       # raises Busy when the queue is full (caller maps it to a tool error), before anything is stored
+        aid = app.orch.create(question, None, False, None, None, no_cache=True)
+        if app.public is not None:
+            app.store.claim_owner(aid, token_hash(secrets.token_urlsafe(32)))   # fresh owner, never handed out
+        asked = app.__dict__.setdefault("_mcp_asked", {})
+        while len(asked) >= 10_000:
+            asked.pop(next(iter(asked)), None)
+        asked[aid] = True
+        app.submit(app.orch.run, aid, place=place)
+    app.trim_history()
     return _answer(app, aid)
 
 
 def _get(app, args: dict) -> dict:
     """The present state of a question asked here. Only analyses this endpoint created can be named."""
     aid = args.get("analysis_id")
-    if not isinstance(aid, str) or aid not in app.__dict__.get("_mcp_asked", {}):
+    if not isinstance(aid, str) or aid not in app.__dict__.get("_mcp_asked", {}) or app.store.get(aid) is None:
         return _tool_text("no question asked here has this analysis_id; ask the question again", is_error=True)
     return _answer(app, aid)
+
+
+_STATISTICS = {"viol_days": "total time in violation", "viol_events": "number of separate violations", "viol_pct": "share of time in violation",
+               "fw_mean": "flow-weighted mean", "p95": "95th percentile"}
+
+
+def _quantity(metric: str) -> dict:
+    """A metric with what it measures spelled out, so a caller can compare it with the question."""
+    m = re.fullmatch(r"(viol_days|viol_events|viol_pct|fw_mean|p95)_(\w+)", metric)
+    known = METRICS.get(metric)
+    return {"metric": metric, "label": known.label if known else metric, "unit": known.unit if known else "",
+            "pollutant": m.group(2) if m else None, "statistic": _STATISTICS[m.group(1)] if m else None}
+
+
+def _request_view(s: dict, every=()) -> dict:
+    """What this question was read as. While something is open or waits, it is what has been read so far; `status` says which.
+    `request` is the stored request the answer is computed from, never a second reading of the question. `every`: all scenario ids."""
+    req, interp = s["request"], s["interpreted"] or {}
+    ledger = clauses.ledger(interp)
+    scope = s["scenario_scope"]
+    source = req if req is not None else interp
+    goal = source.get("objective")
+    limits = [c for c in source.get("constraints") or () if isinstance(c, dict) and c.get("metric")]
+    left_out = [n["text"] for n in (req.get("clauses") or () if req is not None else ledger) if n.get("status") == "excluded"]
+    unsupported = [{"code": u.get("code"), "words": u.get("source_span")} for u in source.get("unsupported") or () if isinstance(u, dict)]
+    asked = [c.get("source_span") or c.get("question") for c in s["clarifications"] if isinstance(c, dict)] if s["state"] == "AWAITING_CLARIFICATION" else []
+    status = ("waiting_for_confirmation" if scope is not None else "needs_clarification" if s["state"] == "AWAITING_CLARIFICATION" else
+              "not_answered" if s["state"] in ("REJECTED_UNSUPPORTED", "FAILED") else "answered" if s["state"] in TERMINAL else "in_progress")
+    named = list(source.get("scenario_ids") or ()) or None
+    return {"status": status,
+            "scenario_ids": (list(scope.get("included") or ()) or None) if scope is not None else named,      # None while a person still has to choose
+            "all_scenarios": scope is None and (named is None or set(named) == set(every)),
+            # a person confirmed them in the web app. A question that names no scenario is answered without that
+            "scenarios_confirmed": bool(s["confirmed"]) and scope is None and s["state"] not in ("REJECTED_UNSUPPORTED", "AWAITING_CLARIFICATION"),
+            "configuration": source.get("config_id"),
+            "pollutants": list(dict.fromkeys(q["pollutant"] for q in map(_quantity, [c["metric"] for c in limits] + ([goal["metric"]] if goal and goal.get("metric") else []))
+                                             if q["pollutant"])),
+            "limits": [{**_quantity(c["metric"]), "operator": c.get("operator"), "value": c.get("value")} for c in limits],
+            "values_asked_for": [_quantity(m) for m in source.get("extra_metrics") or () if isinstance(m, str)],
+            "goal": {**_quantity(goal["metric"]), "direction": goal.get("direction")} if goal and goal.get("metric") else None,
+            "unresolved": [t for t in dict.fromkeys(asked) if t], "unsupported": unsupported, "left_out": left_out,
+            "partial_answer": bool(left_out or unsupported) and status != "not_answered"}
+
+
+def _request_text(view: dict, s: dict) -> str:
+    """The same in words, for a caller that shows only the text."""
+    lines = []
+    if s["request"] is not None:
+        lines.append("Read as: " + reading(s["request"], included=view["scenario_ids"] or ()))
+    if view["unresolved"]:
+        lines.append("Not settled, so nothing was computed: " + "; ".join(f'"{t}"' for t in view["unresolved"]))
+    if view["partial_answer"]:
+        parts = view["left_out"] + [u["words"] or u["code"] for u in view["unsupported"]]
+        lines.append("PARTIAL ANSWER. Not checked: " + "; ".join(f'"{t}"' for t in parts) + ". Do not present it as meeting the whole question.")
+    return "\n".join(lines)
 
 
 def _waiting(app, aid, scope, base) -> dict:
@@ -177,7 +238,8 @@ def _answer(app, aid) -> dict:
     s = app.summary(aid)
     base = {"analysis_id": aid, "state": s["state"], "answered_by": {k: v["source"] for k, v in
                                                                       s["model_usage"].items()},
-            "usage": s.get("usage"), "catalog_sha256": s["catalog_sha256"]}
+            "usage": s.get("usage"), "catalog_sha256": s["catalog_sha256"], "request": (view := _request_view(s, app.cat.scenarios))}
+    read = _request_text(view, s)
     if s["state"] == "AWAITING_CLARIFICATION":
         qs = [f"{c.get('question', 'Which one do you mean?')} Options: {', '.join(map(str, c.get('options') or []))}"
               for c in s["clarifications"] if isinstance(c, dict)]
@@ -209,7 +271,7 @@ def _answer(app, aid) -> dict:
     note = ("Verified: every number below matches a stored simulation value."
             if s["state"] == "COMPLETED" else
             "The model's explanation did not pass verification, so the deterministic report is shown.")
-    return _tool_text(f"{head}\n\n{note}\n\n{report}".strip(), structured)
+    return _tool_text("\n\n".join(x for x in (head, read, note, report) if x).strip(), structured)
 
 
 def handle(app, msg) -> tuple[int, dict | None]:

@@ -483,8 +483,13 @@ def augment(interp: dict, text: str) -> tuple[dict, list[dict]]:
         w.lower() in ("and", "for", "of", "in", "the", "term", "scenario", "scenarios", "kg", "ch", "d", "kwh", "day", "per", "g", "m", "mg", "l")
         for w in re.findall(r"[A-Za-z]+", re.sub(r"\b(?:" + "|".join(map(re.escape, ids)) + r")\b", " ", rest)))
     lookup = bool(held or vague) and (bool(LOOKUP_CUE.search(blank)) or bool(rank_metric) or bool(unusual) or (bare and bool(held)))
-    extra = [f.metric for f in held if f.metric != objective.get("metric")]
-    for f in vague:
+    # Dec 24 (audit): a pollutant listed with one that has a limit ("What scenario has the lowest OCI with ammonia or TSS violations
+    # under 30 days?") belongs to that condition. It is limited or asked about, never only shown
+    from .bindings import undecided_list
+    listed = undecided_list(text, cons)
+    alone = lambda f: not any(a < f.end and f.start < b for a, b in listed)  # noqa: E731
+    extra = [f.metric for f in held if f.metric != objective.get("metric") and alone(f)]
+    for f in filter(alone, vague):
         # a pollutant named with no statistic or count is shown with every quantity the data holds for it
         # (violation time, events, share, flow-weighted mean, 95th percentile): nothing is picked for the user
         extra += [m for m in component_options(f.comp) if m != objective.get("metric")]

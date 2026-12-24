@@ -3,20 +3,22 @@
 Every evaluation number below was read from a committed result file, named next to the number. Test and gate results were
 read from the runs described beside them.
 
-## Which code is where (checked Dec 22, 2026)
+## Which code is where (checked Dec 24, 2026)
 
 Four different versions are spoken of in this document. A result belongs only to the version named beside it.
 
 | What | Version | What it means |
 |---|---|---|
-| **Live demo** (Hugging Face Space, https://kadaru-processguard.hf.space) | built from `32042b2`; Space revision `ae986f6` | What a visitor uses today. A live test with DeepSeek found four defects in it ([postmortem](DEEPSEEK_SMOKE_TEST_POSTMORTEM.md)) |
-| **Public GitHub** (`main`) | `32042b2` | The same code as the live demo |
-| **Local candidate** (after `32042b2`) | corrects those four defects | Not committed, not pushed, not deployed, and not tested with a live model when this was written |
-| **Earlier public versions** | `9db056b` (live demo until Dec 22, Space revision `e9a80c7`), `9d35b6e` (GitHub `main` until Dec 22) | Named below where a result belongs to them |
+| **Live demo** (Hugging Face Space, https://kadaru-processguard.hf.space) | built from `b7b406e`; Space revision `7f171e5` (Dec 24, 04:49 UTC) | What a visitor uses today. Fixed rules only: `public_demo=true`, `model_mode=mock`, model `grammar-template-v1` |
+| **Public GitHub** (`main`) | `37ec0c4`, the merge of pull request 1 (Dec 24, 05:12 UTC; its CI run passed) | The same files as `b7b406e`, so the same code as the live demo |
+| **Local candidate** (after `37ec0c4`) | the corrections of the audit of Dec 24, branch `post-release-audit-fixes` | Not committed, not pushed and not deployed when this was written |
+| **Earlier public versions** | `b6203e4` (Dec 22, Space revision `65b8bef`), `32042b2` (Dec 22, Space revision `ae986f6`; a live test with DeepSeek found four defects in it, [postmortem](DEEPSEEK_SMOKE_TEST_POSTMORTEM.md)), `9db056b` (live demo until Dec 22, Space revision `e9a80c7`), `9d35b6e` (GitHub `main` until Dec 22) | Named below where a result belongs to them |
 | **Historical results** | the code named with each result: `b13f1f9`, `50cbb09`, `3b930f2` and the practice runs | Recorded once and never rerun. They describe that older code, not the live demo as it is today and not the local candidate |
 
-- **How it was checked:** `git ls-remote origin` for GitHub, and the Space's public API for its revision. The files of that
-  Space revision are identical, file by file, to the package built from `32042b2`.
+- **How it was checked:** `git ls-remote origin` for GitHub, and the Space's public API for its revision. The 98 files of Space revision `7f171e5` are
+  identical, file by file, to the package `deploy/hf-space/stage.sh` makes from `b7b406e` ([list](release/space_files.sha256)); `65b8bef` was compared with
+  `b6203e4` the same way. Hugging Face adds a `.gitattributes` of its own.
+- **Text further down that says "live demo" beside another commit** speaks of the day that result was recorded.
 - **If you read this on GitHub or in the Space:** this section describes the day it was written. Where it disagrees with the
   commit you are looking at, the commit is right.
 - **Data:** every result is from stored BSM2 simulation runs, or from uploaded simulation files in the documented
@@ -198,6 +200,13 @@ and numpy installed (as in CI):
 | The same; one more test skips inside a container | the same files, Linux containers (arm64, and x86-64 under emulation) | 1172 | 7 | 0 |
 | The version after `32042b2`, Dec 22, before it was committed; four groups | working folder, macOS | 1284 | 6 | 0 |
 | The same; one more test skips inside a container | the same files, Linux containers (arm64, and x86-64 under emulation) | 1283 | 7 | 0 |
+| `37ec0c4` (same files as `b7b406e`), Dec 24; Python 3.14; its CI run passed | the committed files, macOS | 1489 | 5 | 0 |
+| The version after `37ec0c4` (audit of Dec 24), before it was committed; seven groups | working folder, macOS, Python 3.11 | 2131 | 6 | 0 |
+| The same | working folder, macOS, Python 3.14 | 2132 | 5 | 0 |
+
+The last version adds tests for the audit of Dec 24 (`test_condition_fidelity.py`, `test_server_hardening.py`, `test_template_explanations.py`, more in
+`test_verify_bundle.py`, `web/e2e/audit.spec.ts`, `web/e2e/tour.spec.ts`). Browser tests: 74 of 74 on macOS (Chromium). The offline evaluations with the rules-only reader: M2 gates
+8 of 9, 38 of the 40 development questions and the practice set as on `37ec0c4`; the 72 give 65, was 64 (B29 is answered, was asked about). It was not run in a Linux container, with another browser or with a live model.
 
 The 48 tests added by `8361096` cover the Dec 21 changes: no ranking the question did not ask for (explanation, report and
 "All metrics" table), the two report formats, a builder answer that closes the question it answers, and cost and

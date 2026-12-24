@@ -1,7 +1,7 @@
 #!/bin/bash
 # Every browser test, in 3 shards side by side. Each shard starts its own server on its own port with its own data folder, so
-# they do not wait on each other. A shard sends more than the 30 questions a minute one visitor may send, so only here that limit
-# is higher; tests/ checks the real one, and so does the default run. The default (npx playwright test) still runs all of them one by one.
+# they do not wait on each other. A shard sends more than the 30 questions a minute one visitor may send, so that limit
+# is higher for browser tests (web/playwright.config.ts); tests/ checks the real one. The default (npx playwright test) still runs all of them one by one.
 #   PG_PYTHON=python3.11 tools/browser_tests.sh [folder for the logs]
 cd "$(dirname "$0")/../web" || exit 1
 out=${1:-$(mktemp -d)}; mkdir -p "$out"; pids=()

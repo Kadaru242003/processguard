@@ -58,7 +58,7 @@ export function tourStepFor(id: string): number | null {
   }
 }
 
-/** Run one tour step with no review step, remember it for the banner, and open the analysis. */
+/** Start one tour step without the optional review (a question the check asks still has to be answered), remember it for the banner, and open the analysis. */
 export async function runTourStep(step: number, nav: Nav): Promise<void> {
   const r = await api.create(TOUR[step].question, { review: false })
   sessionStorage.setItem(KEY, JSON.stringify({ step, id: r.id }))

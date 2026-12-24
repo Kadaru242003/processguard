@@ -31,8 +31,8 @@ export function TourPage({ nav }: { nav: Nav }) {
           Six questions, each built to break a promise. Watch it hold.
         </h1>
         <p className="max-w-[68ch] text-[17px] leading-relaxed text-ink-2">
-          Each check runs straight away, with no review step. The answer page tells you what to look for and takes you to
-          the next check.
+          Each check starts at once. Some of them stop to ask you something before anything is computed: a condition to leave out, which
+          scenarios to use, or which energy you mean. That is part of the check. The answer page tells you what to look for and takes you to the next one.
         </p>
         <div>
           <Button onClick={() => go(0)} disabled={busy !== null} data-testid="tour-start">

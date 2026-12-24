@@ -12,20 +12,21 @@ import types
 
 from . import direction
 from .metrics import METRICS
-from .numbers import find_numbers, parse_number_text
+from .numbers import THOUSAND, find_numbers, parse_number_text
 from .remember import remember
 from .request import OPERATORS
 from .scenario_ids import ACTIVE as SCENARIO_IDS, per_ids
 from . import dataset_context, scenario_ids, scenario_set
-from .statistics import find_mentions as find_statistic_mentions
+from .statistics import BOD, find_mentions as find_statistic_mentions, with_short_name
 
 INTERPRETED_KEYS = ("objective", "constraints", "scenario_ids", "config_id", "priority_order", "clarifications",
                     "unsupported", "assumptions", "interpretation_notes", "comparison_requested")
 ENERGY_OPTIONS = ["AE", "energy_subtotal_AE_PE_ME", "OCI"]
 
 # ---------------------------------------------------------------------------------------------- phrases
-VIOL = {"SNH": r"ammonia|ammonium|\bSNH\b|\bNH4\b", "Ntot": r"total nitrogen|\bNtot\b|\bTN\b",
-        "TSS": r"suspended solids|\bTSS\b", "COD": r"\bCOD\b", "BOD5": r"\bBOD5?\b"}
+VIOL = {c: with_short_name(rx) for c, rx in {
+    "SNH": r"ammonia|ammonium|\bSNH\b|\bNH4\b", "Ntot": r"total nitrogen|\bNtot\b|\bTN\b|\btotal[- ]N\b",
+    "TSS": r"(?:\btotal )?(?:suspended solids|\bTSS\b)", "COD": r"\bCOD\b|chemical oxygen demand", "BOD5": BOD}.items()}
 QUALIFIED = [  # (regex, metric) longest first
     (r"(?:combined |total )?(?:modeled )?aeration,? pumping,? and mixing (?:energy|electricity)"
      r"|(?:combined |total )?aeration\s*\+\s*pumping\s*\+\s*mixing(?: energy| electricity)?"
@@ -46,7 +47,7 @@ COMPARATORS = [
     # Dec 22: "exceed 30 days", "higher than 9000"; a "not" before any of these is read by processguard/direction.py
     (r"above|over|more than|greater than|higher than|longer than|in excess of|exceeding|exceeded|exceeds|exceed|>", ">"),
 ]
-NUMBER = r"(\d[\d,]*(?:\.\d+)?)"
+NUMBER = rf"(\d[\d,]*(?:\.\d+)?{THOUSAND}?)"
 UNIT = r"\s*(days?|d\b|kWh/d|kWh per day|kWh|g/m3|g/m³|mg/l|mg/L)?"
 OBJECTIVE_VERBS = (r"minimi[sz]e[sd]?|minimi[sz]ing|lowest|cut|reduce[sd]?|reducing|lower|least|smallest|minimal|"
                    r"less|fewer|smaller|shorter|"  # review 3: "which uses less aeration energy, S100 or S125?"
@@ -78,7 +79,7 @@ def _build_unsupported_patterns(ids):
                                 r"|\bintermediate (?:aeration )?(?:level|value|point)\b"
                                 # Dec 17 (adversarial review): a scenario id or a timestep that was never simulated is
                                 # declined by name, never dropped silently ("S150", "5-minute configuration")
-                                rf"|{ids.unknown_id}|{_foreign_id(ids)}"
+                                rf"|{ids.unknown_id}|(?!P\d\d\b){_foreign_id(ids)}"
                                 r"\b(?!1\b|15\b)\d+[- ]?min(?:ute)?s?\b(?![- ]?(?:or|to)\b)"),
         ("OPTIMIZATION", r"\boptim(?:al|um|i[sz]\w*)\b|best possible (?:KLa|setting|aeration)|find the best (?:KLa|aeration|setting)"),
         ("CLOSED_LOOP", r"\bDO set ?points?\b|closed[- ]loop|\bcontroller\b|\bPID\b|feedback control|dissolved oxygen control"),
@@ -156,7 +157,9 @@ PRIORITY = (r"(?:prioriti[sz]e|priority (?:is|on)|focus on|most important(?:ly)?
             r"matters? (?:the )?most|(?:is|are) (?:the )?most important|comes? first)")
 # Dec 17 (adversarial review): a unit right after a limit's number that the stored metrics do not use. The limit is
 # then asked about in the structured builder instead of being read with the wrong unit ("240 hours" is not 240 days).
-FOREIGN_UNIT = re.compile(r"\s*(?:e[+-]?\d|hours?\b|hrs?\b|h\b|weeks?\b|wks?\b|months?\b|years?\b|minutes?\b|"
+FOREIGN_UNIT = re.compile(r"\s*(?:e[+-]?\d|[x×*·]\s*10\b|(?:m|mn|mln|mio|million|b|bn|billion|g|t|trillion)(?=\s*kWh)|(?:million|billion|trillion)\b|"
+                          r"(?<=\d)(?!d\b|days?\b|kWh|g/m|g\b|mg)[A-Za-z]|"
+                          r"hours?\b|hrs?\b|h\b|weeks?\b|wks?\b|months?\b|years?\b|minutes?\b|"
                           r"%|percent\b|per ?cent\b|of the time\b|ppm\b|ppb\b|kg\s*/|mg\s*N|mg\s*NH|MWh|GWh|kW\b|MW\b|"
                           r"as\s+NH|as\s+N\b|\d+(?:st|nd|rd|th)\s+percentile|percentile)", re.I)
 known_number_tokens = per_ids(lambda ids: ids.loose_words + r"|\b1[- ]?min\w*|\b15[- ]?min\w*|\bBOD5\b|\bNH4\b|\bkWh\b|"
@@ -164,6 +167,7 @@ known_number_tokens = per_ids(lambda ids: ids.loose_words + r"|\b1[- ]?min\w*|\b
 KNOWN_NUMBER_TOKENS = known_number_tokens()
 
 
+@remember
 def _metric_spans(text: str):
     """All metric phrase matches: (start, end, metric_or_None_if_ambiguous, family)."""
     out, taken = [], []
@@ -196,6 +200,30 @@ def _violation_metric(comp: str, unit: str | None) -> str:
 def _word_boundary_alts(rx: str) -> str:
     """Prefix alphabetic alternatives with \\b; symbolic ones (<, <=, ≤) get none (\\b before '<' never matches)."""
     return "|".join((r"\b" + alt) if alt[:1].isalpha() else alt for alt in rx.split("|"))
+
+
+_COUNTS = r"(?:events?|episodes?|occurrences?|occasions?|incidents?|instances?|excursions?)"
+_DAY_OR_EVENT = rf"\s+violation (?:days?|{_COUNTS})\b"
+#: "lowest OCI with fewer than 100 ...": the goal has ended, so the number is not a limit on it
+_GOAL_ENDS = re.compile(r"\b(?:with|if|for|when|where|having|has|while|whose|keeping|given|subject to)\b", re.I)
+_TO_LIMIT = re.compile(r"(?:\s+(?:violations?|exceedances?|viol\.?|days?|duration|time|effluent|limit|is|are|be|at|stays?|kept|of|for))*\s*", re.I)
+
+
+def _pollutant_after(text: str, spans, start: int, end: int) -> tuple[list, list]:
+    """The pollutant written right after a number of days ("less than 40 days ammonia violations", "under 40 days for TSS"), and the
+    two pollutants when one stands directly on each side of the number. One with a limit of its own next is not meant."""
+    lead = re.match(r"\s+(?:(?:of|in)\s+(?:violations?|exceedances?)\s+)?(?:(?:of|for|in|on)\s+)?(?:(?:the|modeled|effluent|both)\s+)*", text[end:], re.I)
+    s = next((s for s in spans if lead and s[0] == end + lead.end() and s[3] == "violation"), None)
+    if s is None:
+        return [], []
+    gap = _TO_LIMIT.match(text, s[1])
+    if re.match("|".join(_word_boundary_alts(rx) for rx, _ in COMPARATORS), text[gap.end():], re.I) and re.search(r"\d", text[gap.end():gap.end() + 40]):
+        return [], []
+    before = [p for p in spans if p[3] == "violation" and p[1] <= start and _TO_LIMIT.fullmatch(text[p[1]:start])]
+    if before:
+        return [], [before[-1], s]
+    v = re.match(r"\s+(?:effluent\s+)?(?:limit\s+)?(?:violations?|exceedances?)(?:\s+(?:days?|time|duration))?\b", text[s[1]:], re.I)
+    return [(s[0], s[1] + (v.end() if v else 0), s[2], s[3])], []
 
 
 def _num(s: str) -> float:
@@ -296,22 +324,38 @@ def grammar_interpret(text: str) -> dict:
                     "pending": {"kind": "unit"}})
                 continue
             # "fewer than 10 days of ammonia violations": the metric follows the number
-            fwd = re.match(r"\s*(?:days?\s+|d\s+)?of\s+(?:the\s+)?(?:modeled\s+)?", text[m.end():], re.I)
+            fwd = re.match(rf"\s*(?:days?\s+|d\s+|(?:(?:violation|exceedance)\s+)?{_COUNTS}\s+)?of\s+(?:the\s+)?(?:modeled\s+)?", text[m.end():], re.I)
             kwh = bool(re.match(r"\s*kWh", m.group(2) or "", re.I))
             if not fwd and kwh:     # Dec 22: "no more than 4500 kWh/d aeration energy", "... on aeration"
                 fwd = re.match(r"\s*(?:(?:for|on|in)\s+)?(?:the\s+)?(?:modeled\s+)?", text[m.end():], re.I)
             nxt = [s for s in spans if fwd and s[0] == m.end() + fwd.end()]
-            if not nxt and not m.group(2):      # "does not exceed 30 ammonia violation days"
-                nxt = [s for s in spans if s[3] == "violation" and s[0] >= m.end() and not text[m.end():s[0]].strip()
-                       and re.match(r"\s+violation days?\b", text[s[1]:], re.I)]
-                nxt = [(a, b + re.match(r"\s+violation days?\b", text[b:], re.I).end(), mid, f) for a, b, mid, f in nxt]
+            if not nxt and re.match(r"\s*d", m.group(2) or "", re.I):    # Dec 24 (audit): "less than 40 days ammonia violations"
+                nxt, clash = _pollutant_after(text, spans, m.start(), m.end())
+                if clash:       # it stands beside two pollutants, and only one of them can be meant
+                    consumed.append((m.start(), m.end()))
+                    used_metric_spans |= {s[0] for s in clash}
+                    whole = text[clash[0][0]:clash[1][1]]
+                    res["clarifications"].append({
+                        "field": "form", "options": [], "source_span": whole, "pending": {"kind": "constraint_check"},
+                        "question": f'"{whole}" names two pollutants beside one number. Which one does the limit belong to? Please set it in the '
+                                    "structured builder."})
+                    continue
+            # "does not exceed 30 ammonia violation days"; in "at most 90, ammonia violation events under 40" the comma ends the first limit
+            if not nxt and not m.group(2) and not m.group(1).endswith(","):
+                nxt = [s for s in spans if s[3] == "violation" and s[0] >= m.end() and re.fullmatch(r"\s*(?:(?:the|modeled|effluent)\s+)*", text[m.end():s[0]], re.I)
+                       and re.match(_DAY_OR_EVENT, text[s[1]:], re.I)]
+                nxt = [(a, b + re.match(_DAY_OR_EVENT, text[b:], re.I).end(), mid, f) for a, b, mid, f in nxt]
             if not nxt and kwh:
                 use = re.match(r"\s*(?:of|for|on|in)\s+(?:the\s+)?(aeration|pumping|mixing)\b", text[m.end():], re.I)
                 if use:
                     nxt = [(m.end() + use.start(1), m.end() + use.end(1),
                             {"aeration": "AE", "pumping": "PE", "mixing": "ME"}[use.group(1).lower()], "direct")]
-            prev = [s for s in spans if s[1] <= m.start() and not re.search(r"[.;?!]", text[s[1]:m.start()])
+            # "..., with not more than 20 days in some way for total N": the words after the number name what it limits
+            ahead = re.match(r"[^.;?!,\d]*", text[m.end():]).group(0)
+            other = any(m.end() <= s[0] < m.end() + len(re.split(r"\b(?:and|with|while|but)\b", ahead)[0]) for s in spans)
+            prev = [s for s in spans if s[1] <= m.start() and not (other and re.search(r"\bwith\b", text[s[1]:m.start()], re.I)) and not re.search(r"[.;?!]", text[s[1]:m.start()])
                     and m.start() - s[1] <= 60
+                    and not (_GOAL_ENDS.search(text, s[1], m.start()) and re.search(rf"\b(?:{OBJECTIVE_VERBS})\s+(?:[\w-]+\s+){{0,2}}$|\b(?:{OBJECTIVE_VERBS})-$", text[:s[0]], re.I))
                     # a quantity in another unit is not the one limited ("best EQI with no more than 4500 kWh/d ...")
                     and (s[3] != "direct" or direction.unit_fits(text, m.end(1), s[2]))
                     and not any(s[1] <= c["_span"][0] < m.start() for c in res["constraints"])]  # never reach past another constraint
@@ -558,8 +602,8 @@ def grammar_interpret(text: str) -> dict:
                                        "explanation": unsupported_explanation("OUT_OF_DOMAIN")})
     for c in res["constraints"]:
         c.pop("_span")
-    from . import concentration
-    return concentration.hold(res, text)
+    from . import bindings, concentration
+    return bindings.hold(concentration.hold(res, text), text)
 
 
 def limit_number_clarification(text: str, spans, placed) -> dict | None:
@@ -650,6 +694,8 @@ def instruction_spans(text: str) -> list[tuple[int, int]]:
     text = text or ""
     out = []
     for m in _scenario_patterns().INSTRUCTION_CUES.finditer(text):
+        if re.fullmatch(r"disregard", m.group(0), re.I) and _scenario_patterns().AVOIDED.match(text, m.start()):
+            continue        # "disregard S075" leaves out a scenario, like "exclude S075"
         tag = re.fullmatch(r"<(/?)([A-Za-z][\w-]*)>", m.group(0))
         if tag:  # an HTML-like tag covers itself, or its element up to the matching closing tag (Dec 17)
             close = None if tag.group(1) else re.search(rf"</{re.escape(tag.group(2))}>", text[m.end():], re.I)
@@ -734,7 +780,12 @@ def _build_scenario_patterns(ids):
                                  rf"({_LIST_THEN})\s+(?:aside|excluded|(?:is|are)\s+(?:out|excluded|ruled out|off the table|not an option))\b",
                                  re.I)
 
-    return types.SimpleNamespace(TOKEN=SCENARIO_TOKEN, SELECTION=SCENARIO_SELECTION, COMPARISON=SCENARIO_COMPARISON,
+    # Dec 24 (audit): "avoiding S100", "disregard S100", "exclude only S100". "Avoid S100's violations" is about its violations, and a list is taken whole or not at all
+    AVOIDED = re.compile(rf"\b(?:avoid(?:ing)?(?:\s+(?:only|just))?|disregard(?:ing)?(?:\s+(?:only|just))?|"
+                         rf"(?:exclud(?:e|ing)|skip(?:ping)?|omit(?:ting)?|drop(?:ping)?|ignor(?:e|ing))\s+(?:only|just))\s+(?:(?:the\s+)?scenarios?\s+)?({_LIST_THEN})(?!\w|['’]s|\s*(?:,|and\b|or\b|nor\b|&)\s*(?:scenario\s+)?(?:{sc})|"
+                         r"\s+(?:violat|exceed|go|having|being|from|if|when|unless)\w*)", re.I)
+
+    return types.SimpleNamespace(TOKEN=SCENARIO_TOKEN, AVOIDED=AVOIDED, SELECTION=SCENARIO_SELECTION, COMPARISON=SCENARIO_COMPARISON,
                                  INSTRUCTION_CUES=INSTRUCTION_CUES, EXCL_LIST=_EXCL_LIST, LIST_THEN=_LIST_THEN, PREFERS=PREFERS, FORMS=_forms(_LIST_THEN), EXCLUSION=EXCLUSION,
                                  EXCLUSION_AFTER=EXCLUSION_AFTER)
 
@@ -804,7 +855,9 @@ def selected_scenarios(text: str, unsupported_spans=()) -> dict:
     spans = selection_matches(text, unsupported_spans)
     # "exclude runs above 30 days. S125 and S075 too": not a selection either, until the user says so
     asked, chosen = _later_names(text)
-    out_of_scope = excluded_scenarios(text) | set(asked)     # "all except S075 and S100" does not select S075 and S100
+    # "do not use only S075": the opposite of a selection, asked about (unclear_exclusions)
+    only = {_canon(t.group(0)) for m in _NOT_ONLY.finditer(text) for t in _scenario_patterns().TOKEN.finditer(text, m.end(), m.end() + 6)}
+    out_of_scope = excluded_scenarios(text) | set(asked) | only     # "all except S075 and S100" does not select S075 and S100
     out = {}
     for m in _scenario_patterns().TOKEN.finditer(text):
         sid = _canon(m.group(0))
@@ -828,14 +881,36 @@ def trusted_unsupported_spans(text: str, spans) -> list[str]:
     return out
 
 
+_NOT_ONLY = re.compile(r"(?:\b(?:not|never)|n['’]t)\s+(?:\w+\s+)?(?:only|just)\s+(?:scenario\s+)?", re.I)
+#: "do not ignore S125", "no need to avoid S100", "should I exclude S075?", "avoid excluding S075": the phrase is turned round or only asked about
+_UNDONE = re.compile(r"(?:\b(?:not|never|cannot|without|stop\w*|quit|no|nobody|no one|none|unnecessary|needless|instead of|rather than|against|undo|why|avoid(?:ing)?|refus\w*|hate|wrong|fail\w*|mistake|foolish|silly|bad idea|regret|dare|(?:should|must|shall|do|did)\s+(?:I|we))|n['’]t)"
+                     r"(?:\s+(?:be|to|you|we|I|us|me|just|simply|even|ever|yet|really|actually|want|wish|like|need|have|necessary|required|useful|any|for|should|would|must|that|it|is|of|in|reason|reasons|point|cause|longer|going|"
+                     r"trying|planning|asking|think|believe|under|circumstances|dare|\w+ly))*\s+$", re.I)
+#: "avoid S075, S100 is fine": the last name starts a new statement
+_GOES_ON = re.compile(r"\s+(?:is|are|was|can|may|should|must|has|have|will|stays?|remains?|looks?|seems?)\b", re.I)
+
+
 @remember
-def _exclusions(text: str) -> list[tuple[int, int, int, int]]:
-    """(start, end, first id, end of the ids) of every phrase that leaves scenarios out, in the operative text only."""
+def _exclusion_phrases(text: str) -> list[tuple[int, int, int, int, bool]]:
+    """(start, end, first id, end of the ids, is it plain) of every phrase that may leave scenarios out, in the operative text only."""
     ranges = instruction_spans(text) + quoted_spans(text) + example_spans(text)
     p = _scenario_patterns()
-    out = [(m.start(), m.end(), m.start(1), m.end(1)) for m in p.EXCLUSION.finditer(text)]
-    out += [(m.start(), m.end(), m.start(m.lastindex), m.end(m.lastindex)) for m in p.EXCLUSION_AFTER.finditer(text)]
-    return [x for x in out if not any(a <= x[0] < b for a, b in ranges)]
+    found = [(m.start(), m.end(), m.start(1), m.end(1)) for m in p.EXCLUSION.finditer(text)]
+    many = {x for x in found}
+    found += [(m.start(), m.end(), m.start(m.lastindex), m.end(m.lastindex)) for rx in (p.EXCLUSION_AFTER, p.AVOIDED) for m in rx.finditer(text)]
+    out = []
+    for x in found:
+        if any(a <= x[0] < b for a, b in ranges):
+            continue
+        ids = len(p.TOKEN.findall(text[x[2]:x[3]]))
+        goes_on = ids > 1 and (x in many or re.match(r"avoid|disregard|\w+\s+(?:only|just)", text[x[0]:x[1]], re.I)) and _GOES_ON.match(text, x[3])
+        out.append((*x, not _UNDONE.search(text[max(0, x[0] - 80):x[0]]) and not goes_on))
+    return out
+
+
+def _exclusions(text: str) -> list[tuple[int, int, int, int]]:
+    """The phrases that plainly leave scenarios out. The others leave nothing out and are asked about (unclear_exclusions)."""
+    return [x[:4] for x in _exclusion_phrases(text) if x[4]]
 
 
 def exclusion_ranges(text: str) -> list[tuple[int, int]]:
@@ -863,9 +938,13 @@ def unclear_exclusions(text: str) -> list[str]:
     text = text or ""
     ranges = _excluded_ranges(text)
     known = [(a, b) for *_, a, b in _exclusions(text)]
+    doubtful = [x[2:4] for x in _exclusion_phrases(text) if not x[4]]
     out = []
     for m in _scenario_patterns().TOKEN.finditer(text):
         if any(a <= m.start() < b for a, b in ranges + known):
+            continue
+        if any(a <= m.start() < b for a, b in doubtful):
+            out.append(_canon(m.group(0)))
             continue
         a = max([x.end() for x in re.finditer(r"[.;?!,\n](?!\d)", text[:m.start()])], default=0)
         e = re.search(r"[.;?!,\n](?!\d)", text[m.end():])

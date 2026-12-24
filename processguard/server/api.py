@@ -9,6 +9,8 @@ import argparse
 import html
 import contextlib
 import copy
+import io
+import sys
 import hashlib
 import json
 import os
@@ -31,6 +33,7 @@ from ..providers import PROMPT_VERSIONS, FaultInjectingProvider, MockProvider, p
 from ..request import RequestValidationError
 from ..interpret import grammar_interpret
 from ..validator import validate
+from . import oplog
 from .orchestrator import CircuitBreaker, ConflictError, Orchestrator, req_to_dict, sha
 from .ratelimit import RateLimiter, retry_after_header
 from .visitor import (EXAMPLE_SCENARIOS, PUBLIC_EXAMPLES, PublicDemo, csrf_ok, forwarded_proto, public_demo_from_env,
@@ -61,6 +64,18 @@ class DatasetGone(LookupError):
 
 class Busy(RuntimeError):
     pass
+
+
+class BadRequest(ValueError):
+    """A request whose framing or address cannot be used. `status` is the answer."""
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
+class _Place:
+    """One place in the queue, taken before anything is stored (App.reserved)."""
+    used = False
 
 
 def hf_provider_from_env(env=os.environ):
@@ -258,11 +273,30 @@ class App:
             started.add(aid)
             return True
 
-    def submit(self, fn, *args):
+    @contextlib.contextmanager
+    def reserved(self):
+        """A place in the queue for a new analysis. It is taken BEFORE the analysis is stored: a request that is refused as busy leaves
+        nothing behind that a restart would run (Dec 24, audit). Given back when it was not used."""
         with self._lock:
             if self.pending >= self.capacity:
                 raise Busy()
             self.pending += 1
+        place = _Place()
+        try:
+            yield place
+        finally:
+            if not place.used:
+                with self._lock:
+                    self.pending -= 1
+
+    def submit(self, fn, *args, place: _Place | None = None):
+        with self._lock:
+            if place is not None and not place.used:
+                place.used = True       # its count is now this job's
+            elif self.pending >= self.capacity:
+                raise Busy()
+            else:
+                self.pending += 1
             jobs = self.__dict__.setdefault("_jobs", {})
             aid = next((x for x in args if isinstance(x, str) and x.startswith("an_")), None)
             jobs[aid] = jobs.get(aid, 0) + 1
@@ -277,6 +311,9 @@ class App:
         def run():
             try:
                 fn(*args)
+            except Exception as e:  # noqa: BLE001 - nobody reads the future, so it would be lost
+                oplog.record("job", e, aid=aid)
+                raise
             finally:
                 over()
         try:
@@ -284,6 +321,24 @@ class App:
         except BaseException:
             over()
             raise
+
+    HISTORY_KEEP, HISTORY_EVERY = 5_000, 100
+
+    def trim_history(self) -> int:
+        """Public demo only: the store keeps the newest analyses, not every one ever asked. A local store is never trimmed: it is the
+        user's own record. The first call and then every hundredth looks."""
+        if self.public is None:
+            return 0
+        with self._lock:
+            self._created = getattr(self, "_created", -1) + 1
+            if self._created % self.HISTORY_EVERY:
+                return 0
+            busy = set(self.__dict__.get("_jobs", {}))
+        try:
+            return self.store.trim_analyses(self.HISTORY_KEEP, busy)
+        except Exception as e:  # noqa: BLE001 - housekeeping: the question it follows is stored and running
+            oplog.record("trim", e)
+            return 0
 
     def working(self, aid: str) -> bool:
         """True while a job for this analysis is queued or running, also before it has written anything."""
@@ -437,12 +492,101 @@ class App:
                                 "simulation_only": True}} if a.get("dataset_id") else {})}
 
 
+# A request has this long to arrive: a caller that sends nothing, or a byte now and then, must not hold a thread (Dec 24, audit)
+READ_IDLE_S, READ_TOTAL_S, WRITE_TIMEOUT_S = 20.0, 60.0, 30.0
+MAX_CONNECTIONS = 256       # at once, event streams included; each has a thread
+
+
+class _Pieces(io.BufferedIOBase):
+    """Writes to a connection in small pieces. The time limit is for each piece: sendall counts it for everything it is given, which cut off
+    a slow line in the middle of a large file."""
+    PIECE = 16_384
+
+    def __init__(self, sock):
+        self._sock = sock
+
+    def writable(self):
+        return True
+
+    def write(self, data) -> int:
+        with memoryview(data) as view:
+            for i in range(0, view.nbytes, self.PIECE):
+                self._sock.sendall(view[i:i + self.PIECE])
+            return view.nbytes
+
+    def fileno(self):
+        return self._sock.fileno()
+
+
+class _Timed(io.RawIOBase):
+    """Reads from a connection, at most `idle` seconds for the next bytes and `total` seconds for all of them."""
+    def __init__(self, sock, idle: float, total: float):
+        super().__init__()
+        self._conn, self._idle, self._end = sock, idle, time.monotonic() + total
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        left = self._end - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("the request took too long to arrive")
+        before = self._conn.gettimeout()
+        self._conn.settimeout(min(self._idle, left))
+        try:
+            return self._conn.recv_into(b)
+        finally:
+            self._conn.settimeout(before)
+
+
+def _no_constant(name: str):
+    raise ValueError(f"{name} is not JSON")
+
+
 def make_handler(app: App):
     class Handler(BaseHTTPRequestHandler):
         server_version = "ProcessGuard/" + APP_VERSION
 
-        def log_message(self, fmt, *args):  # quiet; the event log is the audit trail
+        def log_message(self, fmt, *args):  # quiet; the event log is the audit trail, oplog.py records what goes wrong
             pass
+
+        # ---------------------------------------------------------------- reading a request (Dec 24, audit)
+        def setup(self):
+            super().setup()
+            self.rid = oplog.request_id()
+            self.connection.settimeout(WRITE_TIMEOUT_S)
+            self.wfile = _Pieces(self.connection)
+            self.rfile.close()
+            self.rfile = io.BufferedReader(_Timed(self.connection, READ_IDLE_S, READ_TOTAL_S))
+
+        def _length(self) -> int:
+            """The size of the body. Refused when it is missing its size, says two sizes or says something that is not one."""
+            if self.headers.get("Transfer-Encoding"):
+                raise BadRequest(411, "send the body with a Content-Length")
+            said = {v.strip() for v in self.headers.get_all("Content-Length") or ["0"]}
+            n = said.pop()
+            if said or not re.fullmatch(r"[0-9]{1,12}", n):
+                raise BadRequest(400, "bad Content-Length")
+            return int(n)
+
+        def _read(self, n: int) -> bytes:
+            raw = self.rfile.read(n) if n else b""
+            if len(raw) != n:
+                raise BadRequest(400, "the body is shorter than its Content-Length")
+            return raw
+
+        def _forwarded(self, name: str) -> str | None:
+            """Every line of a forwarded header, in order: a proxy may add its own line after one the caller sent."""
+            return ", ".join(self.headers.get_all(name) or ()) or None
+
+        def _failed(self, e: BaseException, category: str = "http"):
+            """An unexpected error: recorded with a request id, and answered with that id instead of the error's own words."""
+            if isinstance(e, (ConnectionError, TimeoutError)):      # the caller went away or stopped reading; there is no one to answer
+                self.close_connection = True
+                return None
+            found = re.search(r"an_[0-9a-f]{16}", self.path)
+            oplog.record(category, e, rid=self.rid, aid=found.group(0) if found else None, status=500, method=self.command, route=oplog.route(self.path))
+            return self._err(500, "INTERNAL", f"something went wrong on the server; reference {self.rid}")
 
         # ---------------------------------------------------------------- helpers
         def _send(self, code: int, body, ctype="application/json", headers=None):
@@ -451,6 +595,7 @@ def make_handler(app: App):
             self.send_response(code)
             self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith("text/") else ""))
             self.send_header("Content-Length", str(len(data)))
+            self.send_header("X-Request-ID", self.rid)
             if app.test_label:
                 self.send_header("X-ProcessGuard-Test", "fault-injection")
             if app.public is not None and "Cache-Control" not in (headers or {}):
@@ -468,7 +613,7 @@ def make_handler(app: App):
             """True (and 403 sent) when public mode is on and the request did not arrive over HTTPS."""
             if app.public is None or p == "/healthz":
                 return False
-            if forwarded_proto(self.headers.get("X-Forwarded-Proto"), app.limiter.hops) == "https":
+            if forwarded_proto(self._forwarded("X-Forwarded-Proto"), app.limiter.hops) == "https":
                 return False
             self._err(403, "HTTPS_REQUIRED", "this demo is served over HTTPS only")
             return True
@@ -501,13 +646,18 @@ def make_handler(app: App):
             # public demo may be shown by the site that hosts it; its session cookie is not sent in a cross-site frame.
             self.send_header("Content-Security-Policy", "frame-ancestors 'none'" if app.public is None
                              else "frame-ancestors 'self' https://huggingface.co")
+            # Dec 24 (audit): answers are what their type says, never guessed; other sites learn the origin, not the address of an
+            # analysis; the page asks for no device. X-Frame-Options is left out on purpose: it cannot name the host and would shut it out
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+            self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
             super().end_headers()
 
         def _from_own_page(self) -> bool:
             return approval.same_site(self.headers.get("Origin"), self.headers.get("Host"), self.headers.get("Sec-Fetch-Site"))
 
         def _client(self) -> str:
-            return app.limiter.client_id(self.client_address[0], self.headers.get("X-Forwarded-For"))
+            return app.limiter.client_id(self.client_address[0], self._forwarded("X-Forwarded-For"))
 
         def _rate_limited(self, cls: str) -> bool:
             """Phase 1: True (and a 429 RATE_LIMITED with Retry-After already sent) when this client is over its
@@ -522,11 +672,20 @@ def make_handler(app: App):
             return True
 
         def _body(self):
-            n = int(self.headers.get("Content-Length") or 0)
+            n = self._length()
             if n > MAX_BODY:
                 raise OverflowError()
-            raw = self.rfile.read(n) if n else b"{}"
-            return json.loads(raw or b"{}")
+            return json.loads(self._read(n) or b"{}", parse_constant=_no_constant)
+
+        @staticmethod
+        def _number(raw: str, kind, name: str):
+            try:
+                v = kind(raw)
+            except (ValueError, OverflowError):
+                raise BadRequest(400, f"{name} must be a number") from None
+            if v != v or v in (float("inf"), float("-inf")):        # "nan" would never reach the end of the stream
+                raise BadRequest(400, f"{name} must be a number")
+            return v
 
         def _static(self, path: str):
             """Serve the built frontend (web/dist). Unknown routes fall back to index.html (single-page app)."""
@@ -563,7 +722,7 @@ def make_handler(app: App):
                 if p == "/healthz":
                     br = app.orch.breaker.state()
                     return self._send(200, {
-                        "status": "ok", "catalog": {"content_sha256": app.cat.content_sha256, "verified": True,
+                        "status": "ok", "build": oplog.BUILD, "catalog": {"content_sha256": app.cat.content_sha256, "verified": True,
                                                     "version": app.cat.raw["catalog_version"]},
                         "model_mode": "mock" if br["open"] or app.orch.provider.name == "mock" else "provider",
                         "provider": app.orch.provider.name, "circuit_breaker": br,
@@ -574,7 +733,7 @@ def make_handler(app: App):
                         "provider_note": app.provider_note, "rate_limit": app.limiter is not None,
                         "public_demo": app.public is not None})
                 if p == "/api/version":
-                    return self._send(200, {"app_version": APP_VERSION, "catalog_version": app.cat.raw["catalog_version"],
+                    return self._send(200, {"app_version": APP_VERSION, "build": oplog.BUILD, "catalog_version": app.cat.raw["catalog_version"],
                                             "catalog_content_sha256": app.cat.content_sha256,
                                             "prompt_versions": {k: {"version": v, "sha256": prompt_sha256(k)}
                                                                 for k, v in PROMPT_VERSIONS.items()},
@@ -619,7 +778,7 @@ def make_handler(app: App):
                 if p == "/api/analyses":
                     ids = [i for i in (qs.get("ids") or [""])[0].split(",") if i][:100]
                     if not ids and qs.get("recent"):
-                        n = max(1, min(100, int((qs.get("recent") or ["20"])[0] or 20)))
+                        n = max(1, min(100, self._number((qs.get("recent") or ["20"])[0] or "20", int, "recent")))
                         if app.public is None:
                             ids = [r[0] for r in app.store.q("SELECT id FROM analyses ORDER BY created_at DESC, rowid DESC LIMIT ?", (n,))]
                         else:   # only this visitor's analyses, then the read-only public examples
@@ -702,8 +861,10 @@ def make_handler(app: App):
                         return self._err(500, "INTERNAL", "bundle hash mismatch")
                     return self._send(200, b, headers={"X-Bundle-SHA256": h})
                 if sub == "events":
-                    last = int(self.headers.get("Last-Event-ID") or (qs.get("after") or ["0"])[0])
-                    tmo = float((qs.get("timeout") or ["60"])[0])
+                    last = self._number(self.headers.get("Last-Event-ID") or (qs.get("after") or ["0"])[0], int, "after")
+                    if not 0 <= last < 2 ** 53:
+                        raise BadRequest(400, "after must be the number of an event")
+                    tmo = self._number((qs.get("timeout") or ["60"])[0], float, "timeout")
                     if app.limiter is None:
                         return self._sse(aid, last, tmo)
                     client = self._client()
@@ -717,8 +878,10 @@ def make_handler(app: App):
             except DatasetGone:   # an uploaded dataset that was deleted (24 hours after upload)
                 return self._err(410, "DATASET_EXPIRED", "the uploaded file for this analysis was deleted 24 hours "
                                                         "after upload; the answer above is kept")
+            except BadRequest as e:
+                return self._err(e.status, "VALIDATION_FAILED", str(e))
             except Exception as e:  # noqa: BLE001
-                return self._err(500, "INTERNAL", f"{type(e).__name__}: {e}")
+                return self._failed(e)
 
         def _sse(self, aid, last, timeout_s):
             self.send_response(200)
@@ -760,7 +923,12 @@ def make_handler(app: App):
                 body = self._body()
             except OverflowError:
                 return self._err(413, "VALIDATION_FAILED", "body too large")
-            except ValueError:
+            except BadRequest as e:
+                return self._err(e.status, "VALIDATION_FAILED", str(e))
+            except TimeoutError:
+                self.close_connection = True
+                return self._err(408, "TIMEOUT", "the request did not arrive in time")
+            except (ValueError, RecursionError):
                 return self._err(400, "VALIDATION_FAILED", "body is not valid JSON")
             if p == "/mcp":
                 return self._mcp(body)
@@ -815,14 +983,18 @@ def make_handler(app: App):
                     if cap is not None and (type(cap) is not int or not 0 <= cap <= 99):
                         return self._err(400, "VALIDATION_FAILED", "max_provider_calls must be a whole number from 0 to 99")
                     orch = app.orch_for({"dataset_id": ds})
-                    aid = orch.create(body["text"], body.get("form"), bool(body.get("review_before_run", True)),
+                    # a repeated request (same idempotency key) needs no place: it is answered with the analysis it already has
+                    known = app.store.find_by("idempotency_key", idem) if idem else None
+                    with contextlib.nullcontext() if known else app.reserved() as place:
+                        aid = orch.create(body["text"], body.get("form"), bool(body.get("review_before_run", True)),
                                           idem, parent, max_provider_calls=cap)
-                    if app.public is not None:
-                        app.store.claim_owner(aid, owner)
-                        if not app.writable(app.store.get(aid), owner):   # defensive: never hand out another's id
-                            return self._err(409, "CONFLICT", "idempotency key already used")
-                    if app.store.get(aid)["state"] == "RECEIVED" and app.claim_start(aid):
-                        app.submit(orch.run, aid)
+                        if app.public is not None:
+                            app.store.claim_owner(aid, owner)
+                            if not app.writable(app.store.get(aid), owner):   # defensive: never hand out another's id
+                                return self._err(409, "CONFLICT", "idempotency key already used")
+                        if place is not None and app.store.get(aid)["state"] == "RECEIVED" and app.claim_start(aid):
+                            app.submit(orch.run, aid, place=place)
+                    app.trim_history()
                     return self._send(202, {"id": aid, "state": app.store.get(aid)["state"],
                                             "events_url": f"/api/analyses/{aid}/events"}, headers=cookie)
                 if p == "/api/approver":    # local sign-in with the code printed where the server was started
@@ -849,12 +1021,14 @@ def make_handler(app: App):
                     if a.get("dataset_id") and not app.dataset_owned(a["dataset_id"], owner):
                         return self._err(410, "DATASET_EXPIRED", "the uploaded dataset for this analysis is gone")
                     orch = app.orch_for(a)
-                    new = orch.create(a["text"], json.loads(a["form_json"]) if a["form_json"] else None,
+                    with app.reserved() as place:
+                        new = orch.create(a["text"], json.loads(a["form_json"]) if a["form_json"] else None,
                                           bool(a["review_before_run"]), None, aid, no_cache=True,
                                           max_provider_calls=app.orch.provider_calls(aid)[1])
-                    if app.public is not None:
-                        app.store.claim_owner(new, owner)
-                    app.submit(orch.run, new)
+                        if app.public is not None:
+                            app.store.claim_owner(new, owner)
+                        app.submit(orch.run, new, place=place)
+                    app.trim_history()
                     return self._send(202, {"id": new, "state": "RECEIVED", "parent_analysis_id": aid,
                                             "events_url": f"/api/analyses/{new}/events"}, headers=cookie)
                 if not app.writable(a, owner):    # readable but not writable: a public example
@@ -916,7 +1090,7 @@ def make_handler(app: App):
             except ValueError as e:
                 return self._err(413 if "TOO_LONG" in str(e) else 400, "VALIDATION_FAILED", str(e))
             except Exception as e:  # noqa: BLE001
-                return self._err(500, "INTERNAL", f"{type(e).__name__}: {e}")
+                return self._failed(e)
 
         def _upload(self):
             """POST /api/datasets: the raw body is one dataset in the documented format (docs/IMPORT_FORMAT.md). It is
@@ -930,15 +1104,21 @@ def make_handler(app: App):
             if self._rate_limited("work"):
                 return
             try:
-                n = int(self.headers.get("Content-Length") or 0)
-            except ValueError:
-                return self._err(400, "VALIDATION_FAILED", "bad Content-Length")
+                n = self._length()
+            except BadRequest as e:
+                return self._err(e.status, "VALIDATION_FAILED", str(e))
             if n <= 0:
                 return self._send(422, {"error": "UPLOAD_REJECTED", "code": "EMPTY", "message": "the file is empty"})
             if n > upload.MAX_BYTES:
                 return self._send(413, {"error": "UPLOAD_REJECTED", "code": "TOO_LARGE",
                                         "message": f"the file is larger than {upload.MAX_BYTES // 1024} KB"})
-            raw = self.rfile.read(n)
+            try:
+                raw = self._read(n)
+            except BadRequest as e:
+                return self._err(e.status, "VALIDATION_FAILED", str(e))
+            except TimeoutError:
+                self.close_connection = True
+                return self._err(408, "TIMEOUT", "the file did not arrive in time")
             owner, cookie = self._ensure_owner()
             try:
                 out = app.upload_dataset(raw, owner, self._client())
@@ -946,7 +1126,7 @@ def make_handler(app: App):
                 return self._send(422, {"error": "UPLOAD_REJECTED", "code": e.code, "message": e.message},
                                   headers=cookie)
             except Exception as e:  # noqa: BLE001
-                return self._err(500, "INTERNAL", type(e).__name__)
+                return self._failed(e, "upload")
             return self._send(201, out, headers=cookie)
 
         def _mcp(self, body):
@@ -962,8 +1142,9 @@ def make_handler(app: App):
             try:
                 code, out = mcp.handle(app, body)
             except Exception as e:  # noqa: BLE001
+                oplog.record("mcp", e, rid=self.rid, method="POST", route="/mcp")
                 return self._send(200, mcp._rpc_error(body.get("id") if isinstance(body, dict) else None, -32603,
-                                                      f"internal error: {type(e).__name__}"))
+                                                      f"internal error; reference {self.rid}"))
             if out is None:
                 self.send_response(202)
                 self.send_header("Content-Length", "0")
@@ -985,6 +1166,32 @@ class _Server(ThreadingHTTPServer):
     # Listen backlog. Python's default of 5 lets macOS reset a burst of new connections (Linux queues them); the
     # kernel caps the value at its own limit (somaxconn).
     request_queue_size = 64
+
+    def __init__(self, *a, **kw):
+        self._places = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        super().__init__(*a, **kw)
+
+    def process_request(self, request, client_address):
+        if not self._places.acquire(blocking=False):
+            self.shutdown_request(request)      # over the limit: closed at once, no thread is started
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._places.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._places.release()
+
+    def handle_error(self, request, client_address):
+        """The default prints the whole traceback with the caller's address."""
+        e = sys.exc_info()[1]
+        if not isinstance(e, (ConnectionError, TimeoutError)):
+            oplog.record("connection", e)
 
 
 def serve(app: App, host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:
